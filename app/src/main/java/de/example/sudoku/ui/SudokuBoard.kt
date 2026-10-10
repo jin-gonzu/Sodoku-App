@@ -78,6 +78,7 @@ fun SudokuBoard(
                             isSelected = i == state.selected,
                             isRelated = r == selRow || c == selCol || (r / 3 * 3 + c / 3) == selBox,
                             isSameNumber = value != 0 && value == selectedValue,
+                            highlightNumber = selectedValue,
                             isWrong = wrong,
                             isHintTarget = isHintTarget,
                             isHintRelated = isHintRelated,
@@ -149,6 +150,7 @@ private fun BoardCell(
     isSelected: Boolean,
     isRelated: Boolean,
     isSameNumber: Boolean,
+    highlightNumber: Int,
     isWrong: Boolean,
     isHintTarget: Boolean,
     isHintRelated: Boolean,
@@ -193,7 +195,7 @@ private fun BoardCell(
             )
         }
         if (value == 0 && notes.isNotEmpty()) {
-            NotesGrid(notes, topPadding = if (cageSum != null) 9.dp else 1.dp)
+            NotesGrid(notes, highlightNumber, topPadding = if (cageSum != null) 9.dp else 1.dp)
         }
         if (value != 0) {
             Text(
@@ -211,16 +213,37 @@ private fun BoardCell(
 }
 
 @Composable
-private fun NotesGrid(notes: Set<Int>, topPadding: Dp) {
+private fun NotesGrid(notes: Set<Int>, highlightNumber: Int, topPadding: Dp) {
     val colors = LocalSudokuColors.current
     Column(Modifier.fillMaxSize().padding(start = 1.dp, end = 1.dp, bottom = 1.dp, top = topPadding)) {
         for (nr in 0..2) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 for (nc in 1..3) {
                     val candidate = nr * 3 + nc
-                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    val isHighlighted = candidate == highlightNumber && candidate in notes
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(
+                                if (isHighlighted) {
+                                    Modifier
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(colors.cellSameNumber)
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
                         if (candidate in notes) {
-                            Text(candidate.toString(), fontSize = 9.sp, lineHeight = 9.sp, color = colors.note)
+                            Text(
+                                candidate.toString(),
+                                fontSize = 9.sp,
+                                lineHeight = 9.sp,
+                                fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isHighlighted) colors.given else colors.note
+                            )
                         }
                     }
                 }
