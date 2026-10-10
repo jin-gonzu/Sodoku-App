@@ -12,6 +12,7 @@
 
     <!-- Buttons und Labels -->
     <string name="btn_stats">Statistik</string>
+    <string name="btn_settings">Einstellungen</string>
     <string name="btn_game">Spiel</string>
     <string name="btn_undo">↶ Zurück</string>
     <string name="btn_hint">✦ Hinweis</string>
@@ -108,4 +109,5 @@
     <string name="cd_cell_value">Zeile %1$d, Spalte %2$d, Wert %3$d</string>
     <string name="cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
     <string name="cd_erase">Löschen</string>
+    <string name="cd_settings">Einstellungen</string>
 </resources>

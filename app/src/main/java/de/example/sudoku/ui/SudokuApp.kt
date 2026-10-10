@@ -14,9 +14,13 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +46,8 @@ import de.example.sudoku.model.GameState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
+private enum class AppScreen { GAME, STATS, SETTINGS }
+
 @Composable
 fun SudokuApp(vm: SudokuViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -49,13 +55,13 @@ fun SudokuApp(vm: SudokuViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalSudokuColors.current
 
-    var showStats by rememberSaveable { mutableStateOf(false) }
+    var currentScreen by rememberSaveable { mutableStateOf(AppScreen.GAME) }
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
 
-    // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik noch Dialog offen sind.
-    val timerPaused = showStats || showNewGameDialog
+    // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
+    val timerPaused = currentScreen != AppScreen.GAME || showNewGameDialog
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, timerPaused) {
         if (!timerPaused) {
@@ -82,30 +88,53 @@ fun SudokuApp(vm: SudokuViewModel) {
                     Text(stringResource(R.string.app_title), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = colors.title)
                     Text(stringResource(R.string.app_subtitle), fontSize = 13.sp, color = colors.subtitle)
                 }
-                OutlinedButton(onClick = { showStats = !showStats }) {
-                    Text(stringResource(if (showStats) R.string.btn_game else R.string.btn_stats))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(onClick = {
+                        currentScreen = if (currentScreen == AppScreen.STATS) AppScreen.GAME else AppScreen.STATS
+                    }) {
+                        Text(stringResource(if (currentScreen == AppScreen.STATS) R.string.btn_game else R.string.btn_stats))
+                    }
+                    IconButton(onClick = {
+                        currentScreen = if (currentScreen == AppScreen.SETTINGS) AppScreen.GAME else AppScreen.SETTINGS
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.cd_settings),
+                            tint = if (currentScreen == AppScreen.SETTINGS) colors.entered else colors.title
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
 
-            if (showStats) {
-                StatsScreen(
-                    state = state,
-                    stats = stats,
-                    showErrors = settings.showErrors,
-                    currentTheme = settings.theme,
-                    onShowErrorsChange = vm::setShowErrors,
-                    onThemeChange = vm::setTheme
-                )
-            } else {
-                GameContent(
-                    vm = vm,
-                    s = state,
-                    showErrors = settings.showErrors,
-                    noteMode = noteMode,
-                    onNoteModeChange = { noteMode = it },
-                    onNewGameClick = { showNewGameDialog = true }
-                )
+            when (currentScreen) {
+                AppScreen.GAME -> {
+                    GameContent(
+                        vm = vm,
+                        s = state,
+                        showErrors = settings.showErrors,
+                        noteMode = noteMode,
+                        onNoteModeChange = { noteMode = it },
+                        onNewGameClick = { showNewGameDialog = true }
+                    )
+                }
+                AppScreen.STATS -> {
+                    StatsScreen(
+                        state = state,
+                        stats = stats
+                    )
+                }
+                AppScreen.SETTINGS -> {
+                    SettingsScreen(
+                        showErrors = settings.showErrors,
+                        currentTheme = settings.theme,
+                        onShowErrorsChange = vm::setShowErrors,
+                        onThemeChange = vm::setTheme
+                    )
+                }
             }
         }
     }
@@ -118,12 +147,13 @@ fun SudokuApp(vm: SudokuViewModel) {
                 vm.newGame(mode, difficulty)
                 noteMode = false
                 showNewGameDialog = false
+                currentScreen = AppScreen.GAME
             },
             onDismiss = { showNewGameDialog = false }
         )
     }
 
-    if (state.finished && !winDismissed && !showStats) {
+    if (state.finished && !winDismissed && currentScreen == AppScreen.GAME) {
         val elapsed = vm.elapsed.collectAsStateWithLifecycle().value
         WinDialog(
             elapsedSeconds = elapsed,
