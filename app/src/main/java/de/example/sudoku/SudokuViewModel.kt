@@ -12,6 +12,7 @@ import de.example.sudoku.logic.Grid
 import de.example.sudoku.logic.Hint
 import de.example.sudoku.logic.HintEngine
 import de.example.sudoku.logic.SudokuGenerator
+import de.example.sudoku.model.ActiveHint
 import de.example.sudoku.model.BoardSnapshot
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMessage
@@ -86,7 +87,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         if (!previous.isLoading && !previous.finished && previous.values != previous.puzzle) {
             updateStats(statKey(previous.mode, previous.difficulty)) { it.copy(streak = 0) }
         }
-        _state.update { it.copy(isLoading = true, message = GameMessage.Generating) }
+        _state.update { it.copy(isLoading = true, activeHint = null, message = GameMessage.Generating) }
 
         generationJob = viewModelScope.launch {
             val generated = withContext(Dispatchers.Default) { SudokuGenerator.generate(mode, difficulty) }
@@ -102,6 +103,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                 values = generated.puzzle,
                 selected = generated.puzzle.indexOfFirst { it == 0 }.coerceAtLeast(0),
                 isLoading = false,
+                activeHint = null,
                 message = if (mode == GameMode.KILLER) GameMessage.NewKiller else GameMessage.NewGame(difficulty)
             )
             save()
@@ -118,7 +120,15 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     }
 
     fun selectCell(index: Int) {
-        _state.update { it.copy(selected = index.coerceIn(0, 80)) }
+        val s = _state.value
+        val clamped = index.coerceIn(0, 80)
+        val clearHint = s.activeHint != null && s.activeHint.hint.targetCell != clamped
+        _state.update {
+            it.copy(
+                selected = clamped,
+                activeHint = if (clearHint) null else it.activeHint
+            )
+        }
     }
 
     fun setShowErrors(enabled: Boolean) {
@@ -142,6 +152,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         val finishedNow = placed.finished
 
         val next = placed.copy(
+            activeHint = null,
             mistakes = s.mistakes + if (conflict || wrongVsSolution) 1 else 0,
             message = when {
                 finishedNow -> GameMessage.Solved
@@ -169,6 +180,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(
             notes = notes,
             undoDepth = undoStack.size,
+            activeHint = null,
             message = if (number in updated) GameMessage.NoteAdded else GameMessage.NoteRemoved
         )
         save()
@@ -180,7 +192,12 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         if (!s.canEdit(i) || s.values[i] != 0 || s.notes[i].isEmpty()) return
         pushUndo(s)
         val notes = s.notes.toMutableList().also { it[i] = emptySet() }
-        _state.value = s.copy(notes = notes, undoDepth = undoStack.size, message = GameMessage.NotesCleared)
+        _state.value = s.copy(
+            notes = notes,
+            undoDepth = undoStack.size,
+            activeHint = null,
+            message = GameMessage.NotesCleared
+        )
         save()
     }
 
@@ -198,6 +215,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             notes = snapshot.notes,
             selected = snapshot.selected,
             undoDepth = undoStack.size,
+            activeHint = null,
             message = GameMessage.UndoDone
         )
         save()
@@ -210,28 +228,102 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             _state.value = s.copy(message = GameMessage.AlreadySolved)
             return
         }
-        when (val hint = HintEngine.find(s)) {
-            null -> _state.value = s.copy(message = GameMessage.NoEmptyCell)
-            is Hint.Mistake -> _state.value = s.copy(
-                selected = hint.cell,
-                message = GameMessage.HintMistake(hint.cell / 9 + 1, hint.cell % 9 + 1)
+
+        val active = s.activeHint
+        if (active == null) {
+            val foundHint = HintEngine.find(s)
+            if (foundHint == null) {
+                _state.value = s.copy(message = GameMessage.NoEmptyCell)
+                return
+            }
+            val newActive = ActiveHint(foundHint, stage = 1)
+            _state.value = s.copy(
+                activeHint = newActive,
+                selected = foundHint.targetCell,
+                message = messageForStage(foundHint, stage = 1)
             )
-            is Hint.Placement -> {
-                pushUndo(s)
-                val placed = withValue(s, hint.cell, hint.number)
-                val finishedNow = placed.finished
-                val explanation = when (hint) {
-                    is Hint.Naked -> GameMessage.HintNaked(hint.cell / 9 + 1, hint.cell % 9 + 1, hint.number)
-                    is Hint.Hidden -> GameMessage.HintHidden(hint.number)
-                    is Hint.Reveal -> GameMessage.HintReveal
+        } else {
+            val currentHint = active.hint
+            when (active.stage) {
+                1 -> {
+                    val newActive = active.copy(stage = 2)
+                    _state.value = s.copy(
+                        activeHint = newActive,
+                        message = messageForStage(currentHint, stage = 2)
+                    )
                 }
-                val next = placed.copy(
-                    hints = s.hints + 1,
-                    message = if (finishedNow) GameMessage.Solved else explanation
-                )
-                _state.value = next
-                if (finishedNow) onSolved(next)
-                save()
+                2 -> {
+                    // Stufe 3: Anwenden
+                    if (currentHint is Hint.Actionable) {
+                        pushUndo(s)
+                        val (newValues, newNotes) = currentHint.applyTo(s.values, s.notes)
+                        val r = currentHint.targetCell / 9 + 1
+                        val c = currentHint.targetCell % 9 + 1
+                        val executedMessage = if (currentHint.number != 0) {
+                            GameMessage.HintExecuted(currentHint.number, r, c)
+                        } else {
+                            GameMessage.HintNotesCleaned
+                        }
+                        val placedState = s.copy(
+                            values = newValues,
+                            notes = newNotes,
+                            selected = currentHint.targetCell,
+                            undoDepth = undoStack.size,
+                            activeHint = null,
+                            hints = s.hints + 1
+                        )
+                        val finishedNow = placedState.finished
+                        val next = placedState.copy(
+                            message = if (finishedNow) GameMessage.Solved else executedMessage
+                        )
+                        _state.value = next
+                        if (finishedNow) onSolved(next)
+                        save()
+                    } else if (currentHint is Hint.Mistake) {
+                        _state.value = s.copy(
+                            activeHint = null,
+                            selected = currentHint.targetCell
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun messageForStage(hint: Hint, stage: Int): GameMessage {
+        val row = hint.targetCell / 9 + 1
+        val col = hint.targetCell % 9 + 1
+        return when (hint) {
+            is Hint.Mistake -> if (stage == 1) {
+                GameMessage.HintMistakeStage1(row, col)
+            } else {
+                GameMessage.HintMistakeStage2(row, col, hint.wrongValue, hint.correctValue)
+            }
+            is Hint.NakedSingle -> if (stage == 1) {
+                GameMessage.HintNakedSingleStage1(row, col)
+            } else {
+                GameMessage.HintNakedSingleStage2(row, col, hint.number)
+            }
+            is Hint.HiddenSingle -> if (stage == 1) {
+                GameMessage.HintHiddenSingleStage1(hint.unitType, hint.unitIndex)
+            } else {
+                GameMessage.HintHiddenSingleStage2(hint.unitType, hint.unitIndex, row, col, hint.number)
+            }
+            is Hint.NakedPair -> if (stage == 1) {
+                GameMessage.HintNakedPairStage1(hint.unitType, hint.unitIndex)
+            } else {
+                val numsStr = hint.pairNumbers.sorted().joinToString(", ")
+                GameMessage.HintNakedPairStage2(hint.unitType, hint.unitIndex, numsStr)
+            }
+            is Hint.PointingPair -> if (stage == 1) {
+                GameMessage.HintPointingPairStage1(hint.boxIndex, hint.lineType, hint.lineIndex)
+            } else {
+                GameMessage.HintPointingPairStage2(hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
+            }
+            is Hint.Reveal -> if (stage == 1) {
+                GameMessage.HintRevealStage1(row, col)
+            } else {
+                GameMessage.HintRevealStage2(row, col, hint.number)
             }
         }
     }

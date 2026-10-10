@@ -2,6 +2,7 @@ package de.example.sudoku.model
 
 import androidx.annotation.StringRes
 import de.example.sudoku.R
+import de.example.sudoku.logic.Hint
 import de.example.sudoku.logic.RuleChecker
 import kotlinx.serialization.Serializable
 
@@ -21,6 +22,11 @@ enum class Difficulty(@StringRes val labelRes: Int, val clues: Int) {
 data class KillerCage(val cells: List<Int>, val sum: Int)
 
 data class Settings(val showErrors: Boolean = false)
+
+data class ActiveHint(
+    val hint: Hint,
+    val stage: Int = 1
+)
 
 /** Nur das Brett – Zeit, Fehler, Hinweise und Statistik sind bewusst NICHT Teil des Undo. */
 class BoardSnapshot(
@@ -42,7 +48,8 @@ data class GameState(
     val hints: Int = 0,
     val undoDepth: Int = 0,
     val isLoading: Boolean = true,
-    val message: GameMessage = GameMessage.Select
+    val message: GameMessage = GameMessage.Select,
+    val activeHint: ActiveHint? = null
 ) {
     /** Felder, die gegen Zeilen-/Spalten-/Box-/Käfigregeln verstoßen. */
     val conflicts: Set<Int> by lazy(LazyThreadSafetyMode.NONE) {

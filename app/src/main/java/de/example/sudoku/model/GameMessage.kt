@@ -1,5 +1,7 @@
 package de.example.sudoku.model
 
+import de.example.sudoku.logic.UnitType
+
 /**
  * Meldungen werden als Typ gehalten und erst in der UI per stringResource aufgelöst.
  * So bleiben Texte in strings.xml (übersetzbar) und die Farbe hängt nicht an einem Textvergleich.
@@ -25,8 +27,25 @@ sealed interface GameMessage {
     data object Conflict : GameMessage { override val isError: Boolean = true }
     data object WrongNumber : GameMessage { override val isError: Boolean = true }
 
-    data class HintMistake(val row: Int, val col: Int) : GameMessage { override val isError: Boolean = true }
-    data class HintNaked(val row: Int, val col: Int, val number: Int) : GameMessage
-    data class HintHidden(val number: Int) : GameMessage
-    data object HintReveal : GameMessage
+    // Smart Hints Meldungen
+    data class HintMistakeStage1(val row: Int, val col: Int) : GameMessage { override val isError: Boolean = true }
+    data class HintMistakeStage2(val row: Int, val col: Int, val wrongValue: Int, val correctValue: Int) : GameMessage { override val isError: Boolean = true }
+
+    data class HintNakedSingleStage1(val row: Int, val col: Int) : GameMessage
+    data class HintNakedSingleStage2(val row: Int, val col: Int, val number: Int) : GameMessage
+
+    data class HintHiddenSingleStage1(val unitType: UnitType, val unitIndex: Int) : GameMessage
+    data class HintHiddenSingleStage2(val unitType: UnitType, val unitIndex: Int, val row: Int, val col: Int, val number: Int) : GameMessage
+
+    data class HintNakedPairStage1(val unitType: UnitType, val unitIndex: Int) : GameMessage
+    data class HintNakedPairStage2(val unitType: UnitType, val unitIndex: Int, val numbers: String) : GameMessage
+
+    data class HintPointingPairStage1(val boxIndex: Int, val lineType: UnitType, val lineIndex: Int) : GameMessage
+    data class HintPointingPairStage2(val number: Int, val boxIndex: Int, val lineType: UnitType, val lineIndex: Int) : GameMessage
+
+    data class HintRevealStage1(val row: Int, val col: Int) : GameMessage
+    data class HintRevealStage2(val row: Int, val col: Int, val number: Int) : GameMessage
+
+    data class HintExecuted(val number: Int, val row: Int, val col: Int) : GameMessage
+    data object HintNotesCleaned : GameMessage
 }

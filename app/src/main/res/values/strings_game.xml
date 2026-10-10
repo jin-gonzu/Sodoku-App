@@ -15,6 +15,7 @@
     <string name="btn_game">Spiel</string>
     <string name="btn_undo">↶ Zurück</string>
     <string name="btn_hint">✦ Hinweis</string>
+    <string name="btn_hint_apply">✦ Anwenden</string>
     <string name="btn_new_game">Neues Spiel</string>
     <string name="btn_notes">Notizen</string>
     <string name="btn_notes_on">Notizen: An</string>
@@ -49,6 +50,12 @@
     <string name="settings_show_errors">Fehler sofort anzeigen</string>
     <string name="settings_show_errors_desc">Markiert falsche Zahlen direkt anhand der Lösung – nicht nur Regelverstöße.</string>
 
+    <!-- Einheiten-Namen -->
+    <string name="unit_row">Zeile</string>
+    <string name="unit_column">Spalte</string>
+    <string name="unit_box">Box</string>
+    <string name="unit_cage">Käfig (Summe %1$d)</string>
+
     <!-- Meldungen -->
     <string name="msg_select">Wähle ein Feld und tippe eine Zahl.</string>
     <string name="msg_generating">Rätsel wird erstellt …</string>
@@ -66,10 +73,28 @@
     <string name="msg_no_empty">Kein leeres Feld gefunden.</string>
     <string name="msg_conflict">Diese Zahl verstößt gegen die Regeln.</string>
     <string name="msg_wrong">Diese Zahl passt nicht zur Lösung.</string>
-    <string name="msg_hint_mistake">Prüfe Feld %1$d/%2$d – hier stimmt etwas nicht.</string>
-    <string name="msg_hint_naked">Logischer Hinweis: Feld %1$d/%2$d hat nur die Möglichkeit %3$d.</string>
-    <string name="msg_hint_hidden">Logischer Hinweis: Die %1$d passt in dieser Zeile, Spalte, Box oder diesem Käfig nur in dieses Feld.</string>
-    <string name="msg_hint_reveal">Noch kein einfacher Zwangszug gefunden – hier wird eine sichere Lösungszahl gezeigt.</string>
+
+    <!-- Smart Hints -->
+    <string name="msg_hint_mistake_s1">Fehlerhinweis: Schau dir Feld Z%1$d/S%2$d genauer an.</string>
+    <string name="msg_hint_mistake_s2">Fehler: In Feld Z%1$d/S%2$d steht %3$d, richtig wäre %4$d.</string>
+
+    <string name="msg_hint_naked_s1">Konzepthinweis: Feld Z%1$d/S%2$d hat stark eingeschränkte Möglichkeiten.</string>
+    <string name="msg_hint_naked_s2">Nackter Einer: Nach Ausschluss aller Nachbarzahlen bleibt in Feld Z%1$d/S%2$d nur die %3$d.</string>
+
+    <string name="msg_hint_hidden_s1">Konzepthinweis: Achte auf %1$s %2$d – hier gibt es eine zwingende Position.</string>
+    <string name="msg_hint_hidden_s2">Versteckter Einer: In %1$s %2$d passt die %5$d nur in Feld Z%3$d/S%4$d.</string>
+
+    <string name="msg_hint_naked_pair_s1">Konzepthinweis: In %1$s %2$d gibt es ein Zahlenpaar, das andere Notizen ausschließt.</string>
+    <string name="msg_hint_naked_pair_s2">Nacktes Paar: In %1$s %2$d belegen zwei Felder exakt {%3$s}. Überflüssige Notizen werden entfernt.</string>
+
+    <string name="msg_hint_pointing_pair_s1">Konzepthinweis: In Box %1$d beschränken die Kandidaten eine %2$s.</string>
+    <string name="msg_hint_pointing_pair_s2">Pointing Pair: Alle Vorkommen der %1$d in Box %2$d liegen in %3$s %4$d. Andere Notizen in %3$s %4$d werden gestrichen.</string>
+
+    <string name="msg_hint_reveal_s1">Konzepthinweis: Betrachte Feld Z%1$d/S%2$d.</string>
+    <string name="msg_hint_reveal_s2">Direkter Hinweis: In Feld Z%1$d/S%2$d gehört die Zahl %3$d.</string>
+
+    <string name="msg_hint_executed">Hinweis angewendet: Ziffer %1$d in Feld Z%2$d/S%3$d eingetragen.</string>
+    <string name="msg_hint_notes_cleaned">Hinweis angewendet: Notizen wurden bereinigt.</string>
 
     <!-- Barrierefreiheit -->
     <string name="cd_cell_value">Zeile %1$d, Spalte %2$d, Wert %3$d</string>

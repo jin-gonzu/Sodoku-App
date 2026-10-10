@@ -45,6 +45,8 @@ fun SudokuBoard(
     val selCol = state.selected % 9
     val selBox = state.selected / 27 * 3 + state.selected % 9 / 3
 
+    val activeHint = state.activeHint?.hint
+
     Box(
         modifier.fillMaxWidth().aspectRatio(1f)
             .clip(RoundedCornerShape(6.dp))
@@ -63,6 +65,11 @@ fun SudokuBoard(
                         val cageSum = if (cage != null && cage.cells.min() == i) cage.sum else null
                         val wrong = !given && value != 0 &&
                             (i in state.conflicts || (showErrors && value != state.solution[i]))
+
+                        val isHintTarget = activeHint != null && i == activeHint.targetCell
+                        val isHintRelated = activeHint != null && !isHintTarget &&
+                            (i in activeHint.secondaryCells || i in activeHint.highlightCells)
+
                         BoardCell(
                             index = i,
                             value = value,
@@ -72,6 +79,8 @@ fun SudokuBoard(
                             isRelated = r == selRow || c == selCol || (r / 3 * 3 + c / 3) == selBox,
                             isSameNumber = value != 0 && value == selectedValue,
                             isWrong = wrong,
+                            isHintTarget = isHintTarget,
+                            isHintRelated = isHintRelated,
                             cageSum = cageSum,
                             onSelect = onSelect,
                             modifier = Modifier.weight(1f).fillMaxHeight()
@@ -141,12 +150,16 @@ private fun BoardCell(
     isRelated: Boolean,
     isSameNumber: Boolean,
     isWrong: Boolean,
+    isHintTarget: Boolean,
+    isHintRelated: Boolean,
     cageSum: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalSudokuColors.current
     val bg = when {
+        isHintTarget -> colors.cellHintTarget
+        isHintRelated -> colors.cellHintRelated
         isSelected -> colors.cellSelected
         isSameNumber -> colors.cellSameNumber
         isRelated -> colors.cellRelated

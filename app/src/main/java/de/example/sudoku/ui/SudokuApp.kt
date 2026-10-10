@@ -182,6 +182,11 @@ private fun GameContent(
     )
     Spacer(Modifier.height(10.dp))
 
+    val hintBtnText = when (val ah = s.activeHint) {
+        null -> stringResource(R.string.btn_hint)
+        else -> if (ah.stage == 1) "✦ Hinweis (1/2)" else stringResource(R.string.btn_hint_apply)
+    }
+
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(
             onClick = vm::undo,
@@ -191,8 +196,8 @@ private fun GameContent(
         OutlinedButton(
             onClick = vm::hint,
             enabled = !s.isLoading,
-            modifier = Modifier.weight(1f)
-        ) { Text(stringResource(R.string.btn_hint)) }
+            modifier = Modifier.weight(1.1f)
+        ) { Text(hintBtnText) }
         Button(onClick = onNewGameClick, modifier = Modifier.weight(1.2f)) {
             Text(stringResource(R.string.btn_new_game))
         }
