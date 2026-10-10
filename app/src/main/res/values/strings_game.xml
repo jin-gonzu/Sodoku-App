@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Allgemein -->
+    <string name="app_title">Sudoku</string>
+    <string name="app_subtitle">Ein Moment Ruhe für deinen Kopf</string>
+    <string name="mode_normal">Sudoku</string>
+    <string name="mode_killer">Killer-Sudoku</string>
+    <string name="diff_easy">Leicht</string>
+    <string name="diff_medium">Mittel</string>
+    <string name="diff_hard">Schwer</string>
+    <string name="diff_very_hard">Sehr Schwer</string>
+
+    <!-- Buttons und Labels -->
+    <string name="btn_stats">Statistik</string>
+    <string name="btn_game">Spiel</string>
+    <string name="btn_undo">↶ Zurück</string>
+    <string name="btn_hint">✦ Hinweis</string>
+    <string name="btn_new_game">Neues Spiel</string>
+    <string name="btn_notes">Notizen</string>
+    <string name="btn_notes_on">Notizen: An</string>
+    <string name="label_mode_killer">Modus: Killer-Sudoku</string>
+    <string name="label_difficulty">Schwierigkeit: %1$s</string>
+    <string name="stat_time">ZEIT</string>
+    <string name="stat_mistakes">FEHLER</string>
+    <string name="stat_hints">HINWEISE</string>
+
+    <!-- Dialoge -->
+    <string name="dialog_new_game_title">Neues Spiel</string>
+    <string name="dialog_mode">Spielmodus:</string>
+    <string name="dialog_difficulty">Schwierigkeitsgrad:</string>
+    <string name="dialog_start">Spiel starten</string>
+    <string name="dialog_cancel">Abbrechen</string>
+    <string name="win_title">Geschafft! 🎉</string>
+    <string name="win_text">Du hast das Rätsel gelöst.</string>
+    <string name="win_time">Zeit: %1$s</string>
+    <string name="win_mistakes">Fehler: %1$d</string>
+    <string name="win_hints">Hinweise: %1$d</string>
+    <string name="win_new">Neues Spiel</string>
+    <string name="win_close">Schließen</string>
+
+    <!-- Statistik und Einstellungen -->
+    <string name="stats_title">Deine Statistik</string>
+    <string name="stats_played">Gespielt</string>
+    <string name="stats_solved">Gelöst</string>
+    <string name="stats_best">Bestzeit</string>
+    <string name="stats_streak">Serie (jetzt/max)</string>
+    <string name="stats_current">Aktuelles Spiel</string>
+    <string name="stats_local">Die Statistiken werden lokal auf diesem Gerät gespeichert. Bestzeiten zählen nur ohne Hinweise.</string>
+    <string name="settings_show_errors">Fehler sofort anzeigen</string>
+    <string name="settings_show_errors_desc">Markiert falsche Zahlen direkt anhand der Lösung – nicht nur Regelverstöße.</string>
+
+    <!-- Meldungen -->
+    <string name="msg_select">Wähle ein Feld und tippe eine Zahl.</string>
+    <string name="msg_generating">Rätsel wird erstellt …</string>
+    <string name="msg_new_game">Neues Rätsel: %1$s</string>
+    <string name="msg_new_killer">Neues Killer-Sudoku – löse die Käfigsummen!</string>
+    <string name="msg_resumed">Willkommen zurück! Dein Spiel wurde fortgesetzt.</string>
+    <string name="msg_note_added">Notiz hinzugefügt.</string>
+    <string name="msg_note_removed">Notiz entfernt.</string>
+    <string name="msg_notes_cleared">Notizen gelöscht.</string>
+    <string name="msg_undo_done">Letzte Aktion rückgängig gemacht.</string>
+    <string name="msg_nothing_to_undo">Nichts zum Rückgängigmachen.</string>
+    <string name="msg_good">Gut! Weiter so.</string>
+    <string name="msg_solved">Geschafft! Sudoku gelöst 🎉</string>
+    <string name="msg_already_solved">Das Rätsel ist bereits gelöst!</string>
+    <string name="msg_no_empty">Kein leeres Feld gefunden.</string>
+    <string name="msg_conflict">Diese Zahl verstößt gegen die Regeln.</string>
+    <string name="msg_wrong">Diese Zahl passt nicht zur Lösung.</string>
+    <string name="msg_hint_mistake">Prüfe Feld %1$d/%2$d – hier stimmt etwas nicht.</string>
+    <string name="msg_hint_naked">Logischer Hinweis: Feld %1$d/%2$d hat nur die Möglichkeit %3$d.</string>
+    <string name="msg_hint_hidden">Logischer Hinweis: Die %1$d passt in dieser Zeile, Spalte, Box oder diesem Käfig nur in dieses Feld.</string>
+    <string name="msg_hint_reveal">Noch kein einfacher Zwangszug gefunden – hier wird eine sichere Lösungszahl gezeigt.</string>
+
+    <!-- Barrierefreiheit -->
+    <string name="cd_cell_value">Zeile %1$d, Spalte %2$d, Wert %3$d</string>
+    <string name="cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
+    <string name="cd_erase">Löschen</string>
+</resources>

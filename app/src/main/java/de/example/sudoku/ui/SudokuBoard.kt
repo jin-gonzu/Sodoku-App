@@ -1,0 +1,217 @@
+package de.example.sudoku.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.example.sudoku.R
+import de.example.sudoku.model.GameMode
+import de.example.sudoku.model.GameState
+
+@Composable
+fun SudokuBoard(
+    state: GameState,
+    showErrors: Boolean,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalSudokuColors.current
+    val killer = state.mode == GameMode.KILLER
+    val selectedValue = state.values.getOrElse(state.selected) { 0 }
+    val selRow = state.selected / 9
+    val selCol = state.selected % 9
+    val selBox = state.selected / 27 * 3 + state.selected % 9 / 3
+
+    Box(
+        modifier.fillMaxWidth().aspectRatio(1f)
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.boardBackground)
+    ) {
+        // Ebene 1: Felder, Zahlen, Notizen
+        Column(Modifier.fillMaxSize()) {
+            for (r in 0..8) {
+                Row(Modifier.weight(1f)) {
+                    for (c in 0..8) {
+                        val i = r * 9 + c
+                        val value = state.values[i]
+                        val given = state.puzzle[i] != 0
+                        val cageIdx = state.cageOf[i]
+                        val cage = if (killer && cageIdx >= 0) state.cages[cageIdx] else null
+                        val cageSum = if (cage != null && cage.cells.min() == i) cage.sum else null
+                        val wrong = !given && value != 0 &&
+                            (i in state.conflicts || (showErrors && value != state.solution[i]))
+                        BoardCell(
+                            index = i,
+                            value = value,
+                            isGiven = given,
+                            notes = state.notes[i],
+                            isSelected = i == state.selected,
+                            isRelated = r == selRow || c == selCol || (r / 3 * 3 + c / 3) == selBox,
+                            isSameNumber = value != 0 && value == selectedValue,
+                            isWrong = wrong,
+                            cageSum = cageSum,
+                            onSelect = onSelect,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                }
+            }
+        }
+
+        // Ebene 2: Gitterlinien (fängt keine Berührungen ab)
+        Canvas(Modifier.fillMaxSize()) {
+            val thin = 1.dp.toPx()
+            val thick = 2.5.dp.toPx()
+            val cell = size.width / 9f
+
+            for (k in 1..8) {
+                if (k % 3 == 0) continue
+                val pos = k * cell
+                drawLine(colors.gridThin, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thin)
+                drawLine(colors.gridThin, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thin)
+            }
+
+            if (killer) {
+                val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))
+                val inset = 2.5.dp.toPx()
+                val stroke = 1.dp.toPx()
+                for (i in 0..80) {
+                    val cage = state.cageOf[i]
+                    if (cage < 0) continue
+                    val r = i / 9
+                    val c = i % 9
+                    fun same(rr: Int, cc: Int) = rr in 0..8 && cc in 0..8 && state.cageOf[rr * 9 + cc] == cage
+                    val left = same(r, c - 1)
+                    val right = same(r, c + 1)
+                    val up = same(r - 1, c)
+                    val down = same(r + 1, c)
+                    val x = c * cell
+                    val y = r * cell
+                    // Linien liegen leicht innerhalb des Feldes; zu Käfig-Nachbarn hin laufen sie bis zum Rand.
+                    val x0 = x + if (left) 0f else inset
+                    val x1 = x + cell - if (right) 0f else inset
+                    val y0 = y + if (up) 0f else inset
+                    val y1 = y + cell - if (down) 0f else inset
+                    if (!up) drawLine(colors.cageLine, Offset(x0, y + inset), Offset(x1, y + inset), strokeWidth = stroke, pathEffect = dash)
+                    if (!down) drawLine(colors.cageLine, Offset(x0, y + cell - inset), Offset(x1, y + cell - inset), strokeWidth = stroke, pathEffect = dash)
+                    if (!left) drawLine(colors.cageLine, Offset(x + inset, y0), Offset(x + inset, y1), strokeWidth = stroke, pathEffect = dash)
+                    if (!right) drawLine(colors.cageLine, Offset(x + cell - inset, y0), Offset(x + cell - inset, y1), strokeWidth = stroke, pathEffect = dash)
+                }
+            }
+
+            for (k in 0..3) {
+                val pos = (k * 3 * cell).coerceIn(thick / 2, size.width - thick / 2)
+                drawLine(colors.gridThick, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thick)
+                drawLine(colors.gridThick, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thick)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoardCell(
+    index: Int,
+    value: Int,
+    isGiven: Boolean,
+    notes: Set<Int>,
+    isSelected: Boolean,
+    isRelated: Boolean,
+    isSameNumber: Boolean,
+    isWrong: Boolean,
+    cageSum: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalSudokuColors.current
+    val bg = when {
+        isSelected -> colors.cellSelected
+        isSameNumber -> colors.cellSameNumber
+        isRelated -> colors.cellRelated
+        else -> colors.boardBackground
+    }
+    val row = index / 9 + 1
+    val col = index % 9 + 1
+    val description = if (value == 0) {
+        stringResource(R.string.cd_cell_empty, row, col)
+    } else {
+        stringResource(R.string.cd_cell_value, row, col, value)
+    }
+
+    Box(
+        modifier
+            .background(bg)
+            .clickable { onSelect(index) }
+            .clearAndSetSemantics {
+                contentDescription = description
+                selected = isSelected
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (cageSum != null) {
+            Text(
+                cageSum.toString(),
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 2.dp),
+                fontSize = 9.sp,
+                lineHeight = 9.sp,
+                color = colors.cageLabel
+            )
+        }
+        if (value == 0 && notes.isNotEmpty()) {
+            NotesGrid(notes, topPadding = if (cageSum != null) 9.dp else 1.dp)
+        }
+        if (value != 0) {
+            Text(
+                value.toString(),
+                fontSize = 20.sp,
+                fontWeight = if (isGiven) FontWeight.Bold else FontWeight.Medium,
+                color = when {
+                    isWrong -> colors.error
+                    isGiven -> colors.given
+                    else -> colors.entered
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotesGrid(notes: Set<Int>, topPadding: Dp) {
+    val colors = LocalSudokuColors.current
+    Column(Modifier.fillMaxSize().padding(start = 1.dp, end = 1.dp, bottom = 1.dp, top = topPadding)) {
+        for (nr in 0..2) {
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                for (nc in 1..3) {
+                    val candidate = nr * 3 + nc
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        if (candidate in notes) {
+                            Text(candidate.toString(), fontSize = 9.sp, lineHeight = 9.sp, color = colors.note)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,222 @@
+package de.example.sudoku.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import de.example.sudoku.R
+import de.example.sudoku.SudokuViewModel
+import de.example.sudoku.model.GameMode
+import de.example.sudoku.model.GameState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+
+@Composable
+fun SudokuApp(vm: SudokuViewModel) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val stats by vm.stats.collectAsStateWithLifecycle()
+    val settings by vm.settings.collectAsStateWithLifecycle()
+    val colors = LocalSudokuColors.current
+
+    var showStats by rememberSaveable { mutableStateOf(false) }
+    var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
+    var noteMode by rememberSaveable { mutableStateOf(false) }
+    var winDismissed by rememberSaveable { mutableStateOf(false) }
+
+    // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik noch Dialog offen sind.
+    val timerPaused = showStats || showNewGameDialog
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, timerPaused) {
+        if (!timerPaused) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(1000)
+                    vm.tick()
+                }
+            }
+        }
+    }
+    LaunchedEffect(state.finished) { if (!state.finished) winDismissed = false }
+
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.app_title), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = colors.title)
+                    Text(stringResource(R.string.app_subtitle), fontSize = 13.sp, color = colors.subtitle)
+                }
+                OutlinedButton(onClick = { showStats = !showStats }) {
+                    Text(stringResource(if (showStats) R.string.btn_game else R.string.btn_stats))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+
+            if (showStats) {
+                StatsScreen(state, stats, settings.showErrors, vm::setShowErrors)
+            } else {
+                GameContent(
+                    vm = vm,
+                    s = state,
+                    showErrors = settings.showErrors,
+                    noteMode = noteMode,
+                    onNoteModeChange = { noteMode = it },
+                    onNewGameClick = { showNewGameDialog = true }
+                )
+            }
+        }
+    }
+
+    if (showNewGameDialog) {
+        NewGameDialog(
+            initialMode = state.mode,
+            initialDifficulty = state.difficulty,
+            onConfirm = { mode, difficulty ->
+                vm.newGame(mode, difficulty)
+                noteMode = false
+                showNewGameDialog = false
+            },
+            onDismiss = { showNewGameDialog = false }
+        )
+    }
+
+    if (state.finished && !winDismissed && !showStats) {
+        val elapsed = vm.elapsed.collectAsStateWithLifecycle().value
+        WinDialog(
+            elapsedSeconds = elapsed,
+            mistakes = state.mistakes,
+            hints = state.hints,
+            onNewGame = { winDismissed = true; showNewGameDialog = true },
+            onClose = { winDismissed = true }
+        )
+    }
+}
+
+@Composable
+private fun GameContent(
+    vm: SudokuViewModel,
+    s: GameState,
+    showErrors: Boolean,
+    noteMode: Boolean,
+    onNoteModeChange: (Boolean) -> Unit,
+    onNewGameClick: () -> Unit
+) {
+    val colors = LocalSudokuColors.current
+
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            if (s.mode == GameMode.KILLER) stringResource(R.string.label_mode_killer)
+            else stringResource(R.string.label_difficulty, stringResource(s.difficulty.labelRes)),
+            fontSize = 14.sp,
+            color = colors.info
+        )
+        FilterChip(
+            selected = noteMode,
+            onClick = { onNoteModeChange(!noteMode) },
+            label = { Text(stringResource(if (noteMode) R.string.btn_notes_on else R.string.btn_notes)) }
+        )
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TimerStat(vm.elapsed)
+        SmallStat(stringResource(R.string.stat_mistakes), s.mistakes.toString())
+        SmallStat(stringResource(R.string.stat_hints), s.hints.toString())
+    }
+    Spacer(Modifier.height(10.dp))
+
+    Box {
+        SudokuBoard(state = s, showErrors = showErrors, onSelect = vm::selectCell)
+        if (s.isLoading) {
+            Box(
+                Modifier.matchParentSize().background(colors.boardBackground.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+    }
+
+    Spacer(Modifier.height(12.dp))
+    NumberPad(
+        digitCounts = s.digitCounts,
+        noteMode = noteMode,
+        enabled = !s.isLoading && !s.finished,
+        onNumber = { n -> if (noteMode) vm.toggleNote(n) else vm.enterNumber(n) },
+        onErase = { if (noteMode) vm.clearNotes() else vm.clearCell() }
+    )
+    Spacer(Modifier.height(10.dp))
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(
+            onClick = vm::undo,
+            enabled = s.undoDepth > 0 && !s.isLoading && !s.finished,
+            modifier = Modifier.weight(1f)
+        ) { Text(stringResource(R.string.btn_undo)) }
+        OutlinedButton(
+            onClick = vm::hint,
+            enabled = !s.isLoading,
+            modifier = Modifier.weight(1f)
+        ) { Text(stringResource(R.string.btn_hint)) }
+        Button(onClick = onNewGameClick, modifier = Modifier.weight(1.2f)) {
+            Text(stringResource(R.string.btn_new_game))
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        s.message.asString(),
+        color = if (s.message.isError) colors.error else colors.info,
+        fontSize = 13.sp
+    )
+}
+
+/** Eigene Composable, die den Flow selbst sammelt – nur dieses Textfeld wird jede Sekunde neu gezeichnet. */
+@Composable
+private fun TimerStat(elapsed: StateFlow<Int>) {
+    val seconds by elapsed.collectAsStateWithLifecycle()
+    SmallStat(stringResource(R.string.stat_time), formatTime(seconds))
+}
+
+@Composable
+private fun SmallStat(label: String, value: String) {
+    val colors = LocalSudokuColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 10.sp, color = colors.statLabel, fontWeight = FontWeight.SemiBold)
+        Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.statValue)
+    }
+}

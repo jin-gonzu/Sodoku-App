@@ -1,0 +1,71 @@
+package de.example.sudoku.model
+
+import androidx.annotation.StringRes
+import de.example.sudoku.R
+import de.example.sudoku.logic.RuleChecker
+import kotlinx.serialization.Serializable
+
+enum class GameMode(@StringRes val labelRes: Int) {
+    NORMAL(R.string.mode_normal),
+    KILLER(R.string.mode_killer)
+}
+
+enum class Difficulty(@StringRes val labelRes: Int, val clues: Int) {
+    EASY(R.string.diff_easy, 40),
+    MEDIUM(R.string.diff_medium, 32),
+    HARD(R.string.diff_hard, 27),
+    VERY_HARD(R.string.diff_very_hard, 23)
+}
+
+@Serializable
+data class KillerCage(val cells: List<Int>, val sum: Int)
+
+data class Settings(val showErrors: Boolean = false)
+
+/** Nur das Brett – Zeit, Fehler, Hinweise und Statistik sind bewusst NICHT Teil des Undo. */
+class BoardSnapshot(
+    val values: List<Int>,
+    val notes: List<Set<Int>>,
+    val selected: Int
+)
+
+data class GameState(
+    val mode: GameMode = GameMode.NORMAL,
+    val difficulty: Difficulty = Difficulty.EASY,
+    val cages: List<KillerCage> = emptyList(),
+    val puzzle: List<Int> = List(81) { 0 },
+    val solution: List<Int> = List(81) { 0 },
+    val values: List<Int> = List(81) { 0 },
+    val notes: List<Set<Int>> = List(81) { emptySet() },
+    val selected: Int = 40,
+    val mistakes: Int = 0,
+    val hints: Int = 0,
+    val undoDepth: Int = 0,
+    val isLoading: Boolean = true,
+    val message: GameMessage = GameMessage.Select
+) {
+    /** Felder, die gegen Zeilen-/Spalten-/Box-/Käfigregeln verstoßen. */
+    val conflicts: Set<Int> by lazy(LazyThreadSafetyMode.NONE) {
+        RuleChecker.conflicts(values, cages)
+    }
+
+    /** Gelöst = alles befüllt und kein Regelverstoß (nicht: "stimmt mit gespeicherter Lösung überein"). */
+    val finished: Boolean by lazy(LazyThreadSafetyMode.NONE) {
+        !isLoading && values.all { it != 0 } && conflicts.isEmpty()
+    }
+
+    /** Index = Feld, Wert = Käfignummer oder -1. */
+    val cageOf: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+        IntArray(81) { -1 }.also { arr ->
+            cages.forEachIndexed { idx, cage -> cage.cells.forEach { arr[it] = idx } }
+        }
+    }
+
+    /** Wie oft jede Ziffer (Index 1..9) aktuell auf dem Brett steht. */
+    val digitCounts: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+        IntArray(10).also { counts -> values.forEach { counts[it]++ } }
+    }
+
+    fun canEdit(index: Int): Boolean =
+        !isLoading && !finished && index in 0..80 && puzzle[index] == 0
+}
