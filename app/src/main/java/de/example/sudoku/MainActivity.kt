@@ -55,13 +55,14 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Difficulty(val label: String, val clues: Int) {
-    EASY("Leicht", 40), MEDIUM("Mittel", 32), HARD("Schwer", 27)
+    EASY("Leicht", 40), MEDIUM("Mittel", 32), HARD("Schwer", 27), VERY_HARD("Sehr Schwer", 23)
 }
 
 data class GameState(
     val puzzle: List<Int> = List(81) { 0 },
     val solution: List<Int> = List(81) { 0 },
     val values: List<Int> = List(81) { 0 },
+    val notes: List<Set<Int>> = List(81) { emptySet() },
     val selected: Int = 40,
     val difficulty: Difficulty = Difficulty.EASY,
     val mistakes: Int = 0,
@@ -121,6 +122,7 @@ class SudokuViewModel : ViewModel() {
             puzzle = generated.first,
             solution = generated.second,
             values = generated.first,
+            notes = List(81) { emptySet() },
             selected = generated.first.indexOfFirst { it == 0 }.let { if (it < 0) 0 else it },
             difficulty = difficulty,
             mistakes = 0, hints = 0, elapsedSeconds = 0,
@@ -134,16 +136,39 @@ class SudokuViewModel : ViewModel() {
         state = state.copy(selected = index)
     }
 
+    fun toggleNote(number: Int) {
+        val s = state
+        val i = s.selected
+        if (i !in 0..80 || s.puzzle[i] != 0 || s.values[i] != 0 || s.finished) return
+        val notes = s.notes.toMutableList()
+        notes[i] = if (number in notes[i]) notes[i] - number else notes[i] + number
+        state = s.copy(notes = notes, message = "Notiz ${if (number in notes[i]) "hinzugefügt" else "entfernt"}.")
+        save()
+    }
+
+    fun clearNotes() {
+        val s = state
+        val i = s.selected
+        if (i !in 0..80 || s.puzzle[i] != 0 || s.values[i] != 0) return
+        val notes = s.notes.toMutableList()
+        notes[i] = emptySet()
+        state = s.copy(notes = notes, message = "Notizen gelöscht.")
+        save()
+    }
+
     fun enterNumber(number: Int) {
         val s = state
         val i = s.selected
         if (i !in 0..80 || s.puzzle[i] != 0 || s.finished) return
         val values = s.values.toMutableList()
         values[i] = number
+        val notes = s.notes.toMutableList()
+        notes[i] = emptySet()
         val wrong = number != 0 && number != s.solution[i]
         val completedNow = values.indices.all { values[it] == s.solution[it] }
         state = s.copy(
             values = values,
+            notes = notes,
             mistakes = s.mistakes + if (wrong) 1 else 0,
             completed = s.completed + if (completedNow && !s.finished) 1 else 0,
             bestSeconds = if (completedNow && (s.bestSeconds == 0 || s.elapsedSeconds < s.bestSeconds))
@@ -166,9 +191,12 @@ class SudokuViewModel : ViewModel() {
         }
         val values = s.values.toMutableList()
         values[i] = s.solution[i]
+        val notes = s.notes.toMutableList()
+        notes[i] = emptySet()
         val complete = values.indices.all { values[it] == s.solution[it] }
         state = s.copy(
             values = values,
+            notes = notes,
             hints = s.hints + 1,
             completed = s.completed + if (complete && !s.finished) 1 else 0,
             bestSeconds = if (complete && (s.bestSeconds == 0 || s.elapsedSeconds < s.bestSeconds))
@@ -196,6 +224,7 @@ class SudokuViewModel : ViewModel() {
         put("puzzle", s.puzzle.joinToString(","))
         put("solution", s.solution.joinToString(","))
         put("values", s.values.joinToString(","))
+        put("notes", s.notes.joinToString(";") { it.sorted().joinToString(",") })
         put("selected", s.selected)
         put("difficulty", s.difficulty.name)
         put("mistakes", s.mistakes)
@@ -209,6 +238,9 @@ class SudokuViewModel : ViewModel() {
         fun list(k: String) = j.getString(k).split(",").map { it.toInt() }
         return state.copy(
             puzzle = list("puzzle"), solution = list("solution"), values = list("values"),
+            notes = j.optString("notes", ";".repeat(80)).split(";").let { rawNotes ->
+                List(81) { idx -> rawNotes.getOrNull(idx).orEmpty().split(",").mapNotNull { it.toIntOrNull() }.filter { it in 1..9 }.toSet() }
+            },
             selected = j.optInt("selected", 40),
             difficulty = runCatching { Difficulty.valueOf(j.optString("difficulty", "EASY")) }.getOrDefault(Difficulty.EASY),
             mistakes = j.optInt("mistakes"), hints = j.optInt("hints"),
@@ -229,6 +261,9 @@ fun SudokuApp(vm: SudokuViewModel = viewModel()) {
     SideEffect { SudokuAppContextHolder.context = context.applicationContext }
 
     var showStats by remember { mutableStateOf(false) }
+    var showNewGameDialog by remember { mutableStateOf(false) }
+    var noteMode by remember { mutableStateOf(false) }
+    var chosenDifficulty by remember { mutableStateOf(s.difficulty) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -249,14 +284,9 @@ fun SudokuApp(vm: SudokuViewModel = viewModel()) {
         if (showStats) {
             StatsPanel(s)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Difficulty.entries.forEach { d ->
-                    FilterChip(
-                        selected = s.difficulty == d,
-                        onClick = { if (s.difficulty != d) vm.newGame(d) },
-                        label = { Text(d.label) }
-                    )
-                }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Schwierigkeit: ${s.difficulty.label}", fontSize = 14.sp, color = Color(0xFF47665C))
+                FilterChip(selected = noteMode, onClick = { noteMode = !noteMode }, label = { Text(if (noteMode) "Notizen: An" else "Notizen") })
             }
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -267,19 +297,38 @@ fun SudokuApp(vm: SudokuViewModel = viewModel()) {
             Spacer(Modifier.height(10.dp))
             SudokuBoard(s, vm::selectCell)
             Spacer(Modifier.height(12.dp))
-            NumberPad(onNumber = vm::enterNumber, onErase = vm::clearCell)
+            NumberPad(onNumber = { n -> if (noteMode) vm.toggleNote(n) else vm.enterNumber(n) }, onErase = { if (noteMode) vm.clearNotes() else vm.clearCell() })
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = vm::hint, modifier = Modifier.weight(1f)) {
                     Text("✦ Hinweis")
                 }
-                Button(onClick = { vm.newGame() }, modifier = Modifier.weight(1f)) {
+                Button(onClick = { chosenDifficulty = s.difficulty; showNewGameDialog = true }, modifier = Modifier.weight(1f)) {
                     Text("Neues Spiel")
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(s.message, color = if (s.message.contains("nicht")) Color(0xFFB5473C) else Color(0xFF47665C), fontSize = 13.sp)
         }
+    }
+    if (showNewGameDialog) {
+        AlertDialog(
+            onDismissRequest = { showNewGameDialog = false },
+            title = { Text("Neues Spiel") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Wähle den Schwierigkeitsgrad:")
+                    Difficulty.entries.forEach { d ->
+                        Row(Modifier.fillMaxWidth().clickable { chosenDifficulty = d }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = chosenDifficulty == d, onClick = { chosenDifficulty = d })
+                            Text(d.label, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { vm.newGame(chosenDifficulty); noteMode = false; showNewGameDialog = false }) { Text("Spiel starten") } },
+            dismissButton = { TextButton(onClick = { showNewGameDialog = false }) { Text("Abbrechen") } }
+        )
     }
 }
 
@@ -323,6 +372,20 @@ private fun SudokuBoard(s: GameState, onSelect: (Int) -> Unit) {
                                 .clickable { onSelect(i) },
                             contentAlignment = Alignment.Center
                         ) {
+                            if (s.values[i] == 0 && s.notes[i].isNotEmpty()) {
+                                Column(Modifier.fillMaxSize().padding(1.dp)) {
+                                    for (nr in 0..2) {
+                                        Row(Modifier.weight(1f).fillMaxWidth()) {
+                                            for (nc in 1..3) {
+                                                val candidate = nr * 3 + nc
+                                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                                    if (candidate in s.notes[i]) Text(candidate.toString(), fontSize = 9.sp, color = Color(0xFF55756A))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (s.values[i] != 0) {
                                 val isGiven = s.puzzle[i] != 0
                                 val wrong = !isGiven && s.values[i] != s.solution[i]
