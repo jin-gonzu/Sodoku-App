@@ -43,6 +43,15 @@ sealed interface GameMessage {
     data class HintPointingPairStage1(val boxIndex: Int, val lineType: UnitType, val lineIndex: Int) : GameMessage
     data class HintPointingPairStage2(val number: Int, val boxIndex: Int, val lineType: UnitType, val lineIndex: Int) : GameMessage
 
+    data class HintHiddenPairStage1(val unitType: UnitType, val unitIndex: Int) : GameMessage
+    data class HintHiddenPairStage2(val unitType: UnitType, val unitIndex: Int, val numbers: String) : GameMessage
+
+    data class HintNakedTripleStage1(val unitType: UnitType, val unitIndex: Int) : GameMessage
+    data class HintNakedTripleStage2(val unitType: UnitType, val unitIndex: Int, val numbers: String) : GameMessage
+
+    data class HintXWingStage1(val number: Int) : GameMessage
+    data class HintXWingStage2(val number: Int, val lineType: UnitType, val line1: Int, val line2: Int) : GameMessage
+
     data class HintRevealStage1(val row: Int, val col: Int) : GameMessage
     data class HintRevealStage2(val row: Int, val col: Int, val number: Int) : GameMessage
 

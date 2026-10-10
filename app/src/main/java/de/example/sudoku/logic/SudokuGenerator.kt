@@ -26,13 +26,78 @@ internal object SudokuGenerator {
     suspend fun generate(mode: GameMode, difficulty: Difficulty): GeneratedGame {
         val solution = randomSolution()
         return when (mode) {
-            GameMode.NORMAL -> GeneratedGame(carve(solution, difficulty.clues), solution.toList(), emptyList())
+            GameMode.NORMAL -> {
+                var bestPuzzle = carve(solution, difficulty.clues)
+                if (difficulty == Difficulty.VERY_HARD) {
+                    var foundAdvanced = false
+                    for (attempt in 1..8) {
+                        currentCoroutineContext().ensureActive()
+                        val p = carve(solution, difficulty.clues)
+                        if (requiresAdvancedMethods(p.toIntArray())) {
+                            bestPuzzle = p
+                            foundAdvanced = true
+                            break
+                        }
+                    }
+                    if (!foundAdvanced) {
+                        // Fallback: Wenn kein perfektes mit fortgeschrittenen Methoden gefunden wurde,
+                        // nehmen wir das letzte Ergebnis.
+                    }
+                }
+                GeneratedGame(bestPuzzle, solution.toList(), emptyList())
+            }
             GameMode.KILLER -> generateKiller(solution)
         }
     }
 
     private fun randomSolution(): IntArray =
         BitSolver(IntArray(81)).findSolutions(1, randomOrder = true).first()
+
+    /** Prüft, ob ein Rätsel fortgeschrittene Methoden erfordert (nicht nur einfache Singles). */
+    internal fun requiresAdvancedMethods(puzzle: IntArray): Boolean {
+        val values = puzzle.toMutableList()
+        val cages = emptyList<KillerCage>()
+        while (true) {
+            val cand = RuleChecker.candidates(values, cages)
+            var progress = false
+            // Try Naked Singles
+            for (i in 0 until 81) {
+                if (values[i] == 0 && Integer.bitCount(cand[i]) == 1) {
+                    values[i] = Integer.numberOfTrailingZeros(cand[i]) + 1
+                    progress = true
+                    break
+                }
+            }
+            if (progress) continue
+
+            // Try Hidden Singles
+            var foundHidden = false
+            for (u in Grid.UNITS) {
+                for (d in 1..9) {
+                    val bit = 1 shl (d - 1)
+                    var spot = -1
+                    var count = 0
+                    for (c in u) {
+                        if (values[c] == 0 && (cand[c] and bit) != 0) {
+                            spot = c
+                            count++
+                        }
+                    }
+                    if (count == 1) {
+                        values[spot] = d
+                        foundHidden = true
+                        break
+                    }
+                }
+                if (foundHidden) break
+            }
+            if (foundHidden) continue
+
+            // Wenn keine Singles mehr greifen, aber das Brett noch nicht voll ist,
+            // benötigt das Rätsel fortgeschrittene Methoden (Paare, Drillinge, X-Wing etc.).
+            return !values.all { it != 0 }
+        }
+    }
 
     /** Entfernt Zahlen in zufälliger Reihenfolge, solange die Lösung eindeutig bleibt. */
     private suspend fun carve(solution: IntArray, clues: Int): List<Int> {

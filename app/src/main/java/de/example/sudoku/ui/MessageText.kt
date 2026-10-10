@@ -41,6 +41,15 @@ fun GameMessage.asString(): String = when (this) {
     is GameMessage.HintPointingPairStage1 -> stringResource(R.string.msg_hint_pointing_pair_s1, boxIndex, lineType.asString(lineIndex))
     is GameMessage.HintPointingPairStage2 -> stringResource(R.string.msg_hint_pointing_pair_s2, number, boxIndex, lineType.asString(lineIndex), lineIndex)
 
+    is GameMessage.HintHiddenPairStage1 -> stringResource(R.string.msg_hint_hidden_pair_s1, unitType.asString(unitIndex), unitIndex)
+    is GameMessage.HintHiddenPairStage2 -> stringResource(R.string.msg_hint_hidden_pair_s2, unitType.asString(unitIndex), unitIndex, numbers)
+
+    is GameMessage.HintNakedTripleStage1 -> stringResource(R.string.msg_hint_naked_triple_s1, unitType.asString(unitIndex), unitIndex)
+    is GameMessage.HintNakedTripleStage2 -> stringResource(R.string.msg_hint_naked_triple_s2, unitType.asString(unitIndex), unitIndex, numbers)
+
+    is GameMessage.HintXWingStage1 -> stringResource(R.string.msg_hint_x_wing_s1, number)
+    is GameMessage.HintXWingStage2 -> stringResource(R.string.msg_hint_x_wing_s2, number, lineType.asString(line1), line1, line2)
+
     is GameMessage.HintRevealStage1 -> stringResource(R.string.msg_hint_reveal_s1, row, col)
     is GameMessage.HintRevealStage2 -> stringResource(R.string.msg_hint_reveal_s2, row, col, number)
 

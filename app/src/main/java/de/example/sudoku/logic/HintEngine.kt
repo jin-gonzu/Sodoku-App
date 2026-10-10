@@ -90,6 +90,49 @@ sealed interface Hint {
         }
     }
 
+    data class HiddenPair(
+        val pairCells: Pair<Int, Int>,
+        val pairNumbers: Set<Int>,
+        override val unitType: UnitType,
+        override val unitIndex: Int,
+        override val highlightCells: Set<Int>
+    ) : Actionable {
+        override val targetCell: Int = pairCells.first
+        override val secondaryCells: Set<Int> = setOf(pairCells.second)
+        override val number: Int = 0
+
+        override fun applyTo(values: List<Int>, notes: List<Set<Int>>): Pair<List<Int>, List<Set<Int>>> {
+            val updatedNotes = notes.toMutableList()
+            for (c in listOf(pairCells.first, pairCells.second)) {
+                if ((updatedNotes[c] - pairNumbers).isNotEmpty()) {
+                    updatedNotes[c] = updatedNotes[c].intersect(pairNumbers)
+                }
+            }
+            return Pair(values, updatedNotes)
+        }
+    }
+
+    data class NakedTriple(
+        val tripleCells: List<Int>,
+        val tripleNumbers: Set<Int>,
+        override val unitType: UnitType,
+        override val unitIndex: Int,
+        override val highlightCells: Set<Int>,
+        val affectedCells: Set<Int>
+    ) : Actionable {
+        override val targetCell: Int = tripleCells.first()
+        override val secondaryCells: Set<Int> = tripleCells.drop(1).toSet()
+        override val number: Int = 0
+
+        override fun applyTo(values: List<Int>, notes: List<Set<Int>>): Pair<List<Int>, List<Set<Int>>> {
+            val updatedNotes = notes.toMutableList()
+            for (c in affectedCells) {
+                updatedNotes[c] = updatedNotes[c] - tripleNumbers
+            }
+            return Pair(values, updatedNotes)
+        }
+    }
+
     data class PointingPair(
         val pairCells: List<Int>,
         override val number: Int,
@@ -103,6 +146,27 @@ sealed interface Hint {
         override val secondaryCells: Set<Int> = pairCells.drop(1).toSet()
         override val unitType: UnitType = lineType
         override val unitIndex: Int = lineIndex
+
+        override fun applyTo(values: List<Int>, notes: List<Set<Int>>): Pair<List<Int>, List<Set<Int>>> {
+            val updatedNotes = notes.toMutableList()
+            for (c in affectedCells) {
+                updatedNotes[c] = updatedNotes[c] - number
+            }
+            return Pair(values, updatedNotes)
+        }
+    }
+
+    data class XWing(
+        override val number: Int,
+        val lineType: UnitType,
+        val lines: Pair<Int, Int>,
+        override val highlightCells: Set<Int>,
+        val affectedCells: Set<Int>
+    ) : Actionable {
+        override val targetCell: Int = affectedCells.firstOrNull() ?: 0
+        override val secondaryCells: Set<Int> = affectedCells.drop(1).toSet()
+        override val unitType: UnitType = lineType
+        override val unitIndex: Int = lines.first
 
         override fun applyTo(values: List<Int>, notes: List<Set<Int>>): Pair<List<Int>, List<Set<Int>>> {
             val updatedNotes = notes.toMutableList()
@@ -260,6 +324,84 @@ object HintEngine {
             }
         }
 
+        // 4b. Hidden Pair in einer Einheit
+        for (uIdx in Grid.UNITS.indices) {
+            val unit = Grid.UNITS[uIdx]
+            val type = when (uIdx) {
+                in 0..8 -> UnitType.ROW
+                in 9..17 -> UnitType.COLUMN
+                else -> UnitType.BOX
+            }
+            val numIdx = (uIdx % 9) + 1
+            val emptyInUnit = unit.filter { s.values[it] == 0 }
+            val digitsList = (1..9).toList()
+            for (i in digitsList.indices) {
+                for (j in i + 1 until digitsList.size) {
+                    val d1 = digitsList[i]
+                    val d2 = digitsList[j]
+                    val bit1 = 1 shl (d1 - 1)
+                    val bit2 = 1 shl (d2 - 1)
+                    val cellsWithBoth = emptyInUnit.filter { c ->
+                        (cand[c] and bit1) != 0 && (cand[c] and bit2) != 0
+                    }
+                    if (cellsWithBoth.size == 2) {
+                        val c1 = cellsWithBoth[0]
+                        val c2 = cellsWithBoth[1]
+                        val m1 = cand[c1]
+                        val m2 = cand[c2]
+                        val pairMask = bit1 or bit2
+                        if ((m1 and pairMask.inv()) != 0 || (m2 and pairMask.inv()) != 0) {
+                            return Hint.HiddenPair(
+                                pairCells = Pair(c1, c2),
+                                pairNumbers = setOf(d1, d2),
+                                unitType = type,
+                                unitIndex = numIdx,
+                                highlightCells = unit.toSet()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4c. Naked Triple in einer Einheit
+        for (uIdx in Grid.UNITS.indices) {
+            val unit = Grid.UNITS[uIdx]
+            val type = when (uIdx) {
+                in 0..8 -> UnitType.ROW
+                in 9..17 -> UnitType.COLUMN
+                else -> UnitType.BOX
+            }
+            val numIdx = (uIdx % 9) + 1
+            val emptyInUnit = unit.filter { s.values[it] == 0 && Integer.bitCount(cand[it]) in 2..3 }
+            if (emptyInUnit.size >= 3) {
+                for (i in emptyInUnit.indices) {
+                    for (j in i + 1 until emptyInUnit.size) {
+                        for (k in j + 1 until emptyInUnit.size) {
+                            val c1 = emptyInUnit[i]
+                            val c2 = emptyInUnit[j]
+                            val c3 = emptyInUnit[k]
+                            val union = cand[c1] or cand[c2] or cand[c3]
+                            if (Integer.bitCount(union) == 3) {
+                                val nums = (1..9).filter { ((union shr (it - 1)) and 1) == 1 }.toSet()
+                                val affected = unit.filter { it !in listOf(c1, c2, c3) && s.values[it] == 0 && s.notes[it].intersect(nums).isNotEmpty() }.toSet()
+                                if (affected.isNotEmpty()) {
+                                    return Hint.NakedTriple(
+                                        tripleCells = listOf(c1, c2, c3),
+                                        tripleNumbers = nums,
+                                        unitType = type,
+                                        unitIndex = numIdx,
+                                        highlightCells = unit.toSet(),
+                                        affectedCells = affected
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 5. Pointing Pair/Triple in Box
         for (b in 0..8) {
             val boxCells = Grid.BOXES[b]
@@ -298,6 +440,49 @@ object HintEngine {
                                 highlightCells = boxCells.toSet() + colCells.toSet(),
                                 affectedCells = affected
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5b. X-Wing
+        for (d in 1..9) {
+            val bit = 1 shl (d - 1)
+            for (r1 in 0..8) {
+                val cols1 = Grid.ROWS[r1].indices.filter { cIdx ->
+                    val cell = Grid.ROWS[r1][cIdx]
+                    s.values[cell] == 0 && (cand[cell] and bit) != 0
+                }
+                if (cols1.size == 2) {
+                    val (c1, c2) = cols1
+                    for (r2 in r1 + 1..8) {
+                        val cols2 = Grid.ROWS[r2].indices.filter { cIdx ->
+                            val cell = Grid.ROWS[r2][cIdx]
+                            s.values[cell] == 0 && (cand[cell] and bit) != 0
+                        }
+                        if (cols2.size == 2 && cols2[0] == c1 && cols2[1] == c2) {
+                            val affected = mutableSetOf<Int>()
+                            for (r in 0..8) {
+                                if (r != r1 && r != r2) {
+                                    for (colIdx in listOf(c1, c2)) {
+                                        val cell = Grid.ROWS[r][colIdx]
+                                        if (s.values[cell] == 0 && s.notes[cell].contains(d)) {
+                                            affected.add(cell)
+                                        }
+                                    }
+                                }
+                            }
+                            if (affected.isNotEmpty()) {
+                                val highlight = (Grid.ROWS[r1].toList() + Grid.ROWS[r2].toList()).toSet()
+                                return Hint.XWing(
+                                    number = d,
+                                    lineType = UnitType.ROW,
+                                    lines = Pair(r1 + 1, r2 + 1),
+                                    highlightCells = highlight,
+                                    affectedCells = affected
+                                )
+                            }
                         }
                     }
                 }

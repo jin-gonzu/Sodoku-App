@@ -327,6 +327,23 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             } else {
                 GameMessage.HintPointingPairStage2(hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
             }
+            is Hint.HiddenPair -> if (stage == 1) {
+                GameMessage.HintHiddenPairStage1(hint.unitType, hint.unitIndex)
+            } else {
+                val numsStr = hint.pairNumbers.sorted().joinToString(", ")
+                GameMessage.HintHiddenPairStage2(hint.unitType, hint.unitIndex, numsStr)
+            }
+            is Hint.NakedTriple -> if (stage == 1) {
+                GameMessage.HintNakedTripleStage1(hint.unitType, hint.unitIndex)
+            } else {
+                val numsStr = hint.tripleNumbers.sorted().joinToString(", ")
+                GameMessage.HintNakedTripleStage2(hint.unitType, hint.unitIndex, numsStr)
+            }
+            is Hint.XWing -> if (stage == 1) {
+                GameMessage.HintXWingStage1(hint.number)
+            } else {
+                GameMessage.HintXWingStage2(hint.number, hint.lineType, hint.lines.first, hint.lines.second)
+            }
             is Hint.Reveal -> if (stage == 1) {
                 GameMessage.HintRevealStage1(row, col)
             } else {

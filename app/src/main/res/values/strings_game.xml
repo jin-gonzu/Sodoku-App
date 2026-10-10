@@ -105,6 +105,16 @@
     <string name="msg_hint_executed">Hinweis angewendet: Ziffer %1$d in Feld Z%2$d/S%3$d eingetragen.</string>
     <string name="msg_hint_notes_cleaned">Hinweis angewendet: Notizen wurden bereinigt.</string>
 
+    <!-- Advanced Hints -->
+    <string name="msg_hint_hidden_pair_s1">Konzepthinweis: In %1$s %2$d gibt es ein verstecktes Zahlenpaar.</string>
+    <string name="msg_hint_hidden_pair_s2">Verstecktes Paar: In %1$s %2$d treten die Ziffern {%3$s} nur in zwei Zellen auf. Andere Notizen dort wurden entfernt.</string>
+
+    <string name="msg_hint_naked_triple_s1">Konzepthinweis: In %1$s %2$d schränken drei Zellen die Kandidaten ein (Naked Triple).</string>
+    <string name="msg_hint_naked_triple_s2">Nackter Drilling: In %1$s %2$d belegen drei Zellen die Kandidaten {%3$s}. Überflüssige Notizen in dieser Einheit wurden gestrichen.</string>
+
+    <string name="msg_hint_x_wing_s1">Konzepthinweis: Ein X-Wing Muster für Ziffer %1$d schränkt Zeilen und Spalten ein.</string>
+    <string name="msg_hint_x_wing_s2">X-Wing: Ziffer %1$d bildet ein X-Wing in %2$s %3$d und %4$d. Andere Vorkommen in diesen Linien wurden gestrichen.</string>
+
     <!-- Barrierefreiheit -->
     <string name="cd_cell_value">Zeile %1$d, Spalte %2$d, Wert %3$d</string>
     <string name="cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
