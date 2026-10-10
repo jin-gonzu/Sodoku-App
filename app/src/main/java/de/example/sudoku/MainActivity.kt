@@ -232,7 +232,13 @@ class SudokuViewModel : ViewModel() {
                 val row = i / 9; val col = i % 9
                 (0..8).none { s.values[row * 9 + it] == n || s.values[it * 9 + col] == n } &&
                     (0..8).none { k -> s.values[(row / 3 * 3 + k / 3) * 9 + col / 3 * 3 + k % 3] == n } &&
-                    (s.mode != GameMode.KILLER || s.cages.none { cage -> i in cage.cells && (cage.cells.any { s.values[it] == n } || cage.cells.filter { it != i && s.values[it] == 0 }.size == 0 && cage.sum != n + cage.cells.filter { it != i }.sumOf { s.values[it] })) }
+                    (s.mode != GameMode.KILLER || s.cages.none { cage ->
+                        i in cage.cells && (
+                            cage.cells.any { s.values[it] == n } ||
+                            cage.cells.filter { it != i && s.values[it] == 0 }.isEmpty() &&
+                                cage.sum != n + cage.cells.filter { it != i }.sumOf { s.values[it] }
+                        )
+                    })
             }
         }
         var target = -1
