@@ -18,10 +18,23 @@ enum class Difficulty(@StringRes val labelRes: Int, val clues: Int) {
     VERY_HARD(R.string.diff_very_hard, 23)
 }
 
+enum class AppTheme(@StringRes val labelRes: Int) {
+    LIGHT(R.string.theme_light),
+    DARK(R.string.theme_dark),
+    ORANGE_BLACK(R.string.theme_orange_black),
+    FOREST(R.string.theme_forest),
+    OCEAN(R.string.theme_ocean),
+    PAPER(R.string.theme_paper),
+    MIDNIGHT(R.string.theme_midnight)
+}
+
 @Serializable
 data class KillerCage(val cells: List<Int>, val sum: Int)
 
-data class Settings(val showErrors: Boolean = false)
+data class Settings(
+    val showErrors: Boolean = false,
+    val theme: AppTheme = AppTheme.LIGHT
+)
 
 data class ActiveHint(
     val hint: Hint,

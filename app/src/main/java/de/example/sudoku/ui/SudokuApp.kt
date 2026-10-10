@@ -89,7 +89,14 @@ fun SudokuApp(vm: SudokuViewModel) {
             Spacer(Modifier.height(14.dp))
 
             if (showStats) {
-                StatsScreen(state, stats, settings.showErrors, vm::setShowErrors)
+                StatsScreen(
+                    state = state,
+                    stats = stats,
+                    showErrors = settings.showErrors,
+                    currentTheme = settings.theme,
+                    onShowErrorsChange = vm::setShowErrors,
+                    onThemeChange = vm::setTheme
+                )
             } else {
                 GameContent(
                     vm = vm,

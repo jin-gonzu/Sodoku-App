@@ -13,6 +13,7 @@ import de.example.sudoku.logic.Hint
 import de.example.sudoku.logic.HintEngine
 import de.example.sudoku.logic.SudokuGenerator
 import de.example.sudoku.model.ActiveHint
+import de.example.sudoku.model.AppTheme
 import de.example.sudoku.model.BoardSnapshot
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMessage
@@ -132,7 +133,13 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     }
 
     fun setShowErrors(enabled: Boolean) {
-        val updated = Settings(showErrors = enabled)
+        val updated = _settings.value.copy(showErrors = enabled)
+        _settings.value = updated
+        viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
+    }
+
+    fun setTheme(theme: AppTheme) {
+        val updated = _settings.value.copy(theme = theme)
         _settings.value = updated
         viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
     }

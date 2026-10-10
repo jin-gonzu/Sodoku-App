@@ -49,6 +49,14 @@
     <string name="stats_local">Die Statistiken werden lokal auf diesem Gerät gespeichert. Bestzeiten zählen nur ohne Hinweise.</string>
     <string name="settings_show_errors">Fehler sofort anzeigen</string>
     <string name="settings_show_errors_desc">Markiert falsche Zahlen direkt anhand der Lösung – nicht nur Regelverstöße.</string>
+    <string name="settings_theme">Design / Farbschema</string>
+    <string name="theme_light">Hell (Klassisch)</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="theme_orange_black">Orange &amp; Schwarz</string>
+    <string name="theme_forest">Waldgrün</string>
+    <string name="theme_ocean">Ozeanblau</string>
+    <string name="theme_paper">Warmes Papier</string>
+    <string name="theme_midnight">Mitternacht Violett</string>
 
     <!-- Einheiten-Namen -->
     <string name="unit_row">Zeile</string>

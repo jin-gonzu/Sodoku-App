@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import de.example.sudoku.model.AppTheme
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMessage
 import de.example.sudoku.model.GameMode
@@ -99,7 +100,12 @@ class GameRepository(private val store: DataStore<Preferences>) {
         }
         val game = prefs[KEY_GAME]?.let { runCatching { json.decodeFromString<SavedGame>(it) }.getOrNull() }
         val stats = prefs[KEY_STATS]?.let { runCatching { json.decodeFromString<Stats>(it) }.getOrNull() } ?: Stats()
-        val settings = Settings(showErrors = prefs[KEY_SHOW_ERRORS] ?: false)
+        val themeStr = prefs[KEY_THEME]
+        val theme = themeStr?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.LIGHT
+        val settings = Settings(
+            showErrors = prefs[KEY_SHOW_ERRORS] ?: false,
+            theme = theme
+        )
         return Persisted(game, stats, settings)
     }
 
@@ -112,7 +118,10 @@ class GameRepository(private val store: DataStore<Preferences>) {
     }
 
     suspend fun saveSettings(settings: Settings) {
-        store.edit { it[KEY_SHOW_ERRORS] = settings.showErrors }
+        store.edit {
+            it[KEY_SHOW_ERRORS] = settings.showErrors
+            it[KEY_THEME] = settings.theme.name
+        }
     }
 
     companion object {
@@ -120,6 +129,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_GAME = stringPreferencesKey("game_v2")
         private val KEY_STATS = stringPreferencesKey("stats_v2")
         private val KEY_SHOW_ERRORS = booleanPreferencesKey("show_errors")
+        private val KEY_THEME = stringPreferencesKey("app_theme")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }
