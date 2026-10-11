@@ -214,7 +214,14 @@ object HintEngine {
         val empty = (0 until 81).filter { s.values[it] == 0 }
         if (empty.isEmpty()) return null
 
-        val cand = RuleChecker.candidates(s.values, s.cages)
+        val baseCand = RuleChecker.candidates(s.values, s.cages)
+        val cand = IntArray(81) { i ->
+            if (s.notes[i].isNotEmpty()) {
+                s.notes[i].fold(0) { acc, n -> acc or (1 shl (n - 1)) }
+            } else {
+                baseCand[i]
+            }
+        }
 
         // 2. Naked Single (ausgewähltes Feld bevorzugt)
         val ordered = (listOf(s.selected) + empty).distinct().filter { it in 0..80 && s.values[it] == 0 }
