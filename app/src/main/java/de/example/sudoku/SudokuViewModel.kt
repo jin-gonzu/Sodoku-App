@@ -11,6 +11,7 @@ import de.example.sudoku.data.SavedGame
 import de.example.sudoku.logic.Grid
 import de.example.sudoku.logic.Hint
 import de.example.sudoku.logic.HintEngine
+import de.example.sudoku.logic.RuleChecker
 import de.example.sudoku.logic.SudokuGenerator
 import de.example.sudoku.model.ActiveHint
 import de.example.sudoku.model.AppTheme
@@ -204,6 +205,28 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             undoDepth = undoStack.size,
             activeHint = null,
             message = GameMessage.NotesCleared
+        )
+        save()
+    }
+
+    fun autoFillNotes() {
+        val s = _state.value
+        if (s.isLoading || s.finished) return
+        pushUndo(s)
+        val candidates = RuleChecker.candidates(s.values, s.cages)
+        val newNotes = s.notes.mapIndexed { i, _ ->
+            if (s.values[i] == 0) {
+                val mask = candidates[i]
+                (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
+            } else {
+                emptySet()
+            }
+        }
+        _state.value = s.copy(
+            notes = newNotes,
+            undoDepth = undoStack.size,
+            activeHint = null,
+            message = GameMessage.AutoNotesFilled
         )
         save()
     }

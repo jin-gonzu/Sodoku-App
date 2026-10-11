@@ -20,6 +20,8 @@
     <string name="btn_new_game">Neues Spiel</string>
     <string name="btn_notes">Notizen</string>
     <string name="btn_notes_on">Notizen: An</string>
+    <string name="btn_auto_notes">Auto-Notizen</string>
+    <string name="msg_auto_notes_filled">Alle möglichen Notizen wurden eingetragen.</string>
     <string name="label_mode_killer">Modus: Killer-Sudoku</string>
     <string name="label_difficulty">Schwierigkeit: %1$s</string>
     <string name="stat_time">ZEIT</string>

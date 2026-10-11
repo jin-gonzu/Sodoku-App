@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -183,11 +184,23 @@ private fun GameContent(
             fontSize = 14.sp,
             color = colors.info
         )
-        FilterChip(
-            selected = noteMode,
-            onClick = { onNoteModeChange(!noteMode) },
-            label = { Text(stringResource(if (noteMode) R.string.btn_notes_on else R.string.btn_notes)) }
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = vm::autoFillNotes,
+                enabled = !s.isLoading && !s.finished,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(stringResource(R.string.btn_auto_notes), fontSize = 13.sp)
+            }
+            FilterChip(
+                selected = noteMode,
+                onClick = { onNoteModeChange(!noteMode) },
+                label = { Text(stringResource(if (noteMode) R.string.btn_notes_on else R.string.btn_notes)) }
+            )
+        }
     }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

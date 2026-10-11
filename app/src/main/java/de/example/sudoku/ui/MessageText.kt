@@ -17,6 +17,7 @@ fun GameMessage.asString(): String = when (this) {
     GameMessage.NoteAdded -> stringResource(R.string.msg_note_added)
     GameMessage.NoteRemoved -> stringResource(R.string.msg_note_removed)
     GameMessage.NotesCleared -> stringResource(R.string.msg_notes_cleared)
+    GameMessage.AutoNotesFilled -> stringResource(R.string.msg_auto_notes_filled)
     GameMessage.UndoDone -> stringResource(R.string.msg_undo_done)
     GameMessage.NothingToUndo -> stringResource(R.string.msg_nothing_to_undo)
     GameMessage.Good -> stringResource(R.string.msg_good)

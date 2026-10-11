@@ -17,6 +17,7 @@ sealed interface GameMessage {
     data object NoteAdded : GameMessage
     data object NoteRemoved : GameMessage
     data object NotesCleared : GameMessage
+    data object AutoNotesFilled : GameMessage
     data object UndoDone : GameMessage
     data object NothingToUndo : GameMessage
     data object Good : GameMessage
