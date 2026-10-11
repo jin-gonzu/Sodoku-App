@@ -341,23 +341,27 @@ object HintEngine {
                     val d2 = digitsList[j]
                     val bit1 = 1 shl (d1 - 1)
                     val bit2 = 1 shl (d2 - 1)
-                    val cellsWithBoth = emptyInUnit.filter { c ->
-                        (cand[c] and bit1) != 0 && (cand[c] and bit2) != 0
+                    val cellsWithD1D2 = emptyInUnit.filter { c ->
+                        (cand[c] and (bit1 or bit2)) != 0
                     }
-                    if (cellsWithBoth.size == 2) {
-                        val c1 = cellsWithBoth[0]
-                        val c2 = cellsWithBoth[1]
+                    if (cellsWithD1D2.size == 2) {
+                        val c1 = cellsWithD1D2[0]
+                        val c2 = cellsWithD1D2[1]
                         val m1 = cand[c1]
                         val m2 = cand[c2]
-                        val pairMask = bit1 or bit2
-                        if ((m1 and pairMask.inv()) != 0 || (m2 and pairMask.inv()) != 0) {
-                            return Hint.HiddenPair(
-                                pairCells = Pair(c1, c2),
-                                pairNumbers = setOf(d1, d2),
-                                unitType = type,
-                                unitIndex = numIdx,
-                                highlightCells = unit.toSet()
-                            )
+                        if ((m1 and bit1) != 0 && (m1 and bit2) != 0 &&
+                            (m2 and bit1) != 0 && (m2 and bit2) != 0
+                        ) {
+                            val pairMask = bit1 or bit2
+                            if ((m1 and pairMask.inv()) != 0 || (m2 and pairMask.inv()) != 0) {
+                                return Hint.HiddenPair(
+                                    pairCells = Pair(c1, c2),
+                                    pairNumbers = setOf(d1, d2),
+                                    unitType = type,
+                                    unitIndex = numIdx,
+                                    highlightCells = unit.toSet()
+                                )
+                            }
                         }
                     }
                 }

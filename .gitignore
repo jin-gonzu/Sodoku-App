@@ -7,3 +7,4 @@
 /gradlew.bat
 /local.properties
 /build/reports/problems/problems-report.html
+/.kotlin/sessions/*.salive
