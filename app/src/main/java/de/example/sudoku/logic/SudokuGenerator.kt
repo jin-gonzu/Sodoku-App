@@ -26,26 +26,7 @@ internal object SudokuGenerator {
     suspend fun generate(mode: GameMode, difficulty: Difficulty): GeneratedGame {
         val solution = randomSolution()
         return when (mode) {
-            GameMode.NORMAL -> {
-                var bestPuzzle = carve(solution, difficulty.clues)
-                if (difficulty == Difficulty.VERY_HARD) {
-                    var foundAdvanced = false
-                    for (attempt in 1..8) {
-                        currentCoroutineContext().ensureActive()
-                        val p = carve(solution, difficulty.clues)
-                        if (requiresAdvancedMethods(p.toIntArray())) {
-                            bestPuzzle = p
-                            foundAdvanced = true
-                            break
-                        }
-                    }
-                    if (!foundAdvanced) {
-                        // Fallback: Wenn kein perfektes mit fortgeschrittenen Methoden gefunden wurde,
-                        // nehmen wir das letzte Ergebnis.
-                    }
-                }
-                GeneratedGame(bestPuzzle, solution.toList(), emptyList())
-            }
+            GameMode.NORMAL -> generateNormal(solution, difficulty)
             GameMode.KILLER -> generateKiller(solution)
         }
     }
@@ -53,50 +34,136 @@ internal object SudokuGenerator {
     private fun randomSolution(): IntArray =
         BitSolver(IntArray(81)).findSolutions(1, randomOrder = true).first()
 
-    /** Prüft, ob ein Rätsel fortgeschrittene Methoden erfordert (nicht nur einfache Singles). */
-    internal fun requiresAdvancedMethods(puzzle: IntArray): Boolean {
-        val values = puzzle.toMutableList()
-        val cages = emptyList<KillerCage>()
-        while (true) {
-            val cand = RuleChecker.candidates(values, cages)
-            var progress = false
-            // Try Naked Singles
-            for (i in 0 until 81) {
-                if (values[i] == 0 && Integer.bitCount(cand[i]) == 1) {
-                    values[i] = Integer.numberOfTrailingZeros(cand[i]) + 1
-                    progress = true
-                    break
-                }
+    private suspend fun generateNormal(solution: IntArray, difficulty: Difficulty): GeneratedGame {
+        return when (difficulty) {
+            Difficulty.EASY, Difficulty.MEDIUM -> {
+                val puzzle = carve(solution, difficulty.clues)
+                GeneratedGame(puzzle, solution.toList(), emptyList())
             }
-            if (progress) continue
+            Difficulty.HARD -> {
+                // Schwer: Zu Beginn möglichst KEINE Naked Singles (initialNakedSingles == 0),
+                // und insgesamt seltenes Auftreten von Naked Singles.
+                var bestPuzzle = carveSmart(solution, difficulty.clues, avoidInitialSingles = true)
+                var bestAnalysis = SudokuAnalyzer.analyze(bestPuzzle.toIntArray())
 
-            // Try Hidden Singles
-            var foundHidden = false
-            for (u in Grid.UNITS) {
-                for (d in 1..9) {
-                    val bit = 1 shl (d - 1)
-                    var spot = -1
-                    var count = 0
-                    for (c in u) {
-                        if (values[c] == 0 && (cand[c] and bit) != 0) {
-                            spot = c
-                            count++
+                if (bestAnalysis.initialNakedSingles != 0 || bestAnalysis.totalNakedSingles > 4) {
+                    for (attempt in 1..25) {
+                        currentCoroutineContext().ensureActive()
+                        val candPuzzle = carveSmart(solution, difficulty.clues, avoidInitialSingles = true)
+                        val candAnalysis = SudokuAnalyzer.analyze(candPuzzle.toIntArray())
+
+                        val currentScore = scoreHard(bestAnalysis)
+                        val candidateScore = scoreHard(candAnalysis)
+
+                        if (candidateScore < currentScore) {
+                            bestPuzzle = candPuzzle
+                            bestAnalysis = candAnalysis
+                            if (bestAnalysis.initialNakedSingles == 0 && bestAnalysis.totalNakedSingles <= 4) {
+                                break
+                            }
                         }
                     }
-                    if (count == 1) {
-                        values[spot] = d
-                        foundHidden = true
+                }
+                GeneratedGame(bestPuzzle, solution.toList(), emptyList())
+            }
+            Difficulty.VERY_HARD -> {
+                // Sehr Schwer: Muss fortgeschrittene/komplexere Methoden erfordern (nicht nur Singles),
+                // und vorzugsweise auch keine initialen Naked Singles aufweisen.
+                var bestPuzzle: List<Int>? = null
+                var bestAnalysis: AnalysisResult? = null
+
+                for (attempt in 1..35) {
+                    currentCoroutineContext().ensureActive()
+                    val candPuzzle = carveSmart(solution, difficulty.clues, avoidInitialSingles = true)
+                    val candAnalysis = SudokuAnalyzer.analyze(candPuzzle.toIntArray())
+
+                    // Perfektes Match: Benötigt fortgeschrittene Methoden (solvedWithSinglesOnly == false)
+                    // UND hat keine initialen Naked Singles.
+                    if (!candAnalysis.solvedWithSinglesOnly && candAnalysis.initialNakedSingles == 0) {
+                        bestPuzzle = candPuzzle
+                        bestAnalysis = candAnalysis
                         break
                     }
-                }
-                if (foundHidden) break
-            }
-            if (foundHidden) continue
 
-            // Wenn keine Singles mehr greifen, aber das Brett noch nicht voll ist,
-            // benötigt das Rätsel fortgeschrittene Methoden (Paare, Drillinge, X-Wing etc.).
-            return !values.all { it != 0 }
+                    // Zweitbeste Wahl: Benötigt fortgeschrittene Methoden
+                    if (!candAnalysis.solvedWithSinglesOnly) {
+                        val currentBest = bestAnalysis
+                        if (bestPuzzle == null || (currentBest != null && candAnalysis.initialNakedSingles < currentBest.initialNakedSingles)) {
+                            bestPuzzle = candPuzzle
+                            bestAnalysis = candAnalysis
+                        }
+                    } else if (bestPuzzle == null) {
+                        bestPuzzle = candPuzzle
+                        bestAnalysis = candAnalysis
+                    }
+                }
+
+                val finalPuzzle = bestPuzzle ?: carve(solution, difficulty.clues)
+                GeneratedGame(finalPuzzle, solution.toList(), emptyList())
+            }
         }
+    }
+
+    private fun scoreHard(analysis: AnalysisResult): Int {
+        val initialPenalty = analysis.initialNakedSingles * 10_000
+        val totalPenalty = analysis.totalNakedSingles * 10
+        return initialPenalty + totalPenalty
+    }
+
+    /** Prüft, ob ein Rätsel fortgeschrittene Methoden erfordert (nicht nur einfache Singles). */
+    internal fun requiresAdvancedMethods(puzzle: IntArray): Boolean {
+        return !SudokuAnalyzer.analyze(puzzle).solvedWithSinglesOnly
+    }
+
+    /**
+     * Intelligentes Entfernen von Zahlen (Carving):
+     * Versucht in Pass 1, nur Zahlen zu entfernen, die KEINE neuen initialen Naked Singles erzeugen.
+     * Wenn das Ziel noch nicht erreicht ist, werden in Pass 2 verbleibende Felder probiert.
+     */
+    private suspend fun carveSmart(solution: IntArray, clues: Int, avoidInitialSingles: Boolean): List<Int> {
+        val puzzle = solution.copyOf()
+        var filled = 81
+        val shuffledIndices = (0 until 81).shuffled()
+        val deferred = mutableListOf<Int>()
+
+        // Pass 1: Bevorzuge Removals, die keine Naked Singles im Startzustand erzeugen
+        for (i in shuffledIndices) {
+            if (filled <= clues) break
+            currentCoroutineContext().ensureActive()
+
+            val old = puzzle[i]
+            puzzle[i] = 0
+
+            if (BitSolver(puzzle).findSolutions(2).size == 1) {
+                if (avoidInitialSingles && SudokuAnalyzer.countNakedSingles(puzzle) > 0) {
+                    puzzle[i] = old
+                    deferred.add(i)
+                } else {
+                    filled--
+                }
+            } else {
+                puzzle[i] = old
+            }
+        }
+
+        // Pass 2: Falls Ziel-Clue-Anzahl noch nicht erreicht, Deferred-Felder probieren
+        if (filled > clues) {
+            for (i in deferred) {
+                if (filled <= clues) break
+                currentCoroutineContext().ensureActive()
+
+                val old = puzzle[i]
+                puzzle[i] = 0
+
+                if (BitSolver(puzzle).findSolutions(2).size == 1) {
+                    filled--
+                } else {
+                    puzzle[i] = old
+                }
+            }
+        }
+
+        return puzzle.toList()
     }
 
     /** Entfernt Zahlen in zufälliger Reihenfolge, solange die Lösung eindeutig bleibt. */
