@@ -6,6 +6,7 @@ import de.example.sudoku.model.GameState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HintEngineTest {
@@ -63,6 +64,45 @@ class HintEngineTest {
             if (firstHint is Hint.HiddenPair && secondHint is Hint.HiddenPair) {
                 assertNotEquals("Should not repeat the same HiddenPair hint", firstHint.pairCells, secondHint.pairCells)
             }
+        }
+    }
+
+    @Test
+    fun wrongNoteDoesNotProduceIllegalHint() {
+        // Reihe 0 komplett als Vorgaben. Nutzer-Notiz {5} auf Zelle 36 (Reihe 4, Spalte 0),
+        // obwohl die 5 in Spalte 0 schon steht (Zelle 0). Notizen dürfen die berechneten
+        // Kandidaten nur einschränken, niemals ersetzen.
+        val solution = listOf(
+            5, 3, 4, 6, 7, 8, 9, 1, 2,
+            6, 7, 2, 1, 9, 5, 3, 4, 8,
+            1, 9, 8, 3, 4, 2, 5, 6, 7,
+            8, 5, 9, 7, 6, 1, 4, 2, 3,
+            4, 2, 6, 8, 5, 3, 7, 9, 1,
+            7, 1, 3, 9, 2, 4, 8, 5, 6,
+            9, 6, 1, 5, 3, 7, 2, 8, 4,
+            2, 8, 7, 4, 1, 9, 6, 3, 5,
+            3, 4, 5, 2, 8, 6, 1, 7, 9
+        )
+        val puzzle = List(81) { if (it <= 8) solution[it] else 0 }
+        val notes = List(81) { if (it == 36) setOf(5) else emptySet() }
+        val state = GameState(
+            puzzle = puzzle,
+            solution = solution,
+            values = puzzle,
+            notes = notes,
+            selected = 36,
+            isLoading = false
+        )
+
+        val hint = HintEngine.find(state)
+        val hintMessage = "Unerwarteter Hinweis: $hint"
+        assertTrue(hintMessage, hint is Hint.Actionable || hint is Hint.Mistake)
+        if (hint is Hint.Actionable) {
+            val (newValues, _) = hint.applyTo(state.values, state.notes)
+            assertTrue(
+                "Anwendung des Hinweises darf keinen Regelverstoß erzeugen",
+                RuleChecker.conflicts(newValues, emptyList()).isEmpty()
+            )
         }
     }
 }

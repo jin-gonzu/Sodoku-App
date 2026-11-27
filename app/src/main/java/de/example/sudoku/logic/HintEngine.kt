@@ -215,12 +215,11 @@ object HintEngine {
         if (empty.isEmpty()) return null
 
         val baseCand = RuleChecker.candidates(s.values, s.cages)
+        // Notizen schneiden die echten Kandidaten nur, sie ersetzen sie nie:
+        // veraltete/falsche Notizen dürfen keine illegalen Hinweise erzeugen.
         val cand = IntArray(81) { i ->
-            if (s.notes[i].isNotEmpty()) {
-                s.notes[i].fold(0) { acc, n -> acc or (1 shl (n - 1)) }
-            } else {
-                baseCand[i]
-            }
+            val noteMask = s.notes[i].fold(0) { acc, n -> acc or (1 shl (n - 1)) }
+            if (noteMask != 0) baseCand[i] and noteMask else baseCand[i]
         }
 
         // 2. Naked Single (ausgewähltes Feld bevorzugt)
