@@ -33,7 +33,8 @@ data class KillerCage(val cells: List<Int>, val sum: Int)
 
 data class Settings(
     val showErrors: Boolean = false,
-    val theme: AppTheme = AppTheme.LIGHT
+    val theme: AppTheme = AppTheme.LIGHT,
+    val autoCandidates: Boolean = false
 )
 
 data class ActiveHint(
@@ -45,6 +46,8 @@ data class ActiveHint(
 class BoardSnapshot(
     val values: List<Int>,
     val notes: List<Set<Int>>,
+    val autoNotes: List<Set<Int>>,
+    val autoManualCells: Set<Int>,
     val selected: Int
 )
 
@@ -56,6 +59,9 @@ data class GameState(
     val solution: List<Int> = List(81) { 0 },
     val values: List<Int> = List(81) { 0 },
     val notes: List<Set<Int>> = List(81) { emptySet() },
+    val autoNotes: List<Set<Int>> = List(81) { emptySet() },
+    /** Felder, deren Auto-Kandidaten der Nutzer manuell bearbeitet hat – das Auto-Update überspringt sie. */
+    val autoManualCells: Set<Int> = emptySet(),
     val selected: Int = 40,
     val mistakes: Int = 0,
     val hints: Int = 0,

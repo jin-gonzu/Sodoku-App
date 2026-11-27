@@ -20,19 +20,28 @@ import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMessage
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
+import de.example.sudoku.model.KillerCage
 import de.example.sudoku.model.Settings
 import de.example.sudoku.model.StatEntry
 import de.example.sudoku.model.Stats
 import de.example.sudoku.model.statKey
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicLong
 
 class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
@@ -53,12 +62,29 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     private var loaded = false
     private var generationJob: Job? = null
 
-    /** Conflated: es zählt nur der jeweils neueste Stand, und die Reihenfolge bleibt garantiert. */
-    private val saveRequests = Channel<SavedGame>(Channel.CONFLATED)
+    /**
+     * Conflated: es zählt nur der jeweils neueste Stand, und die Reihenfolge bleibt garantiert.
+     * Jeder Stand trägt eine monotone Sequenznummer; veraltete Writes werden verworfen,
+     * damit ein asynchroner Write nie einen neueren, blockierend geschriebenen Stand überschreibt.
+     */
+    private val saveRequests = Channel<Pair<Long, SavedGame>>(Channel.CONFLATED)
+    private val saveSeq = AtomicLong(0)
+    private val lastWritten = AtomicLong(0)
+    private val saveMutex = Mutex()
+
+    /** Eigener Scope: blockierende Saves in onStop() dürfen den Writer nicht blockieren. */
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
-        viewModelScope.launch {
-            for (game in saveRequests) runCatching { repository.saveGame(game) }
+        saveScope.launch {
+            for ((seq, game) in saveRequests) {
+                saveMutex.withLock {
+                    if (seq > lastWritten.get()) {
+                        runCatching { repository.saveGame(game) }
+                        lastWritten.updateAndGet { cur -> maxOf(cur, seq) }
+                    }
+                }
+            }
         }
         viewModelScope.launch {
             val persisted = repository.load()
@@ -145,6 +171,49 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
     }
 
+    /**
+     * Auto Candidate Mode: Einschalten füllt sofort alle Kandidaten in die separate
+     * Auto-Notizebene ein (manuelle Notizen bleiben unberührt). Danach hält
+     * enterNumber()/hint()/undo() die Auto-Kandidaten automatisch aktuell.
+     */
+    fun setAutoCandidates(enabled: Boolean) {
+        val updated = _settings.value.copy(autoCandidates = enabled)
+        _settings.value = updated
+        viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
+
+        val s = _state.value
+        if (!enabled || s.isLoading || s.finished) return
+        pushUndo(s)
+        _state.value = withAutoNotes(
+            s.copy(
+                undoDepth = undoStack.size,
+                activeHint = null,
+                message = GameMessage.AutoNotesFilled
+            )
+        )
+        save()
+    }
+
+    /**
+     * Aktualisiert die Auto-Kandidaten. Felder, die der Nutzer manuell bearbeitet hat
+     * (autoManualCells), behalten ihre Notizen; mit gesetzter Zahl werden sie geleert.
+     */
+    private fun withAutoNotes(s: GameState): GameState {
+        if (!_settings.value.autoCandidates) return s
+        val candidates = RuleChecker.candidates(s.values, s.cages)
+        val autoNotes = List(81) { i ->
+            when {
+                s.values[i] != 0 -> emptySet()
+                i in s.autoManualCells -> s.autoNotes[i]
+                else -> {
+                    val mask = candidates[i]
+                    (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
+                }
+            }
+        }
+        return s.copy(autoNotes = autoNotes)
+    }
+
     // ---------------------------------------------------------------- Eingaben
 
     fun enterNumber(number: Int) {
@@ -153,7 +222,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         if (!s.canEdit(i) || s.values[i] == number) return
 
         pushUndo(s)
-        val placed = withValue(s, i, number)
+        val placed = withAutoNotes(withValue(s, i, number))
 
         val conflict = number != 0 && i in placed.conflicts
         val wrongVsSolution = number != 0 && _settings.value.showErrors && number != s.solution[i]
@@ -182,52 +251,61 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         val i = s.selected
         if (!s.canEdit(i) || s.values[i] != 0) return
         pushUndo(s)
-        val current = s.notes[i]
-        val updated = if (number in current) current - number else current + number
-        val notes = s.notes.toMutableList().also { it[i] = updated }
-        _state.value = s.copy(
-            notes = notes,
-            undoDepth = undoStack.size,
-            activeHint = null,
-            message = if (number in updated) GameMessage.NoteAdded else GameMessage.NoteRemoved
-        )
+
+        if (_settings.value.autoCandidates) {
+            // Im Auto-Modus werden die Auto-Kandidaten direkt bearbeitet; das Feld
+            // wird markiert, damit das Auto-Update die Anpassung nicht überschreibt.
+            val current = s.autoNotes[i]
+            val updated = if (number in current) current - number else current + number
+            _state.value = withAutoNotes(
+                s.copy(
+                    autoNotes = s.autoNotes.toMutableList().also { it[i] = updated },
+                    autoManualCells = s.autoManualCells + i,
+                    undoDepth = undoStack.size,
+                    activeHint = null,
+                    message = if (number in updated) GameMessage.NoteAdded else GameMessage.NoteRemoved
+                )
+            )
+        } else {
+            val current = s.notes[i]
+            val updated = if (number in current) current - number else current + number
+            _state.value = s.copy(
+                notes = s.notes.toMutableList().also { it[i] = updated },
+                undoDepth = undoStack.size,
+                activeHint = null,
+                message = if (number in updated) GameMessage.NoteAdded else GameMessage.NoteRemoved
+            )
+        }
         save()
     }
 
     fun clearNotes() {
         val s = _state.value
         val i = s.selected
-        if (!s.canEdit(i) || s.values[i] != 0 || s.notes[i].isEmpty()) return
-        pushUndo(s)
-        val notes = s.notes.toMutableList().also { it[i] = emptySet() }
-        _state.value = s.copy(
-            notes = notes,
-            undoDepth = undoStack.size,
-            activeHint = null,
-            message = GameMessage.NotesCleared
-        )
-        save()
-    }
+        if (!s.canEdit(i) || s.values[i] != 0) return
 
-    fun autoFillNotes() {
-        val s = _state.value
-        if (s.isLoading || s.finished) return
-        pushUndo(s)
-        val candidates = RuleChecker.candidates(s.values, s.cages)
-        val newNotes = s.notes.mapIndexed { i, _ ->
-            if (s.values[i] == 0) {
-                val mask = candidates[i]
-                (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
-            } else {
-                emptySet()
-            }
+        if (_settings.value.autoCandidates) {
+            if (s.autoNotes[i].isEmpty()) return
+            pushUndo(s)
+            _state.value = withAutoNotes(
+                s.copy(
+                    autoNotes = s.autoNotes.toMutableList().also { it[i] = emptySet() },
+                    autoManualCells = s.autoManualCells + i,
+                    undoDepth = undoStack.size,
+                    activeHint = null,
+                    message = GameMessage.NotesCleared
+                )
+            )
+        } else {
+            if (s.notes[i].isEmpty()) return
+            pushUndo(s)
+            _state.value = s.copy(
+                notes = s.notes.toMutableList().also { it[i] = emptySet() },
+                undoDepth = undoStack.size,
+                activeHint = null,
+                message = GameMessage.NotesCleared
+            )
         }
-        _state.value = s.copy(
-            notes = newNotes,
-            undoDepth = undoStack.size,
-            activeHint = null,
-            message = GameMessage.AutoNotesFilled
-        )
         save()
     }
 
@@ -240,13 +318,17 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             return
         }
         // Nur das Brett wird zurückgesetzt; Zeit, Fehler, Hinweise und Statistik bleiben unangetastet.
-        _state.value = s.copy(
-            values = snapshot.values,
-            notes = snapshot.notes,
-            selected = snapshot.selected,
-            undoDepth = undoStack.size,
-            activeHint = null,
-            message = GameMessage.UndoDone
+        _state.value = withAutoNotes(
+            s.copy(
+                values = snapshot.values,
+                notes = snapshot.notes,
+                autoNotes = snapshot.autoNotes,
+                autoManualCells = snapshot.autoManualCells,
+                selected = snapshot.selected,
+                undoDepth = undoStack.size,
+                activeHint = null,
+                message = GameMessage.UndoDone
+            )
         )
         save()
     }
@@ -307,13 +389,15 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                         } else {
                             GameMessage.HintNotesCleaned
                         }
-                        val placedState = s.copy(
-                            values = newValues,
-                            notes = newNotes,
-                            selected = currentHint.targetCell,
-                            undoDepth = undoStack.size,
-                            activeHint = null,
-                            hints = s.hints + 1
+                        val placedState = withAutoNotes(
+                            s.copy(
+                                values = newValues,
+                                notes = newNotes,
+                                selected = currentHint.targetCell,
+                                undoDepth = undoStack.size,
+                                activeHint = null,
+                                hints = s.hints + 1
+                            )
                         )
                         val finishedNow = placedState.finished
                         val next = placedState.copy(
@@ -390,30 +474,61 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
     // ---------------------------------------------------------------- Persistenz
 
-    /** Wird zusätzlich aus Activity.onStop() aufgerufen. */
-    fun saveNow() = save()
+    override fun onCleared() {
+        // ViewModel wird weggeräumt (Activity beendet): letzten Stand sicher schreiben.
+        saveNowBlocking()
+        saveScope.cancel()
+        super.onCleared()
+    }
+
+    /** Schreibt den Spielstand blockierend auf die Platte – aus Activity.onStop(), bevor der Prozess sterben kann. */
+    fun saveNowBlocking() {
+        val s = _state.value
+        if (!loaded || s.isLoading) return
+        val seq = saveSeq.incrementAndGet()
+        runBlocking {
+            withTimeoutOrNull(2_000) {
+                saveMutex.withLock {
+                    runCatching { repository.saveGame(SavedGame.from(s, _elapsed.value)) }
+                    lastWritten.updateAndGet { cur -> maxOf(cur, seq) }
+                }
+            }
+        }
+    }
 
     private fun save() {
         val s = _state.value
         if (!loaded || s.isLoading) return
-        saveRequests.trySend(SavedGame.from(s, _elapsed.value))
+        saveRequests.trySend(saveSeq.incrementAndGet() to SavedGame.from(s, _elapsed.value))
     }
 
     // ---------------------------------------------------------------- Hilfsfunktionen
 
     private fun pushUndo(s: GameState) {
-        undoStack.addLast(BoardSnapshot(s.values, s.notes, s.selected))
+        undoStack.addLast(BoardSnapshot(s.values, s.notes, s.autoNotes, s.autoManualCells, s.selected))
         while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
     }
 
-    /** Setzt eine Zahl und entfernt sie aus den Notizen der Nachbarfelder. */
+    /** Setzt eine Zahl und entfernt sie aus den Notizen (manuell + Auto) der Nachbarfelder. */
     private fun withValue(s: GameState, cell: Int, number: Int): GameState {
         val values = s.values.toMutableList().also { it[cell] = number }
         val notes = s.notes.toMutableList().also { it[cell] = emptySet() }
+        val autoNotes = s.autoNotes.toMutableList().also { it[cell] = emptySet() }
         if (number != 0) {
-            for (p in Grid.PEERS[cell]) if (number in notes[p]) notes[p] = notes[p] - number
+            for (p in Grid.PEERS[cell]) {
+                if (number in notes[p]) notes[p] = notes[p] - number
+                if (number in autoNotes[p]) autoNotes[p] = autoNotes[p] - number
+            }
         }
-        return s.copy(values = values, notes = notes, selected = cell, undoDepth = undoStack.size)
+        // Das Feld ist belegt (oder geleert): die manuelle Auto-Verwaltung endet hier.
+        return s.copy(
+            values = values,
+            notes = notes,
+            autoNotes = autoNotes,
+            autoManualCells = s.autoManualCells - cell,
+            selected = cell,
+            undoDepth = undoStack.size
+        )
     }
 
     private fun onSolved(s: GameState) {

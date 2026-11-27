@@ -35,6 +35,10 @@ data class SavedGame(
     val solution: List<Int>,
     val values: List<Int>,
     val notes: List<Int>,
+    /** Separate Auto-Kandidaten-Ebene (Bitmasken). Fehlt das Feld (alter Spielstand), ist sie leer. */
+    val autoNotes: List<Int> = emptyList(),
+    /** Felder, deren Auto-Kandidaten manuell bearbeitet wurden. */
+    val autoManualCells: List<Int> = emptyList(),
     val selected: Int = 40,
     val mistakes: Int = 0,
     val hints: Int = 0,
@@ -56,6 +60,12 @@ data class SavedGame(
             solution = solution,
             values = values,
             notes = notes.map { mask -> (1..9).filter { ((mask shr (it - 1)) and 1) == 1 }.toSet() },
+            autoNotes = if (autoNotes.size == 81) {
+                autoNotes.map { mask -> (1..9).filter { ((mask shr (it - 1)) and 1) == 1 }.toSet() }
+            } else {
+                List(81) { emptySet() }
+            },
+            autoManualCells = autoManualCells.filter { it in 0..80 }.toSet(),
             selected = selected,
             mistakes = mistakes,
             hints = hints,
@@ -74,6 +84,8 @@ data class SavedGame(
             solution = s.solution,
             values = s.values,
             notes = s.notes.map { set -> set.fold(0) { acc, n -> acc or (1 shl (n - 1)) } },
+            autoNotes = s.autoNotes.map { set -> set.fold(0) { acc, n -> acc or (1 shl (n - 1)) } },
+            autoManualCells = s.autoManualCells.toList(),
             selected = s.selected,
             mistakes = s.mistakes,
             hints = s.hints,
@@ -104,7 +116,8 @@ class GameRepository(private val store: DataStore<Preferences>) {
         val theme = themeStr?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.LIGHT
         val settings = Settings(
             showErrors = prefs[KEY_SHOW_ERRORS] ?: false,
-            theme = theme
+            theme = theme,
+            autoCandidates = prefs[KEY_AUTO_CANDIDATES] ?: false
         )
         return Persisted(game, stats, settings)
     }
@@ -121,6 +134,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
         store.edit {
             it[KEY_SHOW_ERRORS] = settings.showErrors
             it[KEY_THEME] = settings.theme.name
+            it[KEY_AUTO_CANDIDATES] = settings.autoCandidates
         }
     }
 
@@ -130,6 +144,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_STATS = stringPreferencesKey("stats_v2")
         private val KEY_SHOW_ERRORS = booleanPreferencesKey("show_errors")
         private val KEY_THEME = stringPreferencesKey("app_theme")
+        private val KEY_AUTO_CANDIDATES = booleanPreferencesKey("auto_candidates")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }

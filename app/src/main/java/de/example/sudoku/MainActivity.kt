@@ -30,7 +30,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        viewModel.saveNow()
+        // Blockierend: der Write muss durch sein, bevor der Prozess (Swipe away, Herunterfahren) sterben kann.
+        viewModel.saveNowBlocking()
         super.onStop()
     }
 }

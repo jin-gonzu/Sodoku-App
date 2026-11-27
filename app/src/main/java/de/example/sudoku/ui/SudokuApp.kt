@@ -1,10 +1,10 @@
 package de.example.sudoku.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -117,8 +118,10 @@ fun SudokuApp(vm: SudokuViewModel) {
                         vm = vm,
                         s = state,
                         showErrors = settings.showErrors,
+                        autoCandidates = settings.autoCandidates,
                         noteMode = noteMode,
                         onNoteModeChange = { noteMode = it },
+                        onAutoCandidatesChange = vm::setAutoCandidates,
                         onNewGameClick = { showNewGameDialog = true }
                     )
                 }
@@ -171,8 +174,10 @@ private fun GameContent(
     vm: SudokuViewModel,
     s: GameState,
     showErrors: Boolean,
+    autoCandidates: Boolean,
     noteMode: Boolean,
     onNoteModeChange: (Boolean) -> Unit,
+    onAutoCandidatesChange: (Boolean) -> Unit,
     onNewGameClick: () -> Unit
 ) {
     val colors = LocalSudokuColors.current
@@ -184,23 +189,23 @@ private fun GameContent(
             fontSize = 14.sp,
             color = colors.info
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = vm::autoFillNotes,
-                enabled = !s.isLoading && !s.finished,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Text(stringResource(R.string.btn_auto_notes), fontSize = 13.sp)
-            }
-            FilterChip(
-                selected = noteMode,
-                onClick = { onNoteModeChange(!noteMode) },
-                label = { Text(stringResource(if (noteMode) R.string.btn_notes_on else R.string.btn_notes)) }
-            )
-        }
+        FilterChip(
+            selected = noteMode,
+            onClick = { onNoteModeChange(!noteMode) },
+            label = { Text(stringResource(if (noteMode) R.string.btn_notes_on else R.string.btn_notes)) }
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(enabled = !s.isLoading && !s.finished) { onAutoCandidatesChange(!autoCandidates) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = autoCandidates,
+            onCheckedChange = { onAutoCandidatesChange(it) },
+            enabled = !s.isLoading && !s.finished
+        )
+        Text(stringResource(R.string.btn_auto_candidates), fontSize = 13.sp, color = colors.info)
     }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -211,7 +216,7 @@ private fun GameContent(
     Spacer(Modifier.height(10.dp))
 
     Box {
-        SudokuBoard(state = s, showErrors = showErrors, onSelect = vm::selectCell)
+        SudokuBoard(state = s, showErrors = showErrors, showAutoNotes = autoCandidates, onSelect = vm::selectCell)
         if (s.isLoading) {
             Box(
                 Modifier.matchParentSize().background(colors.boardBackground.copy(alpha = 0.7f)),

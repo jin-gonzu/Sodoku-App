@@ -35,6 +35,7 @@ import de.example.sudoku.model.GameState
 fun SudokuBoard(
     state: GameState,
     showErrors: Boolean,
+    showAutoNotes: Boolean,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -70,11 +71,14 @@ fun SudokuBoard(
                         val isHintRelated = activeHint != null && !isHintTarget &&
                             (i in activeHint.secondaryCells || i in activeHint.highlightCells)
 
+                        // Anzeige: entweder nur Auto-Kandidaten oder nur manuelle Notizen
+                        val shownNotes = if (showAutoNotes) state.autoNotes[i] else state.notes[i]
+
                         BoardCell(
                             index = i,
                             value = value,
                             isGiven = given,
-                            notes = state.notes[i],
+                            notes = shownNotes,
                             isSelected = i == state.selected,
                             isRelated = r == selRow || c == selCol || (r / 3 * 3 + c / 3) == selBox,
                             isSameNumber = value != 0 && value == selectedValue,
