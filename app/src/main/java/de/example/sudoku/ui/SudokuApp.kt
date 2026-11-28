@@ -94,10 +94,10 @@ fun SudokuApp(vm: SudokuViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(onClick = {
-                        currentScreen = if (currentScreen == AppScreen.STATS) AppScreen.GAME else AppScreen.STATS
-                    }) {
-                        Text(stringResource(if (currentScreen == AppScreen.STATS) R.string.btn_game else R.string.btn_stats))
+                    if (currentScreen == AppScreen.STATS) {
+                        OutlinedButton(onClick = { currentScreen = AppScreen.GAME }) {
+                            Text(stringResource(R.string.btn_game))
+                        }
                     }
                     IconButton(onClick = {
                         currentScreen = if (currentScreen == AppScreen.SETTINGS) AppScreen.GAME else AppScreen.SETTINGS
@@ -136,7 +136,8 @@ fun SudokuApp(vm: SudokuViewModel) {
                         showErrors = settings.showErrors,
                         currentTheme = settings.theme,
                         onShowErrorsChange = vm::setShowErrors,
-                        onThemeChange = vm::setTheme
+                        onThemeChange = vm::setTheme,
+                        onOpenStats = { currentScreen = AppScreen.STATS }
                     )
                 }
             }
@@ -195,19 +196,6 @@ private fun GameContent(
             label = { Text(stringResource(if (noteMode) R.string.btn_notes_on else R.string.btn_notes)) }
         )
     }
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .clickable(enabled = !s.isLoading && !s.finished) { onAutoCandidatesChange(!autoCandidates) },
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Checkbox(
-            checked = autoCandidates,
-            onCheckedChange = { onAutoCandidatesChange(it) },
-            enabled = !s.isLoading && !s.finished
-        )
-        Text(stringResource(R.string.btn_auto_candidates), fontSize = 13.sp, color = colors.info)
-    }
-    Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TimerStat(vm.elapsed)
         SmallStat(stringResource(R.string.stat_mistakes), s.mistakes.toString())
@@ -263,6 +251,21 @@ private fun GameContent(
         color = if (s.message.isError) colors.error else colors.info,
         fontSize = 13.sp
     )
+    Spacer(Modifier.height(10.dp))
+
+    // Auto-Candidate-Modus: Checkbox bewusst unten platziert (siehe Issue #1)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clickable(enabled = !s.isLoading && !s.finished) { onAutoCandidatesChange(!autoCandidates) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = autoCandidates,
+            onCheckedChange = { onAutoCandidatesChange(it) },
+            enabled = !s.isLoading && !s.finished
+        )
+        Text(stringResource(R.string.btn_auto_candidates), fontSize = 13.sp, color = colors.info)
+    }
 }
 
 /** Eigene Composable, die den Flow selbst sammelt – nur dieses Textfeld wird jede Sekunde neu gezeichnet. */
