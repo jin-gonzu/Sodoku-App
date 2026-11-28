@@ -9,8 +9,8 @@ Native Android Sudoku app built with Kotlin, Jetpack Compose and Preferences Dat
 - Internet only for the first Gradle dependency download; the app itself has no network permission and runs offline.
 
 ## Open and build
-1. Unzip `SudokuAndroid.zip`.
-2. Open the `SudokuAndroid` folder in Android Studio.
+1. `git clone https://github.com/jin-gonzu/Sodoku-App.git`
+2. Open the cloned project folder in Android Studio.
 3. Let Gradle sync finish and accept SDK installation prompts if shown.
 4. Connect an Android phone with USB debugging enabled, or start an emulator.
 5. Choose **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
