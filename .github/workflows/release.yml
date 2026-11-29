@@ -1,0 +1,41 @@
+name: Release APK
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v5
+
+      - name: Java installieren
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradlew ausführbar machen
+        run: chmod +x gradlew
+
+      - name: Signierung vorbereiten
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > boulder-release.keystore
+          cat > keystore.properties <<EOF
+          storeFile=boulder-release.keystore
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          EOF
+
+      - name: Release-APK bauen
+        run: ./gradlew assembleRelease
+
+      - name: APK an Release anhängen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/release/*.apk
