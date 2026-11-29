@@ -1,6 +1,32 @@
+# Gradle
 /.gradle/
-/.idea/
-/app/build
+/build/
+/app/build/
+
+# Android / NDK
+*.apk
+*.ap_
+*.aab
+*.apk.idsig
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Lokale Konfiguration & Secrets
 /local.properties
-/build/reports/problems/problems-report.html
+*.keystore
+*.jks
+*.p12
+secrets.properties
+
+# IDE
+/.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Kotlin
 /.kotlin/sessions/*.salive
+
+# Build-Reports
+/build/reports/problems/problems-report.html
