@@ -48,8 +48,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     private val _state = MutableStateFlow(GameState())
     val state: StateFlow<GameState> = _state.asStateFlow()
 
-    /** Eigener Flow: die Sekunden-Ticks sollen nicht das ganze Brett neu
- zeichnen. */
+    /** Eigener Flow: die Sekunden-Ticks sollen nicht das ganze Brett neu zeichnen. */
     private val _elapsed = MutableStateFlow(0)
     val elapsed: StateFlow<Int> = _elapsed.asStateFlow()
 
@@ -98,8 +97,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             if (restored != null) {
                 _elapsed.value = savedGame.elapsed
                 _state.value = restored
-       
-     } else {
+            } else {
                 // Kein oder beschädigter Spielstand: neues Spiel statt leerem "gelösten" Brett.
                 startNewGame(GameMode.NORMAL, Difficulty.EASY)
             }
@@ -143,8 +141,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     /** Wird von der UI jede Sekunde aufgerufen, solange die App sichtbar und das Spiel aktiv ist. */
     fun tick() {
         val s = _state.value
-        if (!loaded || s.isLoading || s.finished)
- return
+        if (!loaded || s.isLoading || s.finished) return
         val t = _elapsed.value + 1
         _elapsed.value = t
         if (t % 10 == 0) save()
@@ -201,8 +198,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
      * Aktualisiert die Auto-Kandidaten. Felder, die der Nutzer manuell bearbeitet hat
      * (autoManualCells), behalten ihre Notizen; mit gesetzter Zahl werden sie geleert.
      */
-    private fun withAutoNotes(s: GameState): G
-ameState {
+    private fun withAutoNotes(s: GameState): GameState {
         if (!_settings.value.autoCandidates) return s
         val candidates = RuleChecker.candidates(s.values, s.cages)
         val autoNotes = List(81) { i ->
@@ -258,8 +254,7 @@ ameState {
 
         if (_settings.value.autoCandidates) {
             // Im Auto-Modus werden die Auto-Kandidaten direkt bearbeitet; das Feld
-            // wird markiert, damit das Auto-Update die Anpassung nic
-ht überschreibt.
+            // wird markiert, damit das Auto-Update die Anpassung nicht überschreibt.
             val current = s.autoNotes[i]
             val updated = if (number in current) current - number else current + number
             _state.value = withAutoNotes(
@@ -308,8 +303,7 @@ ht überschreibt.
                 notes = s.notes.toMutableList().also { it[i] = emptySet() },
                 undoDepth = undoStack.size,
                 activeHint = null,
-                messag
-e = GameMessage.NotesCleared
+                message = GameMessage.NotesCleared
             )
         }
         save()
@@ -368,15 +362,14 @@ e = GameMessage.NotesCleared
                     _state.value = s.copy(
                         activeHint = newActive,
                         message = messageForStage(currentHint, stage = 2)
-             
-       )
+                    )
                 }
                 2 -> {
                     // Stufe 3: Anwenden
                     if (currentHint is Hint.Actionable) {
                         pushUndo(s)
                         // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
-                        // generierten Kandidaten füllen: Im Auto-Modus wird ausschließlich
+                        // generierten Kandidaten fuellen: Im Auto-Modus wird ausschliesslich
                         // auf der Auto-Ebene gearbeitet (Issue #5).
                         val useAutoLayer = _settings.value.autoCandidates
                         val sourceNotes = if (useAutoLayer) s.autoNotes else s.notes
@@ -418,8 +411,7 @@ e = GameMessage.NotesCleared
                         )
                         val finishedNow = placedState.finished
                         val next = placedState.copy(
-                            mes
-sage = if (finishedNow) GameMessage.Solved else executedMessage
+                            message = if (finishedNow) GameMessage.Solved else executedMessage
                         )
                         _state.value = next
                         if (finishedNow) onSolved(next)
@@ -463,8 +455,7 @@ sage = if (finishedNow) GameMessage.Solved else executedMessage
             is Hint.PointingPair -> if (stage == 1) {
                 GameMessage.HintPointingPairStage1(hint.boxIndex, hint.lineType, hint.lineIndex)
             } else {
-                GameMessage.HintPointingPairStage2(
-hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
+                GameMessage.HintPointingPairStage2(hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
             }
             is Hint.HiddenPair -> if (stage == 1) {
                 GameMessage.HintHiddenPairStage1(hint.unitType, hint.unitIndex)
@@ -509,8 +500,7 @@ hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
             withTimeoutOrNull(2_000) {
                 saveMutex.withLock {
                     runCatching { repository.saveGame(SavedGame.from(s, _elapsed.value)) }
-                    lastWritten.updateAndGet { 
-cur -> maxOf(cur, seq) }
+                    lastWritten.updateAndGet { cur -> maxOf(cur, seq) }
                 }
             }
         }
@@ -557,8 +547,7 @@ cur -> maxOf(cur, seq) }
             val streak = e.streak + 1
             // Bestzeiten zählen nur ohne Hinweise.
             val best = if (s.hints == 0 && (e.bestSeconds == 0 || time < e.bestSeconds)) time else e.bestSeconds
-            e.copy(solved = e.solved + 1, bestSeconds = best, streak = streak, bestStreak = maxO
-f(e.bestStreak, streak))
+            e.copy(solved = e.solved + 1, bestSeconds = best, streak = streak, bestStreak = maxOf(e.bestStreak, streak))
         }
     }
 
