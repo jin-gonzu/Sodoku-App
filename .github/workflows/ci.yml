@@ -23,30 +23,31 @@ jobs:
       - name: Gradle-Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Gradlew ausfÃ¼hrbar machen
+      - name: Gradlew ausführbar machen
         run: chmod +x gradlew
 
       - name: Debug-APK bauen
         run: ./gradlew assembleDebug
 
-      - name: Unit-Tests ausfÃ¼hren
+      - name: Unit-Tests ausführen
         run: ./gradlew testDebugUnitTest
 
-      - name: Lint prÃ¼fen
+      - name: Lint prüfen
         run: ./gradlew lintDebug
 
       - name: Fehlgeschlagene Tests als Annotation anzeigen
         if: failure()
         run: |
           python3 - <<'EOF'
-          import glob, html, re
-          pattern = re.compile(r'<testcase name="([^"]+)"[^>]*>\s*<failure message="([^"]*)"')
+          import glob
+          import xml.etree.ElementTree as ET
           for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
-              data = open(f, encoding='utf-8').read()
-              for m in pattern.finditer(data):
-                  name, msg = m.groups()
-                  msg = html.unescape(msg).replace('\n', ' ')[:500]
-                  print(f"::error title={name}::FAILED {name}: {msg}")
+              root = ET.parse(f).getroot()
+              for tc in root.iter('testcase'):
+                  fail = tc.find('failure')
+                  if fail is not None:
+                      msg = (fail.get('message') or '').replace(chr(10), ' ')[:500]
+                      print(f"::error title={tc.get('name')}::FAILED {tc.get('name')}: {msg}")
           EOF
 
       - name: Artefakte hochladen
