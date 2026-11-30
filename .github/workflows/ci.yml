@@ -21,7 +21,7 @@ jobs:
           java-version: '17'
 
       - name: Gradle-Cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: actions/setup-gradle@v4
 
       - name: Gradlew ausführbar machen
         run: chmod +x gradlew
@@ -34,6 +34,19 @@ jobs:
 
       - name: Lint prüfen
         run: ./gradlew lintDebug
+
+      - name: Fehlgeschlagene Tests als Annotation anzeigen
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob, html, re
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              data = open(f, encoding='utf-8').read()
+              for m in re.finditer(r'<testcase name="([^"]+)"[^>]*>\s*<failure message="([^"]*)"', data):
+                  name, msg = m.groups()
+                  msg = html.unescape(msg).replace('\n', ' ')[:500]
+                  print(f"::error title={name}::FAILED {name}: {msg}")
+          EOF
 
       - name: Artefakte hochladen
         if: always()
