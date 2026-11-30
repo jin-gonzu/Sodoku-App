@@ -19,7 +19,7 @@ class SudokuGeneratorTest {
      * Versuch die gewuenschte Qualitaet erfuellt - ein echter Regressionsfehler schlaegt
      * weiterhin in allen Versuchen fehl.
      */
-    private fun <T> repeatUntilQuality(maxAttempts: Int = 5, producer: () -> T, check: (T) -> Boolean): T {
+    private suspend fun <T> repeatUntilQuality(maxAttempts: Int = 5, producer: suspend () -> T, check: (T) -> Boolean): T {
         var best: T = producer()
         if (check(best)) return best
         repeat(maxAttempts - 1) {
@@ -42,7 +42,8 @@ class SudokuGeneratorTest {
     }
 
     @Test
-    fun testHardDifficultyHasNoInitialNakedSinglesAndLowTotalNakedSingles() = runBlocking {
+    fun testHardDiffi
+cultyHasNoInitialNakedSinglesAndLowTotalNakedSingles() = runBlocking {
         data class Result(val initialNakedSingles: Int, val totalNakedSingles: Int, val solutions: Int)
 
         val result = repeatUntilQuality(
@@ -77,6 +78,7 @@ class SudokuGeneratorTest {
             result.solvedWithSinglesOnly
         )
         assertEquals("Very Hard puzzle should start with 0 initial Naked Singles", 0, result.initialNakedSingles)
-        assertEquals("Very Hard puzzle should have exactly 1 solution", 1, result.solutions)
+        as
+sertEquals("Very Hard puzzle should have exactly 1 solution", 1, result.solutions)
     }
 }
