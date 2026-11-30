@@ -48,7 +48,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     private val _state = MutableStateFlow(GameState())
     val state: StateFlow<GameState> = _state.asStateFlow()
 
-    /** Eigener Flow: die Sekunden-Ticks sollen nicht das ganze Brett neu zeichnen. */
+    /** Eigener Flow: die Sekunden-Ticks sollen nicht das ganze Brett neu
+ zeichnen. */
     private val _elapsed = MutableStateFlow(0)
     val elapsed: StateFlow<Int> = _elapsed.asStateFlow()
 
@@ -97,7 +98,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             if (restored != null) {
                 _elapsed.value = savedGame.elapsed
                 _state.value = restored
-            } else {
+       
+     } else {
                 // Kein oder beschädigter Spielstand: neues Spiel statt leerem "gelösten" Brett.
                 startNewGame(GameMode.NORMAL, Difficulty.EASY)
             }
@@ -141,7 +143,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     /** Wird von der UI jede Sekunde aufgerufen, solange die App sichtbar und das Spiel aktiv ist. */
     fun tick() {
         val s = _state.value
-        if (!loaded || s.isLoading || s.finished) return
+        if (!loaded || s.isLoading || s.finished)
+ return
         val t = _elapsed.value + 1
         _elapsed.value = t
         if (t % 10 == 0) save()
@@ -198,7 +201,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
      * Aktualisiert die Auto-Kandidaten. Felder, die der Nutzer manuell bearbeitet hat
      * (autoManualCells), behalten ihre Notizen; mit gesetzter Zahl werden sie geleert.
      */
-    private fun withAutoNotes(s: GameState): GameState {
+    private fun withAutoNotes(s: GameState): G
+ameState {
         if (!_settings.value.autoCandidates) return s
         val candidates = RuleChecker.candidates(s.values, s.cages)
         val autoNotes = List(81) { i ->
@@ -254,7 +258,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
         if (_settings.value.autoCandidates) {
             // Im Auto-Modus werden die Auto-Kandidaten direkt bearbeitet; das Feld
-            // wird markiert, damit das Auto-Update die Anpassung nicht überschreibt.
+            // wird markiert, damit das Auto-Update die Anpassung nic
+ht überschreibt.
             val current = s.autoNotes[i]
             val updated = if (number in current) current - number else current + number
             _state.value = withAutoNotes(
@@ -303,7 +308,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                 notes = s.notes.toMutableList().also { it[i] = emptySet() },
                 undoDepth = undoStack.size,
                 activeHint = null,
-                message = GameMessage.NotesCleared
+                messag
+e = GameMessage.NotesCleared
             )
         }
         save()
@@ -362,24 +368,34 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                     _state.value = s.copy(
                         activeHint = newActive,
                         message = messageForStage(currentHint, stage = 2)
-                    )
+             
+       )
                 }
                 2 -> {
                     // Stufe 3: Anwenden
                     if (currentHint is Hint.Actionable) {
                         pushUndo(s)
-                        val startingNotes = if (s.notes.all { it.isEmpty() }) {
-                            val candidates = RuleChecker.candidates(s.values, s.cages)
-                            s.notes.mapIndexed { i, _ ->
-                                if (s.values[i] == 0) {
-                                    val mask = candidates[i]
-                                    (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
-                                } else {
-                                    emptySet()
+                        // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
+                        // generierten Kandidaten füllen: Im Auto-Modus wird ausschließlich
+                        // auf der Auto-Ebene gearbeitet (Issue #5).
+                        val useAutoLayer = _settings.value.autoCandidates
+                        val sourceNotes = if (useAutoLayer) s.autoNotes else s.notes
+                        val startingNotes = if (sourceNotes.all { it.isEmpty() }) {
+                            if (useAutoLayer) {
+                                sourceNotes
+                            } else {
+                                val candidates = RuleChecker.candidates(s.values, s.cages)
+                                sourceNotes.mapIndexed { i, _ ->
+                                    if (s.values[i] == 0) {
+                                        val mask = candidates[i]
+                                        (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
+                                    } else {
+                                        emptySet()
+                                    }
                                 }
                             }
                         } else {
-                            s.notes
+                            sourceNotes
                         }
                         val (newValues, newNotes) = currentHint.applyTo(s.values, startingNotes)
                         val r = currentHint.targetCell / 9 + 1
@@ -392,7 +408,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                         val placedState = withAutoNotes(
                             s.copy(
                                 values = newValues,
-                                notes = newNotes,
+                                notes = if (useAutoLayer) s.notes else newNotes,
+                                autoNotes = if (useAutoLayer) newNotes else s.autoNotes,
                                 selected = currentHint.targetCell,
                                 undoDepth = undoStack.size,
                                 activeHint = null,
@@ -401,7 +418,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                         )
                         val finishedNow = placedState.finished
                         val next = placedState.copy(
-                            message = if (finishedNow) GameMessage.Solved else executedMessage
+                            mes
+sage = if (finishedNow) GameMessage.Solved else executedMessage
                         )
                         _state.value = next
                         if (finishedNow) onSolved(next)
@@ -445,7 +463,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             is Hint.PointingPair -> if (stage == 1) {
                 GameMessage.HintPointingPairStage1(hint.boxIndex, hint.lineType, hint.lineIndex)
             } else {
-                GameMessage.HintPointingPairStage2(hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
+                GameMessage.HintPointingPairStage2(
+hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
             }
             is Hint.HiddenPair -> if (stage == 1) {
                 GameMessage.HintHiddenPairStage1(hint.unitType, hint.unitIndex)
@@ -490,7 +509,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             withTimeoutOrNull(2_000) {
                 saveMutex.withLock {
                     runCatching { repository.saveGame(SavedGame.from(s, _elapsed.value)) }
-                    lastWritten.updateAndGet { cur -> maxOf(cur, seq) }
+                    lastWritten.updateAndGet { 
+cur -> maxOf(cur, seq) }
                 }
             }
         }
@@ -537,7 +557,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             val streak = e.streak + 1
             // Bestzeiten zählen nur ohne Hinweise.
             val best = if (s.hints == 0 && (e.bestSeconds == 0 || time < e.bestSeconds)) time else e.bestSeconds
-            e.copy(solved = e.solved + 1, bestSeconds = best, streak = streak, bestStreak = maxOf(e.bestStreak, streak))
+            e.copy(solved = e.solved + 1, bestSeconds = best, streak = streak, bestStreak = maxO
+f(e.bestStreak, streak))
         }
     }
 
