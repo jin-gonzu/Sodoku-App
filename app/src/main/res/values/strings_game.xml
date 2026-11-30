@@ -39,8 +39,7 @@
     <string name="win_time">Zeit: %1$s</string>
     <string name="win_mistakes">Fehler: %1$d</string>
     <string name="win_hints">Hinweise: %1$d</string>
-    <string name="win_new
-">Neues Spiel</string>
+    <string name="win_new">Neues Spiel</string>
     <string name="win_close">Schließen</string>
 
     <!-- Statistik und Einstellungen -->
@@ -76,8 +75,7 @@
     <string name="msg_resumed">Willkommen zurück! Dein Spiel wurde fortgesetzt.</string>
     <string name="msg_note_added">Notiz hinzugefügt.</string>
     <string name="msg_note_removed">Notiz entfernt.</string>
-    <string name="msg_notes_cleared">
-Notizen gelöscht.</string>
+    <string name="msg_notes_cleared">Notizen gelöscht.</string>
     <string name="msg_undo_done">Letzte Aktion rückgängig gemacht.</string>
     <string name="msg_nothing_to_undo">Nichts zum Rückgängigmachen.</string>
     <string name="msg_good">Gut! Weiter so.</string>
@@ -103,8 +101,7 @@ Notizen gelöscht.</string>
     <string name="msg_hint_pointing_pair_s1">Konzepthinweis: In Box %1$d beschränken die Kandidaten eine %2$s.</string>
     <string name="msg_hint_pointing_pair_s2">Pointing Pair: Alle Vorkommen der %1$d in Box %2$d liegen in %3$s %4$d. Andere Notizen in %3$s %4$d werden gestrichen.</string>
 
-    <string name="msg_hint_reveal_s1">Kein logischer Hinweis: Aktuell greift keine bekannte Lösungstechnik. Für Feld Z%1$d/S%2$d kann nur die Lösung direkt gezeigt werden.</st
-ring>
+    <string name="msg_hint_reveal_s1">Kein logischer Hinweis: Aktuell greift keine bekannte Lösungstechnik. Für Feld Z%1$d/S%2$d kann nur die Lösung direkt gezeigt werden.</string>
     <string name="msg_hint_reveal_s2">Lösung ohne Begründung: Keine Logik-Technik greift hier. In Feld Z%1$d/S%2$d gehört die Zahl %3$d.</string>
 
     <string name="msg_hint_executed">Hinweis angewendet: Ziffer %1$d in Feld Z%2$d/S%3$d eingetragen.</string>
