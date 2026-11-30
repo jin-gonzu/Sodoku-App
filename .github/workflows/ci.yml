@@ -21,7 +21,7 @@ jobs:
           java-version: '17'
 
       - name: Gradle-Cache
-        uses: actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Gradlew ausführbar machen
         run: chmod +x gradlew
@@ -42,9 +42,10 @@ jobs:
           import glob, html, re
           for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
               data = open(f, encoding='utf-8').read()
-              for m in re.finditer(r'<testcase name="([^"]+)"[^>]*>\s*<failure message="([^"]*)"', data):
+              for m in re.finditer(r'<testcase name="([^"]+)"[^>]*>s*<failure message="([^"]*)"', data):
                   name, msg = m.groups()
-                  msg = html.unescape(msg).replace('\n', ' ')[:500]
+                  msg = html.unescape(msg).replace('
+', ' ')[:500]
                   print(f"::error title={name}::FAILED {name}: {msg}")
           EOF
 
