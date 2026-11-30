@@ -3,6 +3,8 @@ name: Release APK
 on:
   push:
     tags: ['v*']
+    branches: [master]
+    paths: ['VERSION']
 
 jobs:
   build:
@@ -19,7 +21,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Gradlew ausführbar machen
+      - name: Gradlew ausfuehrbar machen
         run: chmod +x gradlew
 
       - name: Signierung vorbereiten
@@ -35,7 +37,16 @@ jobs:
       - name: Release-APK bauen
         run: ./gradlew assembleRelease
 
-      - name: APK an Release anhängen
+      - name: Tag-Name bestimmen
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "TAG_NAME=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          else
+            echo "TAG_NAME=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
+          fi
+
+      - name: APK an Release anhaengen
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG_NAME }}
           files: app/build/outputs/apk/release/*.apk
