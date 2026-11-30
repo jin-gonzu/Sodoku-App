@@ -42,8 +42,7 @@ class SudokuGeneratorTest {
     }
 
     @Test
-    fun testHardDiffi
-cultyHasNoInitialNakedSinglesAndLowTotalNakedSingles() = runBlocking {
+    fun testHardDifficultyHasNoInitialNakedSinglesAndLowTotalNakedSingles() = runBlocking {
         data class Result(val initialNakedSingles: Int, val totalNakedSingles: Int, val solutions: Int)
 
         val result = repeatUntilQuality(
@@ -78,7 +77,6 @@ cultyHasNoInitialNakedSinglesAndLowTotalNakedSingles() = runBlocking {
             result.solvedWithSinglesOnly
         )
         assertEquals("Very Hard puzzle should start with 0 initial Naked Singles", 0, result.initialNakedSingles)
-        as
-sertEquals("Very Hard puzzle should have exactly 1 solution", 1, result.solutions)
+        assertEquals("Very Hard puzzle should have exactly 1 solution", 1, result.solutions)
     }
 }
