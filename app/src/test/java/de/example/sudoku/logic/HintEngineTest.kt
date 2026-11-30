@@ -105,4 +105,47 @@ class HintEngineTest {
             )
         }
     }
+    @Test
+    fun notesNeverInfluenceHintSearch() {
+        // Vollstaendiges Gitter mit zwei leeren Zellen (0 und 1). Zelle 0 hat
+        // den echten Kandidaten {1}. Eine falsche Nutzer-Notiz {9} darf die
+        // Hinweissuche nicht beeinflussen: Naked Single bleibt die 1 in Zelle 0.
+        val solution = listOf(
+            1, 2, 3, 4, 5, 6, 7, 8, 9,
+            4, 5, 6, 7, 8, 9, 1, 2, 3,
+            7, 8, 9, 1, 2, 3, 4, 5, 6,
+            2, 3, 4, 5, 6, 7, 8, 9, 1,
+            5, 6, 7, 8, 9, 1, 2, 3, 4,
+            8, 9, 1, 2, 3, 4, 5, 6, 7,
+            3, 4, 5, 6, 7, 8, 9, 1, 2,
+            6, 7, 8, 9, 1, 2, 3, 4, 5,
+            9, 1, 2, 3, 4, 5, 6, 7, 8
+        )
+        val puzzle = List(81) { if (it <= 1) 0 else solution[it] }
+        val baseState = GameState(
+            puzzle = puzzle,
+            solution = solution,
+            values = puzzle,
+            selected = 0,
+            isLoading = false
+        )
+
+        val hintWithoutNotes = HintEngine.find(baseState)
+
+        val stateWithStaleNote = baseState.copy(
+            notes = List(81) { if (it == 0) setOf(9) else emptySet() }
+        )
+        val hintWithStaleNote = HintEngine.find(stateWithStaleNote)
+
+        assertTrue(
+            "Notizen duerfen die Hinweissuche nicht veraendern",
+            hintWithoutNotes == hintWithStaleNote
+        )
+        assertTrue(
+            "Zelle 0 muss Naked Single mit der 1 sein, unabhaengig von Notizen",
+            hintWithStaleNote is Hint.NakedSingle &&
+                hintWithStaleNote.targetCell == 0 &&
+                hintWithStaleNote.number == 1
+        )
+    }
 }

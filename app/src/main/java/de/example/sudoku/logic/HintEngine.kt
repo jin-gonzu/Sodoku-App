@@ -214,13 +214,12 @@ object HintEngine {
         val empty = (0 until 81).filter { s.values[it] == 0 }
         if (empty.isEmpty()) return null
 
-        val baseCand = RuleChecker.candidates(s.values, s.cages)
-        // Notizen schneiden die echten Kandidaten nur, sie ersetzen sie nie:
-        // veraltete/falsche Notizen dürfen keine illegalen Hinweise erzeugen.
-        val cand = IntArray(81) { i ->
-            val noteMask = s.notes[i].fold(0) { acc, n -> acc or (1 shl (n - 1)) }
-            if (noteMask != 0) baseCand[i] and noteMask else baseCand[i]
-        }
+        // Hinweise basieren ausschließlich auf echten Kandidaten (berechnet aus
+        // dem Regelwerk). Nutzer-Notizen sind eine reine Anzeigeebene: falsche
+        // oder veraltete Notizen dürfen die Hinweissuche niemals beeinflussen,
+        // sonst entstehen illegale Hinweise wie ein falscher "Nächster Einer"
+        // (Naked Single), obwohl mehrere Ziffern möglich sind.
+        val cand = RuleChecker.candidates(s.values, s.cages)
 
         // 2. Naked Single (ausgewähltes Feld bevorzugt)
         val ordered = (listOf(s.selected) + empty).distinct().filter { it in 0..80 && s.values[it] == 0 }
@@ -314,7 +313,7 @@ object HintEngine {
                     val m2 = cand[c2]
                     if (m1 == m2) {
                         val nums = (1..9).filter { ((m1 shr (it - 1)) and 1) == 1 }.toSet()
-                        val affected = emptyInUnit.filter { it != c1 && it != c2 && s.notes[it].intersect(nums).isNotEmpty() }.toSet()
+                        val affected = emptyInUnit.filter { it != c1 && it != c2 && (cand[it] and m1) != 0 }.toSet()
                         if (affected.isNotEmpty()) {
                             return Hint.NakedPair(
                                 pairCells = Pair(c1, c2),
@@ -394,7 +393,7 @@ object HintEngine {
                             val union = cand[c1] or cand[c2] or cand[c3]
                             if (Integer.bitCount(union) == 3) {
                                 val nums = (1..9).filter { ((union shr (it - 1)) and 1) == 1 }.toSet()
-                                val affected = unit.filter { it !in listOf(c1, c2, c3) && s.values[it] == 0 && s.notes[it].intersect(nums).isNotEmpty() }.toSet()
+                                val affected = unit.filter { it !in listOf(c1, c2, c3) && s.values[it] == 0 && (cand[it] and union) != 0 }.toSet()
                                 if (affected.isNotEmpty()) {
                                     return Hint.NakedTriple(
                                         tripleCells = listOf(c1, c2, c3),
@@ -424,7 +423,7 @@ object HintEngine {
                     if (sameRow) {
                         val rowIdx = cellsWithD.first() / 9
                         val rowCells = Grid.ROWS[rowIdx]
-                        val affected = rowCells.filter { it !in boxCells && s.values[it] == 0 && s.notes[it].contains(d) }.toSet()
+                        val affected = rowCells.filter { it !in boxCells && s.values[it] == 0 && (cand[it] and bit) != 0 }.toSet()
                         if (affected.isNotEmpty()) {
                             return Hint.PointingPair(
                                 pairCells = cellsWithD,
@@ -439,7 +438,7 @@ object HintEngine {
                     } else if (sameCol) {
                         val colIdx = cellsWithD.first() % 9
                         val colCells = Grid.COLS[colIdx]
-                        val affected = colCells.filter { it !in boxCells && s.values[it] == 0 && s.notes[it].contains(d) }.toSet()
+                        val affected = colCells.filter { it !in boxCells && s.values[it] == 0 && (cand[it] and bit) != 0 }.toSet()
                         if (affected.isNotEmpty()) {
                             return Hint.PointingPair(
                                 pairCells = cellsWithD,
@@ -477,7 +476,7 @@ object HintEngine {
                                 if (r != r1 && r != r2) {
                                     for (colIdx in listOf(c1, c2)) {
                                         val cell = Grid.ROWS[r][colIdx]
-                                        if (s.values[cell] == 0 && s.notes[cell].contains(d)) {
+                                        if (s.values[cell] == 0 && (cand[cell] and bit) != 0) {
                                             affected.add(cell)
                                         }
                                     }
