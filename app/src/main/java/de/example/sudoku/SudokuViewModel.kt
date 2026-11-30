@@ -368,18 +368,27 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                     // Stufe 3: Anwenden
                     if (currentHint is Hint.Actionable) {
                         pushUndo(s)
-                        val startingNotes = if (s.notes.all { it.isEmpty() }) {
-                            val candidates = RuleChecker.candidates(s.values, s.cages)
-                            s.notes.mapIndexed { i, _ ->
-                                if (s.values[i] == 0) {
-                                    val mask = candidates[i]
-                                    (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
-                                } else {
-                                    emptySet()
+                        // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
+                        // generierten Kandidaten fuellen: Im Auto-Modus wird ausschliesslich
+                        // auf der Auto-Ebene gearbeitet (Issue #5).
+                        val useAutoLayer = _settings.value.autoCandidates
+                        val sourceNotes = if (useAutoLayer) s.autoNotes else s.notes
+                        val startingNotes = if (sourceNotes.all { it.isEmpty() }) {
+                            if (useAutoLayer) {
+                                sourceNotes
+                            } else {
+                                val candidates = RuleChecker.candidates(s.values, s.cages)
+                                sourceNotes.mapIndexed { i, _ ->
+                                    if (s.values[i] == 0) {
+                                        val mask = candidates[i]
+                                        (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
+                                    } else {
+                                        emptySet()
+                                    }
                                 }
                             }
                         } else {
-                            s.notes
+                            sourceNotes
                         }
                         val (newValues, newNotes) = currentHint.applyTo(s.values, startingNotes)
                         val r = currentHint.targetCell / 9 + 1
@@ -392,7 +401,8 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                         val placedState = withAutoNotes(
                             s.copy(
                                 values = newValues,
-                                notes = newNotes,
+                                notes = if (useAutoLayer) s.notes else newNotes,
+                                autoNotes = if (useAutoLayer) newNotes else s.autoNotes,
                                 selected = currentHint.targetCell,
                                 undoDepth = undoStack.size,
                                 activeHint = null,
