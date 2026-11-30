@@ -9,6 +9,7 @@ import de.example.sudoku.model.GameState
 import de.example.sudoku.model.KillerCage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -106,6 +107,11 @@ class GameRepositoryTest {
         val repo1 = makeRepo()
         repo1.saveGame(SavedGame.from(playingState(), 42))
         scope.cancel()
+        // androidx DataStore meldet "multiple DataStores active for the same file",
+        // wenn beim erneuten Oeffnen der alte Scope noch nicht vollstaendig
+        // abgeschlossen ist. join() wartet deterministisch auf den Abschluss
+        // (cancel allein genuegt nicht - das machte den Test intermittierend rote).
+        runBlocking { scope.coroutineContext[Job]!!.join() }
 
         // Zweites "App-Leben": neue DataStore-Instanz auf derselben Datei.
         scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
