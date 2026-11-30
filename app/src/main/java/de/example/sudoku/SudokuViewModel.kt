@@ -144,7 +144,6 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         if (!loaded || s.isLoading || s.finished) return
         val t = _elapsed.value + 1
         _elapsed.value = t
-        if (t % 10 == 0) save()
     }
 
     fun selectCell(index: Int) {
