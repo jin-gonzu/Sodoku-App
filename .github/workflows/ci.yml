@@ -23,16 +23,16 @@ jobs:
       - name: Gradle-Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Gradlew ausführbar machen
+      - name: Gradlew ausfÃ¼hrbar machen
         run: chmod +x gradlew
 
       - name: Debug-APK bauen
         run: ./gradlew assembleDebug
 
-      - name: Unit-Tests ausführen
+      - name: Unit-Tests ausfÃ¼hren
         run: ./gradlew testDebugUnitTest
 
-      - name: Lint prüfen
+      - name: Lint prÃ¼fen
         run: ./gradlew lintDebug
 
       - name: Fehlgeschlagene Tests als Annotation anzeigen
@@ -40,12 +40,12 @@ jobs:
         run: |
           python3 - <<'EOF'
           import glob, html, re
+          pattern = re.compile(r'<testcase name="([^"]+)"[^>]*>\s*<failure message="([^"]*)"')
           for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
               data = open(f, encoding='utf-8').read()
-              for m in re.finditer(r'<testcase name="([^"]+)"[^>]*>s*<failure message="([^"]*)"', data):
+              for m in pattern.finditer(data):
                   name, msg = m.groups()
-                  msg = html.unescape(msg).replace('
-', ' ')[:500]
+                  msg = html.unescape(msg).replace('\n', ' ')[:500]
                   print(f"::error title={name}::FAILED {name}: {msg}")
           EOF
 
