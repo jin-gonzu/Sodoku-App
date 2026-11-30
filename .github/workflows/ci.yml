@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+jobs:
+  build-and-test:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v5
+
+      - name: Java installieren
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle-Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Gradlew ausführbar machen
+        run: chmod +x gradlew
+
+      - name: Debug-APK bauen
+        run: ./gradlew assembleDebug
+
+      - name: Unit-Tests ausführen
+        run: ./gradlew testDebugUnitTest
+
+      - name: Lint prüfen
+        run: ./gradlew lintDebug
+
+      - name: Fehlgeschlagene Tests als Annotation anzeigen
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              root = ET.parse(f).getroot()
+              for tc in root.iter('testcase'):
+                  fail = tc.find('failure')
+                  if fail is not None:
+                      msg = (fail.get('message') or '').replace(chr(10), ' ')[:500]
+                      print(f"::error title={tc.get('name')}::FAILED {tc.get('name')}: {msg}")
+          EOF
+
+      - name: Artefakte hochladen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
