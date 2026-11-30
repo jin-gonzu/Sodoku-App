@@ -1,0 +1,25 @@
+name: Version-Tag
+
+on:
+  push:
+    branches: [master]
+    paths: ['VERSION']
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v5
+
+      - name: Tag v<VERSION> erstellen und pushen
+        run: |
+          VERSION=$(tr -d '[:space:]' < VERSION)
+          if git ls-remote --exit-code --tags origin "v${VERSION}"; then
+            echo "Tag v${VERSION} existiert bereits - nichts zu tun."
+            exit 0
+          fi
+          git tag "v${VERSION}"
+          git push origin "v${VERSION}"
