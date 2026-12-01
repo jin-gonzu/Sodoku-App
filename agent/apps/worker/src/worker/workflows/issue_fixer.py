@@ -123,6 +123,18 @@ def _payload(result: Any) -> Any:
     return result
 
 
+def _content_text(content: Any) -> str:
+    """Normalise a chat message content (str or content-part list) to text."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            part.get("text", "") if isinstance(part, dict) else str(part)
+            for part in content
+        )
+    return str(content or "")
+
+
 def _items(payload: Any) -> list:
     """Normalise a connector payload to a list of items."""
     if isinstance(payload, dict) and isinstance(payload.get("items"), list):
@@ -141,9 +153,9 @@ def _comment_author(comment: dict[str, Any]) -> str:
     return str(user)
 
 
-def _extract_json(text: str) -> Any:
+def _extract_json(text: Any) -> Any:
     """Best-effort JSON extraction from a model reply."""
-    text = text.strip()
+    text = _content_text(text).strip()
     if text.startswith("```"):
         text = text.strip("`")
         if text[:4].lower() == "json":
@@ -249,7 +261,7 @@ async def draft_fix_plan(
         },
     ]
     completion = await client.chat.complete_async(model=MODEL, messages=messages)
-    data = _extract_json(completion.choices[0].message.content or "")
+    data = _extract_json(_content_text(completion.choices[0].message.content))
     return FixPlan(plan=str(data["plan"]), summary=str(data.get("summary", "")))
 
 
@@ -376,7 +388,7 @@ async def select_files(
         },
     ]
     completion = await client.chat.complete_async(model=MODEL, messages=messages)
-    data = _extract_json(completion.choices[0].message.content or "")
+    data = _extract_json(_content_text(completion.choices[0].message.content))
     selected = [str(p) for p in data.get("files", []) if p]
     return selected[:MAX_FILES_TO_FETCH]
 
@@ -450,7 +462,7 @@ async def write_fixed_files(
     completion = await client.chat.complete_async(
         model=MODEL, messages=messages, max_tokens=8000
     )
-    data = _extract_json(completion.choices[0].message.content or "")
+    data = _extract_json(_content_text(completion.choices[0].message.content))
     changes = [
         FileChange(path=str(c["path"]), content=str(c["content"]))
         for c in data.get("changes", [])
