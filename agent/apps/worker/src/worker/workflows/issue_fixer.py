@@ -147,12 +147,13 @@ def _content_text(content: Any) -> str:
 
 def _items(payload: Any) -> list:
     """Normalise a connector payload to a list of items."""
-    if isinstance(payload, dict) and isinstance(payload.get("items"), list):
-        return payload["items"]
+    if isinstance(payload, dict):
+        for key in ("items", "comments", "results", "issues"):
+            if isinstance(payload.get(key), list):
+                return payload[key]
+        return [payload]
     if isinstance(payload, list):
         return payload
-    if isinstance(payload, dict):
-        return [payload]
     return []
 
 
