@@ -9,8 +9,10 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.data.SavedGame
 import de.example.sudoku.logic.Grid
-import de.example.sudoku.logic.Hint
-import de.example.sudoku.logic.HintEngine
+import de.example.sudoku.logic.hint.HintEngine
+import de.example.sudoku.logic.hint.HintResult
+import de.example.sudoku.logic.hint.SudokuHint
+import de.example.sudoku.logic.hint.Technique
 import de.example.sudoku.logic.RuleChecker
 import de.example.sudoku.logic.SudokuGenerator
 import de.example.sudoku.model.ActiveHint
@@ -149,7 +151,10 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     fun selectCell(index: Int) {
         val s = _state.value
         val clamped = index.coerceIn(0, 80)
-        val clearHint = s.activeHint != null && s.activeHint.hint.targetCell != clamped
+        // Der aktive Hinweis bleibt nur stehen, wenn der Spieler dieselbe
+        // Muster-Zelle wählt – bei anderer Auswahl wird er verworfen.
+        val clearHint = s.activeHint != null &&
+            s.activeHint.presentation.hint.patternCells.firstOrNull()?.index != clamped
         _state.update {
             it.copy(
                 selected = clamped,
@@ -337,6 +342,13 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         save()
     }
 
+    /**
+     * Vierstufiger didaktischer Hinweis-Flow:
+     * Stufe 1 Orientierung -> 2 Strategie -> 3 logischer Schluss -> 4 Lösung.
+     * Nach Stufe 4 wird der Schritt angewendet. Alle Stufen beziehen sich auf
+     * exakt denselben logischen Schritt aus der Hint Engine; die Engine greift
+     * dabei nie auf die gespeicherte Gesamtlösung zurück.
+     */
     fun hint() {
         val s = _state.value
         if (s.isLoading) return
@@ -347,139 +359,120 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
         val active = s.activeHint
         if (active == null) {
-            val foundHint = HintEngine.find(s)
-            if (foundHint == null) {
-                _state.value = s.copy(message = GameMessage.NoEmptyCell)
-                return
-            }
-            val newActive = ActiveHint(foundHint, stage = 1)
-            _state.value = s.copy(
-                activeHint = newActive,
-                selected = foundHint.targetCell,
-                message = messageForStage(foundHint, stage = 1)
-            )
-        } else {
-            val currentHint = active.hint
-            when (active.stage) {
-                1 -> {
-                    val newActive = active.copy(stage = 2)
+            when (val result = HintEngine.nextStep(s.values, s.cages, s.eliminations)) {
+                is HintResult.Solved ->
+                    _state.value = s.copy(message = GameMessage.AlreadySolved)
+                is HintResult.Contradictory ->
+                    _state.value = s.copy(message = GameMessage.HintContradictory)
+                HintResult.NoStepFound ->
+                    _state.value = s.copy(message = GameMessage.HintNoStepFound)
+                is HintResult.Mistake -> {
+                    val presentation = result.presentation
                     _state.value = s.copy(
-                        activeHint = newActive,
-                        message = messageForStage(currentHint, stage = 2)
+                        activeHint = ActiveHint(presentation, level = 1),
+                        selected = presentation.hint.affectedCells.firstOrNull()?.index ?: s.selected,
+                        message = GameMessage.HintLevel(presentation.level(1).text, isError = true)
                     )
                 }
-                2 -> {
-                    // Stufe 3: Anwenden
-                    if (currentHint is Hint.Actionable) {
-                        pushUndo(s)
-                        // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
-                        // generierten Kandidaten fuellen: Im Auto-Modus wird ausschliesslich
-                        // auf der Auto-Ebene gearbeitet (Issue #5).
-                        // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
-                        // generierten Kandidaten fuellen (Issue #5): gearbeitet wird
-                        // ausschliesslich auf der Auto-Ebene bzw. den bereits
-                        // vorhandenen manuellen Notizen. Leere Notizen bleiben leer.
-                        val useAutoLayer = _settings.value.autoCandidates
-                        val sourceNotes = if (useAutoLayer) s.autoNotes else s.notes
-                        val (newValues, newNotes) = currentHint.applyTo(s.values, sourceNotes)
-                        // Ausschluesse aus dem Hinweis ins Overlay uebernehmen:
-                        // Notiz-Hinweise (Naked/Hidden Pair, Naked Triple, Pointing
-                        // Pair, X-Wing) aendern keine Ziffern. Ohne dieses Overlay
-                        // wuerde die Hinweissuche denselben Hinweis endlos wiederholen.
-                        val raw = RuleChecker.candidates(s.values, s.cages)
-                        val cand = IntArray(81) { raw[it] and s.eliminations[it].inv() }
-                        val hintElim = HintEngine.eliminationsFor(currentHint, cand)
-                        val eliminations = List(81) { s.eliminations[it] or hintElim[it] }
-                        val r = currentHint.targetCell / 9 + 1
-                        val c = currentHint.targetCell % 9 + 1
-                        val executedMessage = if (currentHint.number != 0) {
-                            GameMessage.HintExecuted(currentHint.number, r, c)
-                        } else {
-                            GameMessage.HintNotesCleaned
-                        }
-                        val placedState = withAutoNotes(
-                            s.copy(
-                                values = newValues,
-                                notes = if (useAutoLayer) s.notes else newNotes,
-                                autoNotes = if (useAutoLayer) newNotes else s.autoNotes,
-                                eliminations = eliminations,
-                                selected = currentHint.targetCell,
-                                undoDepth = undoStack.size,
-                                activeHint = null,
-                                hints = s.hints + 1
-                            )
-                        )
-                        val finishedNow = placedState.finished
-                        val next = placedState.copy(
-                            message = if (finishedNow) GameMessage.Solved else executedMessage
-                        )
-                        _state.value = next
-                        if (finishedNow) onSolved(next)
-                        save()
-                    } else if (currentHint is Hint.Mistake) {
-                        _state.value = s.copy(
-                            activeHint = null,
-                            selected = currentHint.targetCell
-                        )
-                    }
+                is HintResult.Step -> {
+                    val presentation = result.presentation
+                    _state.value = s.copy(
+                        activeHint = ActiveHint(presentation, level = 1),
+                        selected = presentation.hint.placements.firstOrNull()?.cell?.index
+                            ?: presentation.hint.patternCells.firstOrNull()?.index
+                            ?: s.selected,
+                        message = GameMessage.HintLevel(presentation.level(1).text)
+                    )
                 }
             }
+            return
         }
+
+        if (active.level < 4) {
+            val newActive = active.copy(level = active.level + 1)
+            _state.value = s.copy(
+                activeHint = newActive,
+                message = GameMessage.HintLevel(
+                    newActive.presentation.level(newActive.level).text,
+                    isError = newActive.presentation.hint.technique == Technique.MISTAKE
+                )
+            )
+            return
+        }
+
+        // Stufe 4 erreicht: Schritt anwenden
+        val hint = active.presentation.hint
+        if (hint.technique == Technique.MISTAKE) {
+            _state.value = s.copy(
+                activeHint = null,
+                selected = hint.affectedCells.firstOrNull()?.index ?: s.selected
+            )
+            return
+        }
+        applyHint(s, hint)
     }
 
-    private fun messageForStage(hint: Hint, stage: Int): GameMessage {
-        val row = hint.targetCell / 9 + 1
-        val col = hint.targetCell % 9 + 1
-        return when (hint) {
-            is Hint.Mistake -> if (stage == 1) {
-                GameMessage.HintMistakeStage1(row, col)
-            } else {
-                GameMessage.HintMistakeStage2(row, col, hint.wrongValue, hint.correctValue)
+    /**
+     * Wendet einen logischen Schritt an: Platzierungen setzen (inkl. Peers in
+     * beiden Notizebenen), Eliminierungen ins Overlay und in vorhandene Notizen
+     * übernehmen. Erzeugt keine neuen Notizen in leeren Feldern (Issue #5).
+     */
+    private fun applyHint(s: GameState, hint: SudokuHint) {
+        pushUndo(s)
+        val values = s.values.toMutableList()
+        val notes = s.notes.toMutableList()
+        val autoNotes = s.autoNotes.toMutableList()
+
+        var placedCell = -1
+        var placedValue = 0
+        for (p in hint.placements) {
+            val i = p.cell.index
+            values[i] = p.value
+            notes[i] = emptySet()
+            autoNotes[i] = emptySet()
+            for (peer in Grid.PEERS[i]) {
+                if (p.value in notes[peer]) notes[peer] = notes[peer] - p.value
+                if (p.value in autoNotes[peer]) autoNotes[peer] = autoNotes[peer] - p.value
             }
-            is Hint.NakedSingle -> if (stage == 1) {
-                GameMessage.HintNakedSingleStage1(row, col)
-            } else {
-                GameMessage.HintNakedSingleStage2(row, col, hint.number)
-            }
-            is Hint.HiddenSingle -> if (stage == 1) {
-                GameMessage.HintHiddenSingleStage1(hint.unitType, hint.unitIndex)
-            } else {
-                GameMessage.HintHiddenSingleStage2(hint.unitType, hint.unitIndex, row, col, hint.number)
-            }
-            is Hint.NakedPair -> if (stage == 1) {
-                GameMessage.HintNakedPairStage1(hint.unitType, hint.unitIndex)
-            } else {
-                val numsStr = hint.pairNumbers.sorted().joinToString(", ")
-                GameMessage.HintNakedPairStage2(hint.unitType, hint.unitIndex, numsStr)
-            }
-            is Hint.PointingPair -> if (stage == 1) {
-                GameMessage.HintPointingPairStage1(hint.boxIndex, hint.lineType, hint.lineIndex)
-            } else {
-                GameMessage.HintPointingPairStage2(hint.number, hint.boxIndex, hint.lineType, hint.lineIndex)
-            }
-            is Hint.HiddenPair -> if (stage == 1) {
-                GameMessage.HintHiddenPairStage1(hint.unitType, hint.unitIndex)
-            } else {
-                val numsStr = hint.pairNumbers.sorted().joinToString(", ")
-                GameMessage.HintHiddenPairStage2(hint.unitType, hint.unitIndex, numsStr)
-            }
-            is Hint.NakedTriple -> if (stage == 1) {
-                GameMessage.HintNakedTripleStage1(hint.unitType, hint.unitIndex)
-            } else {
-                val numsStr = hint.tripleNumbers.sorted().joinToString(", ")
-                GameMessage.HintNakedTripleStage2(hint.unitType, hint.unitIndex, numsStr)
-            }
-            is Hint.XWing -> if (stage == 1) {
-                GameMessage.HintXWingStage1(hint.number)
-            } else {
-                GameMessage.HintXWingStage2(hint.number, hint.lineType, hint.lines.first, hint.lines.second)
-            }
-            is Hint.Reveal -> if (stage == 1) {
-                GameMessage.HintRevealStage1(row, col)
-            } else {
-                GameMessage.HintRevealStage2(row, col, hint.number)
-            }
+            placedCell = i
+            placedValue = p.value
         }
+
+        val overlay = HintEngine.eliminationOverlay(hint)
+        val eliminations = List(81) { s.eliminations[it] or overlay[it] }
+        for (e in hint.eliminations) {
+            val i = e.cell.index
+            if (e.candidate in notes[i]) notes[i] = notes[i] - e.candidate
+            if (e.candidate in autoNotes[i]) autoNotes[i] = autoNotes[i] - e.candidate
+        }
+
+        val selected = if (placedCell >= 0) placedCell
+            else hint.patternCells.firstOrNull()?.index ?: s.selected
+        val executedMessage = if (placedCell >= 0) {
+            GameMessage.HintExecuted(placedValue, placedCell / 9 + 1, placedCell % 9 + 1)
+        } else {
+            GameMessage.HintNotesCleaned
+        }
+
+        val placedState = withAutoNotes(
+            s.copy(
+                values = values,
+                notes = notes,
+                autoNotes = autoNotes,
+                eliminations = eliminations,
+                selected = selected,
+                undoDepth = undoStack.size,
+                activeHint = null,
+                hints = s.hints + 1
+            )
+        )
+        val finishedNow = placedState.finished
+        val next = placedState.copy(
+            message = if (finishedNow) GameMessage.Solved else executedMessage
+        )
+        _state.value = next
+        if (finishedNow) onSolved(next)
+        save()
     }
 
     // ---------------------------------------------------------------- Persistenz

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.example.sudoku.R
+import de.example.sudoku.logic.hint.HintHighlight
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
 
@@ -46,7 +47,9 @@ fun SudokuBoard(
     val selCol = state.selected % 9
     val selBox = state.selected / 27 * 3 + state.selected % 9 / 3
 
-    val activeHint = state.activeHint?.hint
+    val activeHint = state.activeHint
+    // Hervorhebungen der aktuellen Hinweisstufe (rein datengetrieben aus der Hint Engine)
+    val hintHighlight = activeHint?.let { it.presentation.level(it.level).highlight } ?: HintHighlight.EMPTY
 
     Box(
         modifier.fillMaxWidth().aspectRatio(1f)
@@ -67,12 +70,18 @@ fun SudokuBoard(
                         val wrong = !given && value != 0 &&
                             (i in state.conflicts || (showErrors && value != state.solution[i]))
 
-                        val isHintTarget = activeHint != null && i == activeHint.targetCell
-                        val isHintRelated = activeHint != null && !isHintTarget &&
-                            (i in activeHint.secondaryCells || i in activeHint.highlightCells)
+                        val isHintTarget = activeHint != null && i in hintHighlight.targetCells
+                        val isHintAffected = activeHint != null && !isHintTarget && i in hintHighlight.affectedCells
+                        val isHintEvidence = activeHint != null && !isHintTarget && !isHintAffected &&
+                            i in hintHighlight.evidenceCells
+                        val isHintRegion = activeHint != null && !isHintTarget && !isHintAffected &&
+                            !isHintEvidence && i in hintHighlight.regionCells
 
                         // Anzeige: entweder nur Auto-Kandidaten oder nur manuelle Notizen
                         val shownNotes = if (showAutoNotes) state.autoNotes[i] else state.notes[i]
+                        // Eliminierungen der Stufe 4 visualisieren (auch wenn die
+                        // Notiz bereits entfernt wurde, bleibt die Streichung sichtbar):
+                        val eliminatedHere = if (activeHint?.level == 4) hintHighlight.eliminations[i] else null
 
                         BoardCell(
                             index = i,
@@ -85,7 +94,11 @@ fun SudokuBoard(
                             highlightNumber = selectedValue,
                             isWrong = wrong,
                             isHintTarget = isHintTarget,
-                            isHintRelated = isHintRelated,
+                            isHintAffected = isHintAffected,
+                            isHintEvidence = isHintEvidence,
+                            isHintRegion = isHintRegion,
+                            hintDigits = hintHighlight.highlightedDigits,
+                            eliminatedDigits = eliminatedHere ?: emptySet(),
                             cageSum = cageSum,
                             onSelect = onSelect,
                             modifier = Modifier.weight(1f).fillMaxHeight()
@@ -157,7 +170,11 @@ private fun BoardCell(
     highlightNumber: Int,
     isWrong: Boolean,
     isHintTarget: Boolean,
-    isHintRelated: Boolean,
+    isHintAffected: Boolean,
+    isHintEvidence: Boolean,
+    isHintRegion: Boolean,
+    hintDigits: Set<Int>,
+    eliminatedDigits: Set<Int>,
     cageSum: Int?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -165,7 +182,9 @@ private fun BoardCell(
     val colors = LocalSudokuColors.current
     val bg = when {
         isHintTarget -> colors.cellHintTarget
-        isHintRelated -> colors.cellHintRelated
+        isHintAffected -> colors.cellHintRelated
+        isHintEvidence -> colors.cellSameNumber
+        isHintRegion -> colors.cellRelated
         isSelected -> colors.cellSelected
         isSameNumber -> colors.cellSameNumber
         isRelated -> colors.cellRelated
@@ -198,8 +217,14 @@ private fun BoardCell(
                 color = colors.cageLabel
             )
         }
-        if (value == 0 && notes.isNotEmpty()) {
-            NotesGrid(notes, highlightNumber, topPadding = if (cageSum != null) 9.dp else 1.dp)
+        if (value == 0 && (notes.isNotEmpty() || eliminatedDigits.isNotEmpty())) {
+            NotesGrid(
+                notes = notes + eliminatedDigits,
+                highlightNumber = highlightNumber,
+                hintDigits = hintDigits,
+                eliminatedDigits = eliminatedDigits,
+                topPadding = if (cageSum != null) 9.dp else 1.dp
+            )
         }
         if (value != 0) {
             Text(
@@ -217,7 +242,13 @@ private fun BoardCell(
 }
 
 @Composable
-private fun NotesGrid(notes: Set<Int>, highlightNumber: Int, topPadding: Dp) {
+private fun NotesGrid(
+    notes: Set<Int>,
+    highlightNumber: Int,
+    hintDigits: Set<Int>,
+    eliminatedDigits: Set<Int>,
+    topPadding: Dp
+) {
     val colors = LocalSudokuColors.current
     Column(Modifier.fillMaxSize().padding(start = 1.dp, end = 1.dp, bottom = 1.dp, top = topPadding)) {
         for (nr in 0..2) {
@@ -225,12 +256,14 @@ private fun NotesGrid(notes: Set<Int>, highlightNumber: Int, topPadding: Dp) {
                 for (nc in 1..3) {
                     val candidate = nr * 3 + nc
                     val isHighlighted = candidate == highlightNumber && candidate in notes
+                    val isHintCandidate = candidate in hintDigits && candidate in notes
+                    val isEliminated = candidate in eliminatedDigits
                     Box(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .then(
-                                if (isHighlighted) {
+                                if (isHintCandidate || isHighlighted) {
                                     Modifier
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(colors.cellSameNumber)
@@ -242,11 +275,15 @@ private fun NotesGrid(notes: Set<Int>, highlightNumber: Int, topPadding: Dp) {
                     ) {
                         if (candidate in notes) {
                             Text(
-                                candidate.toString(),
+                                if (isEliminated) "$candidate\u0336" else candidate.toString(),
                                 fontSize = 9.sp,
                                 lineHeight = 9.sp,
-                                fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Normal,
-                                color = if (isHighlighted) colors.given else colors.note
+                                fontWeight = if (isHintCandidate) FontWeight.Bold else FontWeight.Normal,
+                                color = when {
+                                    isEliminated -> colors.error
+                                    isHighlighted || isHintCandidate -> colors.given
+                                    else -> colors.note
+                                }
                             )
                         }
                     }

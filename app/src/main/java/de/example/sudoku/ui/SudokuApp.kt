@@ -227,7 +227,12 @@ private fun GameContent(
 
     val hintBtnText = when (val ah = s.activeHint) {
         null -> stringResource(R.string.btn_hint)
-        else -> if (ah.stage == 1) "✦ Hinweis (1/2)" else stringResource(R.string.btn_hint_apply)
+        else -> when (ah.level) {
+            1 -> stringResource(R.string.btn_hint_more, ah.level + 1)
+            2 -> stringResource(R.string.btn_hint_next, ah.level + 1)
+            3 -> stringResource(R.string.btn_hint_solution, ah.level + 1)
+            else -> stringResource(R.string.btn_hint_apply)
+        }
     }
 
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
