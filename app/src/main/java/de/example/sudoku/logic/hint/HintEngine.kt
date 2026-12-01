@@ -1,5 +1,6 @@
 package de.example.sudoku.logic.hint
 
+import de.example.sudoku.logic.Grid
 import de.example.sudoku.logic.RuleChecker
 import de.example.sudoku.model.KillerCage
 
@@ -52,6 +53,13 @@ sealed interface HintResult {
      * solchen Beweis nicht.
      */
     data object NoStepFound : HintResult
+
+    /**
+     * Der Spieler hat nirgendwo sichtbare Notizen eingetragen. Kandidaten-
+     * basierte Hinweise sind dann nicht nachvollziehbar – zuerst sollen
+     * Notizen stehen (Konzept: Notizen vor Hinweis).
+     */
+    data object NoNotes : HintResult
 }
 
 /**
@@ -67,25 +75,38 @@ object HintEngine {
     /**
      * Analysiert den Brettzustand mit allen registrierten Strategien
      * (Analyzer-Schritt) und liefert alle gefundenen logischen Schritte.
+     *
+     * @param visibleNotes sichtbare Notizen des Spielers (Auto-Notizebene im
+     *        Auto-Modus, sonst die manuellen Notizen; 81 Mengen, eine pro Feld).
+     *        Wenn gesetzt, basieren die Kandidaten der Analyse auf diesen
+     *        sichtbaren Notizen (abgeglichen mit den regelbasierten Kandidaten).
+     *        Wenn null, werden die Kandidaten rein aus den Regeln berechnet.
      */
     fun analyze(
         values: List<Int>,
         cages: List<KillerCage> = emptyList(),
-        eliminations: List<Int>? = null
+        eliminations: List<Int>? = null,
+        visibleNotes: List<Set<Int>>? = null
     ): List<SudokuHint> {
         val board = SudokuBoardState(values, cages)
-        val candidates = CandidateCalculator.compute(board, eliminations)
+        val candidates = candidatesFor(board, eliminations, visibleNotes)
         return StrategyRegistry.strategies.flatMap { it.findHints(board, candidates) }
     }
 
     /**
      * Bestimmt den besten nächsten logischen Schritt inklusive vierstufiger
      * Aufbereitung.
+     *
+     * @param visibleNotes siehe [analyze]. Zusätzlich gilt: Enthält ein Feld
+     *        eine sichtbare Notiz, die laut Regeln nicht möglich ist, wird
+     *        zuerst ein WRONG_NOTE-Hinweis geliefert („Falsche Notiz“). Sind
+     *        gar keine Notizen vorhanden, wird [HintResult.NoNotes] geliefert.
      */
     fun nextStep(
         values: List<Int>,
         cages: List<KillerCage> = emptyList(),
-        eliminations: List<Int>? = null
+        eliminations: List<Int>? = null,
+        visibleNotes: List<Set<Int>>? = null
     ): HintResult {
         val conflicts = RuleChecker.conflicts(values, cages)
         val board = SudokuBoardState(values, cages)
@@ -112,9 +133,81 @@ object HintEngine {
             return HintResult.Contradictory
         }
 
-        val best = HintPrioritizer.select(analyze(values, cages, eliminations))
+        if (visibleNotes != null) {
+            // Falsche Notizen haben Vorrang vor jedem logischen Schritt.
+            val wrongNotes = wrongNoteHints(board, visibleNotes)
+            if (wrongNotes.isNotEmpty()) {
+                val bestWrong = HintPrioritizer.select(wrongNotes)!!
+                return HintResult.Step(HintPresenter.present(bestWrong))
+            }
+            // Ohne jegliche sichtbare Notiz zuerst Notizen verlangen.
+            val hasAnyNotes = visibleNotes.withIndex().any { (i, n) ->
+                n.isNotEmpty() && !board.isFilled(i)
+            }
+            if (!hasAnyNotes) return HintResult.NoNotes
+        }
+
+        val best = HintPrioritizer.select(analyze(values, cages, eliminations, visibleNotes))
             ?: return HintResult.NoStepFound
         return HintResult.Step(HintPresenter.present(best))
+    }
+
+    /**
+     * Kandidatenkarte für die Analyse: ohne [visibleNotes] rein regelbasiert
+     * (abzüglich des Eliminierungs-Overlays), sonst aus den sichtbaren Notizen
+     * abgeglichen mit den regelbasierten Kandidaten (falsche Notizen bleiben
+     * hier außen vor, sie werden separat als WRONG_NOTE gemeldet).
+     */
+    private fun candidatesFor(
+        board: SudokuBoardState,
+        eliminations: List<Int>?,
+        visibleNotes: List<Set<Int>>?
+    ): CandidateMap {
+        if (visibleNotes == null) return CandidateCalculator.compute(board, eliminations)
+        require(visibleNotes.size == 81) { "Sichtbare Notizen müssen 81 Felder haben" }
+        val legal = RuleChecker.candidates(board.values, board.cages)
+        val masks = IntArray(81)
+        for (i in 0..80) {
+            if (board.isFilled(i)) continue
+            var m = 0
+            for (d in visibleNotes[i]) {
+                if (d in 1..9 && (legal[i] and (1 shl (d - 1))) != 0) m = m or (1 shl (d - 1))
+            }
+            masks[i] = m
+        }
+        return CandidateMap(masks)
+    }
+
+    /**
+     * Findet sichtbare Notizen, die laut Sudoku-Regeln in ihrem Feld nicht
+     * möglich sind (manuell falsch eingetragen oder „falsch gewordene“
+     * Alt-Notiz). Pro falscher Notiz ein WRONG_NOTE-Hinweis; das Elimination-
+     * Feld sorgt dafür, dass applyHint die Notiz beim Ausführen entfernt.
+     */
+    private fun wrongNoteHints(board: SudokuBoardState, visibleNotes: List<Set<Int>>): List<SudokuHint> {
+        val legal = RuleChecker.candidates(board.values, board.cages)
+        val hints = mutableListOf<SudokuHint>()
+        for (i in 0..80) {
+            if (board.isFilled(i)) continue
+            for (d in visibleNotes[i].sorted()) {
+                if (d !in 1..9 || (legal[i] and (1 shl (d - 1))) != 0) continue
+                hints.add(
+                    SudokuHint(
+                        technique = Technique.WRONG_NOTE,
+                        difficulty = Technique.WRONG_NOTE.difficulty,
+                        affectedCells = listOf(Cell.of(i)),
+                        evidenceCells = Grid.PEERS[i]
+                            .filter { board.values[it] == d }
+                            .map { Cell.of(it) },
+                        placements = emptyList(),
+                        eliminations = listOf(Elimination(Cell.of(i), d)),
+                        patternCells = listOf(Cell.of(i)),
+                        numbers = listOf(d)
+                    )
+                )
+            }
+        }
+        return hints
     }
 
     /**

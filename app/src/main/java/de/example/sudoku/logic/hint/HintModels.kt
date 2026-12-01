@@ -40,6 +40,7 @@ data class UnitRef(val type: UnitType, val index: Int) {
  */
 enum class Technique(val difficulty: Int) {
     MISTAKE(0),
+    WRONG_NOTE(0),
     NAKED_SINGLE(1),
     HIDDEN_SINGLE(2),
     NAKED_PAIR(3),

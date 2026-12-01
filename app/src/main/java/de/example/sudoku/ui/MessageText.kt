@@ -31,6 +31,7 @@ fun GameMessage.asString(): String = when (this) {
     is GameMessage.HintLevel -> text
 
     GameMessage.HintNoStepFound -> stringResource(R.string.msg_hint_no_step)
+    GameMessage.HintNoNotes -> stringResource(R.string.msg_hint_no_notes)
     GameMessage.HintContradictory -> stringResource(R.string.msg_hint_contradictory)
 
     is GameMessage.HintExecuted -> stringResource(R.string.msg_hint_executed, number, row, col)

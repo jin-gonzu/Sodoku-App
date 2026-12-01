@@ -35,6 +35,9 @@ sealed interface GameMessage {
     /** Kein unterstützter logischer Schritt gefunden (kein Verraten aus der Lösung). */
     data object HintNoStepFound : GameMessage
 
+    /** Keine sichtbaren Notizen vorhanden – konzeptionell stehen Notizen vor dem Hinweis. */
+    data object HintNoNotes : GameMessage
+
     /** Brett ist widersprüchlich – zuerst den Regelverstoß beheben. */
     data object HintContradictory : GameMessage { override val isError: Boolean = true }
 

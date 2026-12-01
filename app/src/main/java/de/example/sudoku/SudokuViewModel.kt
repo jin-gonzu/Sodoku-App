@@ -359,13 +359,18 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
         val active = s.activeHint
         if (active == null) {
-            when (val result = HintEngine.nextStep(s.values, s.cages, s.eliminations)) {
+            // Hinweise basieren auf den sichtbaren Notizen: im Auto-Modus die
+            // Auto-Notizebene, sonst die manuellen Notizen.
+            val visibleNotes = if (_settings.value.autoCandidates) s.autoNotes else s.notes
+            when (val result = HintEngine.nextStep(s.values, s.cages, s.eliminations, visibleNotes)) {
                 is HintResult.Solved ->
                     _state.value = s.copy(message = GameMessage.AlreadySolved)
                 is HintResult.Contradictory ->
                     _state.value = s.copy(message = GameMessage.HintContradictory)
                 HintResult.NoStepFound ->
                     _state.value = s.copy(message = GameMessage.HintNoStepFound)
+                HintResult.NoNotes ->
+                    _state.value = s.copy(message = GameMessage.HintNoNotes)
                 is HintResult.Mistake -> {
                     val presentation = result.presentation
                     _state.value = s.copy(

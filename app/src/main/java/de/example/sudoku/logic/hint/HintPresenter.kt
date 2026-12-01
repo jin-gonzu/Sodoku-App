@@ -47,6 +47,7 @@ object HintPresenter {
         Technique.SWORDFISH -> swordfish(h)
         Technique.XY_WING -> xyWing(h)
         Technique.MISTAKE -> mistake(h)
+        Technique.WRONG_NOTE -> wrongNote(h)
         else -> generic(h)
     }
 
@@ -201,6 +202,19 @@ object HintPresenter {
             "In $name verletzt eine eingetragene Ziffer eine Sudoku-Regel (doppelte Ziffer in Zeile, Spalte oder Block).",
             "Prüfe Zeile, Spalte und Block von $name: Eine Ziffer kommt dort bereits anderweitig vor. Die markierten Felder widersprechen sich.",
             "Entferne den fehlerhaften Eintrag in $name und prüfe die markierten Widerspruchsfelder."
+        )
+    }
+
+    private fun wrongNote(h: SudokuHint): List<String> {
+        val c = h.affectedCells.first()
+        val d = h.numbers.first()
+        val name = cellName(c)
+        val box = c.row / 3 * 3 + c.column / 3 + 1
+        return listOf(
+            "Falsche Notiz im Feld $name: Die $d kann dort nicht stehen.",
+            "Prüfe die Notiz in Feld $name: Die $d ist dort durch eine bereits gesetzte Ziffer ausgeschlossen.",
+            "In Zeile ${c.row + 1}, Spalte ${c.column + 1} oder Block $box steht die $d bereits. Eine Notiz, die einer gesetzten Ziffer widerspricht, ist falsch – egal ob manuell eingetragen oder eine falsch gewordene Alt-Notiz.",
+            "Die falsche Notiz $d wird aus Feld $name entfernt."
         )
     }
 
