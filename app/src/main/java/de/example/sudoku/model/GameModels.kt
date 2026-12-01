@@ -2,7 +2,7 @@ package de.example.sudoku.model
 
 import androidx.annotation.StringRes
 import de.example.sudoku.R
-import de.example.sudoku.logic.Hint
+import de.example.sudoku.logic.hint.HintPresentation
 import de.example.sudoku.logic.RuleChecker
 import kotlinx.serialization.Serializable
 
@@ -37,9 +37,14 @@ data class Settings(
     val autoCandidates: Boolean = false
 )
 
+/**
+ * Aktiver Hinweis: ein logischer Schritt mit vier abrufbaren Stufen
+ * (Orientierung, Strategie, logischer Schluss, Lösung). Alle Stufen
+ * beziehen sich auf exakt denselben Schritt.
+ */
 data class ActiveHint(
-    val hint: Hint,
-    val stage: Int = 1
+    val presentation: HintPresentation,
+    val level: Int = 1
 )
 
 /** Nur das Brett – Zeit, Fehler, Hinweise und Statistik sind bewusst NICHT Teil des Undo. */
