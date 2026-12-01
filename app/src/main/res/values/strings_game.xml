@@ -2,7 +2,6 @@
 <resources>
     <!-- Allgemein -->
     <string name="app_title">Sudoku</string>
-    <string name="app_subtitle">Ein Moment Ruhe für deinen Kopf</string>
     <string name="mode_normal">Sudoku</string>
     <string name="mode_killer">Killer-Sudoku</string>
     <string name="mode_murdoku">Murdoku</string>

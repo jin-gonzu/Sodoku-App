@@ -107,10 +107,13 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     ) {
         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.app_title), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = colors.title)
-                    Text(stringResource(R.string.app_subtitle), fontSize = 13.sp, color = colors.subtitle)
-                }
+                Text(
+                    stringResource(R.string.app_title),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.title,
+                    modifier = Modifier.weight(1f)
+                )
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
