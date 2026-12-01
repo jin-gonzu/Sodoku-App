@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Personen-Namen für Murdoku-Verdächtige und Opfer (Index wird im Spielstand gespeichert) -->
+    <string-array name="murdoku_names">
+        <item>Anna</item>
+        <item>Ben</item>
+        <item>Carla</item>
+        <item>David</item>
+        <item>Emma</item>
+        <item>Felix</item>
+        <item>Greta</item>
+        <item>Hannah</item>
+        <item>Ida</item>
+        <item>Jonas</item>
+        <item>Klara</item>
+        <item>Leon</item>
+        <item>Lina</item>
+        <item>Moritz</item>
+        <item>Nele</item>
+        <item>Otto</item>
+        <item>Paula</item>
+        <item>Quirin</item>
+        <item>Rosa</item>
+        <item>Sam</item>
+        <item>Tara</item>
+        <item>Ulli</item>
+        <item>Vincent</item>
+        <item>Wiebke</item>
+    </string-array>
+
+    <!-- Gebiets-Namen für Murdoku-Räume (Index pro Region wird im Spielstand gespeichert) -->
+    <string-array name="murdoku_area_names">
+        <item>Küche</item>
+        <item>Schlafzimmer</item>
+        <item>Wohnzimmer</item>
+        <item>Arbeitszimmer</item>
+        <item>Esszimmer</item>
+        <item>Bad</item>
+        <item>Flur</item>
+        <item>Balkon</item>
+        <item>Terrasse</item>
+        <item>Garten</item>
+        <item>Keller</item>
+        <item>Garage</item>
+        <item>Dachboden</item>
+        <item>Bibliothek</item>
+        <item>Musikzimmer</item>
+        <item>Abstellraum</item>
+    </string-array>
+</resources>

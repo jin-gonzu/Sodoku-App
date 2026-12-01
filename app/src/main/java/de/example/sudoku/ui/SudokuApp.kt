@@ -33,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
+import de.example.sudoku.model.personLabel
 import de.example.sudoku.update.UpdateManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +70,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var kindLoaded by rememberSaveable { mutableStateOf(false) }
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
+    var murdokuMarkMode by rememberSaveable { mutableStateOf(false) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
 
     // Gespeicherten Spielmodus einmalig übernehmen, sobald er aus der Persistenz geladen ist.
@@ -142,6 +145,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         MurdokuContent(
                             vm = murdokuVm,
                             showErrors = settings.showErrors,
+                            markMode = murdokuMarkMode,
+                            onMarkModeChange = { murdokuMarkMode = it },
                             onNewGameClick = { showNewGameDialog = true }
                         )
                     } else {
@@ -195,6 +200,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     vm.setLastKind(GameKind.SUDOKU.name)
                 }
                 noteMode = false
+                murdokuMarkMode = false
                 showNewGameDialog = false
                 currentScreen = AppScreen.GAME
             },
@@ -215,10 +221,18 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
 
     if (murdokuState.finished && !winDismissed && currentScreen == AppScreen.GAME && gameKind == GameKind.MURDOKU) {
         val elapsed = murdokuVm.elapsed.collectAsStateWithLifecycle().value
-        WinDialog(
+        val personNames = stringArrayResource(R.array.murdoku_names)
+        val areaNames = stringArrayResource(R.array.murdoku_area_names)
+        val culprit = murdokuState.culprit
+        val culpritName = personNames.getOrElse(murdokuState.names.getOrElse(culprit - 1) { -1 }) { "?" }
+        val culpritArea = areaNames.getOrElse(murdokuState.regionNames.getOrElse(murdokuState.victimRegion) { -1 }) { "?" }
+        MurdokuWinDialog(
             elapsedSeconds = elapsed,
             mistakes = murdokuState.mistakes,
-            hints = 0,
+            hints = murdokuState.hints,
+            culpritLabel = personLabel(culprit, murdokuState.victimPerson),
+            culpritName = culpritName,
+            culpritArea = culpritArea,
             onNewGame = { winDismissed = true; showNewGameDialog = true },
             onClose = { winDismissed = true }
         )

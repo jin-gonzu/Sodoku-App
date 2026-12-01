@@ -25,6 +25,13 @@ internal object MurdokuGeometry {
         return dr * dr + dc * dc == 1
     }
 
+    /**
+     * „Neben“ im Murdoku-Sinn: orthogonale Nachbarschaft UND dasselbe Gebiet.
+     * Eine Gebietsgrenze wird also nicht ignoriert.
+     */
+    fun beside(a: Int, b: Int, size: Int, regions: IntArray): Boolean =
+        areAdjacent(a, b, size) && regions[a] == regions[b]
+
     fun isCorner(i: Int, size: Int): Boolean {
         val r = rowOf(i, size)
         val c = colOf(i, size)

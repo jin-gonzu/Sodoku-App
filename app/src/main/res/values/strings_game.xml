@@ -23,6 +23,11 @@
     <string name="btn_new_game">Neues Spiel</string>
     <string name="btn_notes">Notizen</string>
     <string name="btn_notes_on">Notizen: An</string>
+    <string name="btn_check">Prüfen</string>
+    <string name="btn_reset">Zurücksetzen</string>
+    <string name="btn_erase">Löschen</string>
+    <string name="btn_marks">✕ Markieren</string>
+    <string name="btn_marks_on">✕ Markieren: An</string>
     <string name="btn_auto_candidates">Auto Candidate Mode</string>
     <string name="msg_auto_notes_filled">Alle möglichen Notizen wurden eingetragen.</string>
     <string name="label_mode_killer">Modus: Killer-Sudoku</string>
@@ -86,10 +91,25 @@
     <!-- Murdoku -->
     <string name="murdoku_msg_new">Neuer Fall (%1$s) – platziere alle Personen und finde den Täter!</string>
     <string name="murdoku_msg_placed">Person %1$s platziert.</string>
+    <string name="murdoku_msg_moved">Person %1$s verschoben.</string>
     <string name="murdoku_msg_removed">Person entfernt.</string>
+    <string name="murdoku_msg_marked">Feld für %1$s als ✕ ausgeschlossen.</string>
+    <string name="murdoku_msg_unmarked">✕-Markierung für %1$s entfernt.</string>
+    <string name="murdoku_msg_check_ok">Alles konsistent – keine Regelverstöße gefunden.</string>
+    <string name="murdoku_msg_check_conflict">Regelverstoß: zwei Personen in derselben Zeile oder Spalte.</string>
+    <string name="murdoku_msg_check_clue">Der Hinweis von %1$s ist verletzt.</string>
+    <string name="murdoku_msg_reset">Spielstand zurückgesetzt.</string>
     <string name="murdoku_msg_solved">Fall gelöst! Alle Personen platziert – der Täter ist überführt.</string>
-    <string name="murdoku_clues_title">Hinweise</string>
-    <string name="murdoku_victim_label">Opfer: %1$s (markiertes Feld)</string>
+    <string name="murdoku_hint_place">%1$s muss in Zeile %2$d, Spalte %3$d stehen – alle anderen Zellen sind durch Zeilen-/Spalten-Regel oder Hinweise ausgeschlossen.</string>
+    <string name="murdoku_hint_eliminate">%1$s kann nicht in Zeile %2$d, Spalte %3$d stehen. Grund: %4$s</string>
+    <string name="murdoku_hint_contradiction">Widerspruch: Für %1$s gibt es kein mögliches Feld mehr – prüfe die bisherigen Platzierungen.</string>
+    <string name="murdoku_hint_none">Kein einzelner logischer Schritt gefunden – prüfe Zeilen und Spalten mit bereits platzierten Personen.</string>
+    <string name="murdoku_win_title">Fall gelöst!</string>
+    <string name="murdoku_win_text">Alle Personen sind platziert.</string>
+    <string name="murdoku_win_culprit">Der Täter ist %1$s (%2$s) – allein mit dem Opfer in: %3$s.</string>
+    <string name="murdoku_suspects_title">Verdächtige</string>
+    <string name="murdoku_victim_card">Opfer: %1$s (%2$s)</string>
+    <string name="murdoku_status_placed">platziert</string>
     <string name="murdoku_clue_in_row">%1$s steht in Zeile %2$d.</string>
     <string name="murdoku_clue_in_col">%1$s steht in Spalte %2$d.</string>
     <string name="murdoku_clue_same_area">%1$s steht im selben Gebiet wie %2$s.</string>
@@ -103,6 +123,27 @@
     <string name="murdoku_clue_corner">%1$s steht in einer Ecke des Tatorts.</string>
     <string name="murdoku_clue_edge">%1$s steht am Rand des Tatorts.</string>
     <string name="murdoku_clue_next_to_object">%1$s steht direkt neben dem %2$s.</string>
+    <string name="murdoku_clue_top_row">%1$s steht in der obersten Zeile.</string>
+    <string name="murdoku_clue_bottom_row">%1$s steht in der untersten Zeile.</string>
+    <string name="murdoku_clue_first_col">%1$s steht in der ersten Spalte.</string>
+    <string name="murdoku_clue_last_col">%1$s steht in der letzten Spalte.</string>
+    <string name="murdoku_clue_in_area">%1$s steht in: %2$s.</string>
+    <string name="murdoku_clue_not_in_area">%1$s steht nicht in: %2$s.</string>
+    <string name="murdoku_clue_alone_in_area">%1$s ist allein in ihrem/seinem Gebiet.</string>
+    <string name="murdoku_clue_alone_in_area_with">%1$s und %2$s sind allein in ihrem Gebiet.</string>
+    <string name="murdoku_clue_north_of">%1$s steht nördlich von %2$s.</string>
+    <string name="murdoku_clue_south_of">%1$s steht südlich von %2$s.</string>
+    <string name="murdoku_clue_east_of">%1$s steht östlich von %2$s.</string>
+    <string name="murdoku_clue_west_of">%1$s steht westlich von %2$s.</string>
+    <string name="murdoku_clue_exact_rows_south">%1$s steht genau %2$d Zeile(n) südlich von %3$s.</string>
+    <string name="murdoku_clue_exact_rows_north">%1$s steht genau %2$d Zeile(n) nördlich von %3$s.</string>
+    <string name="murdoku_clue_exact_cols_east">%1$s steht genau %2$d Spalte(n) östlich von %3$s.</string>
+    <string name="murdoku_clue_exact_cols_west">%1$s steht genau %2$d Spalte(n) westlich von %3$s.</string>
+    <string name="murdoku_clue_same_diagonal">%1$s steht in derselben Diagonale wie %2$s.</string>
+    <string name="murdoku_clue_on_object">%1$s steht auf: %2$s.</string>
+    <string name="murdoku_clue_count_in_area_exact">%1$s: In %2$s sind genau %3$d Personen.</string>
+    <string name="murdoku_clue_count_in_area_at_least">%1$s: In %2$s sind mindestens %3$d Personen.</string>
+    <string name="murdoku_clue_count_object_in_area">%1$s: In %2$s steht mindestens ein %3$s.</string>
     <string name="murdoku_obj_table">Tisch</string>
     <string name="murdoku_obj_chair">Stuhl</string>
     <string name="murdoku_obj_bed">Bett</string>
@@ -122,6 +163,7 @@
     <string name="murdoku_cd_cell_person">Zeile %1$d, Spalte %2$d, Person %3$s</string>
     <string name="murdoku_cd_cell_victim">Zeile %1$d, Spalte %2$d, das Opfer</string>
     <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>
+    <string name="murdoku_cd_cell_marked">Zeile %1$d, Spalte %2$d, für %3$s ausgeschlossen</string>
     <string name="murdoku_cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
 
     <!-- Hinweis-Engine: Stufentexte erzeugt der HintPresenter -->

@@ -7,6 +7,7 @@ import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
 import de.example.sudoku.model.KillerCage
+import de.example.sudoku.model.MurdokuState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -123,6 +125,55 @@ class GameRepositoryTest {
         val restored = loaded.game!!.toState()
         assertEquals(playingState().values, restored.values)
         assertEquals(42, loaded.game!!.elapsed)
+    }
+
+    @Test
+    fun `MurdokuRoundTrip - Marks, Namen, Gebiete, begehbare Objekte und Hinweise überleben den Trip`() = runBlocking {
+        val repo = makeRepo()
+        val size = 5
+        val cells = size * size
+        val regions = List(cells) { 0 }.toMutableList().also { it[16] = 1; it[23] = 1 }
+        val state = MurdokuState(
+            difficulty = Difficulty.EASY,
+            size = size,
+            regions = regions,
+            regionNames = listOf(2, 5),
+            victimCell = 23,
+            victimPerson = 5,
+            givens = List(cells) { 0 }.toMutableList().also { it[23] = 5 }.toList(),
+            clues = listOf(de.example.sudoku.model.MurdokuClue(1, de.example.sudoku.model.MurdokuClueType.IN_ROW, value = 0)),
+            objects = List(cells) { 0 }.toMutableList().also { it[0] = 3 }.toList(),
+            walkable = listOf(0),
+            solution = List(cells) { 0 }.toMutableList().also {
+                it[0] = 1; it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5
+            }.toList(),
+            values = List(cells) { 0 }.toMutableList().also { it[23] = 5; it[7] = 2 }.toList(),
+            marks = List(cells) { 0 }.toMutableList().also { it[3] = 1 shl 0 }.toList(),
+            names = listOf(0, 1, 2, 3, 4),
+            selectedCell = 7,
+            selectedPerson = 1,
+            mistakes = 2,
+            hints = 3,
+            isLoading = false
+        )
+        repo.saveMurdokuGame(SavedMurdokuGame.from(state, 123))
+        val loaded = repo.loadMurdokuGame()
+        assertNotNull(loaded)
+        val restored = loaded!!.toState()
+        assertEquals(state.regions, restored.regions)
+        assertEquals(state.regionNames, restored.regionNames)
+        assertEquals(state.objects, restored.objects)
+        assertEquals(state.walkable, restored.walkable)
+        assertEquals(state.values, restored.values)
+        assertEquals(state.marks, restored.marks)
+        assertEquals(state.names, restored.names)
+        assertEquals(state.clues, restored.clues)
+        assertEquals(2, restored.mistakes)
+        assertEquals(3, restored.hints)
+        assertEquals(123, loaded.elapsed)
+        assertTrue(restored.isMarked(3, 1))
+        // Täterermittlung aus der wiederhergestellten Lösung: p4 teilt das Gebiet mit dem Opfer
+        assertEquals(4, de.example.sudoku.logic.murdoku.MurdokuRules.culprit(state.solution.toIntArray(), size, regions.toIntArray(), 23))
     }
 
     @Test

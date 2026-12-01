@@ -93,4 +93,112 @@ class MurdokuClueEvalTest {
         val partial = IntArray(25).also { it[0] = 1 }
         assertFalse(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.SAME_AREA_AS, other = 4), partial, size, regions, victimCell))
     }
+
+    @Test
+    fun `Rand-Clues TOP_ROW BOTTOM_ROW FIRST_COL LAST_COL`() {
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.TOP_ROW)))       // (0,0)
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.FIRST_COL)))
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.BOTTOM_ROW)))
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.LAST_COL)))
+        assertTrue(holds(MurdokuClue(5, MurdokuClueType.BOTTOM_ROW)))    // (4,3)
+        assertFalse(holds(MurdokuClue(5, MurdokuClueType.LAST_COL)))     // (4,3) -> Spalte 3, letzte Spalte bei size 5 ist 4
+        assertTrue(holds(MurdokuClue(3, MurdokuClueType.LAST_COL)))      // (2,4)
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.BOTTOM_ROW)))
+    }
+
+    @Test
+    fun `Gebiets-Clues IN_AREA NOT_IN_AREA`() {
+        // p4 (Zelle 16) und Opfer (23) sind in Gebiet 1, alle anderen in Gebiet 0
+        assertTrue(holds(MurdokuClue(4, MurdokuClueType.IN_AREA, other = 1)))
+        assertFalse(holds(MurdokuClue(4, MurdokuClueType.IN_AREA, other = 0)))
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.NOT_IN_AREA, other = 1)))
+        assertTrue(violated(MurdokuClue(4, MurdokuClueType.NOT_IN_AREA, other = 1)))
+    }
+
+    @Test
+    fun `ALONE_IN_AREA und ALONE_IN_AREA_WITH`() {
+        // Gebiet 0 enthält p1,p2,p3; Gebiet 1 enthält p4 + Opfer p5
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA)))
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA)))
+        assertTrue(holds(MurdokuClue(4, MurdokuClueType.ALONE_IN_AREA_WITH, other = 5))) // Gebiet 1 hat genau 2 Personen
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA_WITH, other = 2))) // Gebiet 0 hat 3 Personen
+        // p4 und p5 sind nicht im selben Gebiet wie p1
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA_WITH, other = 4)))
+    }
+
+    @Test
+    fun `Richtungs-Clues NORTH_SOUTH_EAST_WEST`() {
+        // p1 (0,0), p2 (1,2), p5 Opfer (4,3)
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.SOUTH_OF, other = 2)))  // p1 ist nördlich von p2
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.NORTH_OF, other = 2)))
+        assertTrue(holds(MurdokuClue(2, MurdokuClueType.SOUTH_OF, other = 1)))
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.WEST_OF, other = 2)))    // Spalte 0 < 2
+        assertTrue(holds(MurdokuClue(2, MurdokuClueType.EAST_OF, other = 1)))
+        // relativ zum Opfer: p1 (0,0) ist nördlich und westlich vom Opfer (4,3)
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.NORTH_OF, other = 5)))
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.WEST_OF, other = 5)))
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.SOUTH_OF, other = 5)))
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.EAST_OF, other = 5)))
+    }
+
+    @Test
+    fun `Exakte Offsets und Diagonale`() {
+        // p1 (0,0), p3 (2,4): dr=2, dc=4 -> nicht gleiche Diagonale
+        assertTrue(holds(MurdokuClue(3, MurdokuClueType.EXACT_ROW_OFFSET, other = 1, value = 2)))
+        assertFalse(holds(MurdokuClue(3, MurdokuClueType.EXACT_ROW_OFFSET, other = 1, value = 1)))
+        assertTrue(holds(MurdokuClue(3, MurdokuClueType.EXACT_COL_OFFSET, other = 1, value = 4)))
+        assertFalse(holds(MurdokuClue(3, MurdokuClueType.SAME_DIAGONAL, other = 1)))
+        // p2 (1,2) zu p4 (3,1): dr=2, dc=-1 -> nicht diagonal; p1 (0,0) zu hypothetical (2,2) wäre diagonal
+        // konstruierter Diagonal-Fall: p1 (0,0) und Zelle (2,2)=12 - dort steht niemand; nutze p3 (2,4)? nein.
+        // Diagonale p1 (0,0) -> (4,4)=24: leer. Wir prüfen violated mit Bezug auf p3: |dr|=2, |dc|=4 -> nicht diagonal
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.SAME_DIAGONAL, other = 3)))
+    }
+
+    @Test
+    fun `SAME_DIAGONAL positiv`() {
+        // p1 (0,0); platziere p2 temporär diagonal: (2,2)=12
+        val diag = solution.copyOf().also { it[7] = 0; it[12] = 2 }
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(2, MurdokuClueType.SAME_DIAGONAL, other = 1), diag, size, regions, victimCell))
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(2, MurdokuClueType.SAME_DIAGONAL, other = 3), diag, size, regions, victimCell))
+    }
+
+    @Test
+    fun `ON_OBJECT und NEXT_TO_OBJECT mit Gebietsgrenze`() {
+        // begehbares Objekt (Bett = ordinal 2 -> Wert 3) auf Zelle 0, wo p1 steht
+        val objects = IntArray(25).also { it[0] = 3; it[1] = 1 }
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = 3), solution, size, regions, victimCell, objects))
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = 1), solution, size, regions, victimCell, objects))
+        assertTrue(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = 1), solution, size, regions, victimCell, objects))
+        // NEXT_TO_OBJECT: Zelle 1 ist orthogonal benachbart zu Zelle 0 und im selben Gebiet (0) -> true
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1)))
+        // Gebietsgrenze: Zelle 5 = (1,0) ist benachbart zu 0, aber wir setzen Gebiet von 5 auf 1 -> beside false
+        val regions2 = regions.copyOf().also { it[5] = 1 }
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 5), solution, size, regions2, victimCell))
+    }
+
+    @Test
+    fun `COUNT_IN_AREA exakt und mindestens`() {
+        // Gebiet 1 hat 2 Personen (p4 + Opfer), Gebiet 0 hat 3
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 1, value = 2, value2 = 2)))
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 1, value = 2, value2 = -1)))
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 1, value = 3, value2 = -1)))
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 0, value = 3, value2 = 3)))
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 1, value = 2, value2 = 1))) // max 1 < 2
+        // Teilbelegung: Gebiet 1 hat 1 platzierte Person, 4 unplatziert -> min 6 unerreichbar
+        val partial = IntArray(25).also { it[23] = 5 }
+        assertTrue(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 1, value = 6, value2 = -1), partial, size, regions, victimCell))
+        // min 2 in Gebiet 1 mit nur Opfer platziert: 1 + 4 unplatziert >= 2 -> nicht verletzt
+        assertFalse(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.COUNT_IN_AREA, other = 1, value = 2, value2 = -1), partial, size, regions, victimCell))
+    }
+
+    @Test
+    fun `COUNT_OBJECT_IN_AREA`() {
+        // Objekt Typ 1 (Tisch) auf Zelle 1 und 6, beide Gebiet 0
+        val objects = IntArray(25).also { it[1] = 1; it[6] = 1; it[16] = 2 }
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = 0, value = 1, value2 = 1), solution, size, regions, victimCell, objects))
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = 0, value = 1, value2 = 2), solution, size, regions, victimCell, objects))
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = 0, value = 1, value2 = 3), solution, size, regions, victimCell, objects))
+        // Gebiet 1 hat nur Objekt Typ 2
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = 1, value = 1, value2 = 1), solution, size, regions, victimCell, objects))
+    }
 }

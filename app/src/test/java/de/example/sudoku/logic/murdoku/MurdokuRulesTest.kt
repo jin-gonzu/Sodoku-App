@@ -1,6 +1,7 @@
 package de.example.sudoku.logic.murdoku
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,5 +41,56 @@ class MurdokuRulesTest {
         values[0] = 2  // (0,0)
         values[7] = 2  // (1,2)
         assertTrue(MurdokuRules.conflicts(values, 5).isEmpty())
+    }
+
+    @Test
+    fun `culprit ist die einzige Person im Gebiet des Opfers`() {
+        // 5x5: Opfer p5 auf 23 (4,3), Gebiet 1 = {16, 23}; p4 auf 16 -> Täter p4
+        val size = 5
+        val regions = IntArray(25) { 0 }.also { it[16] = 1; it[23] = 1 }
+        val values = IntArray(25).also {
+            it[0] = 1; it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5
+        }
+        assertEquals(4, MurdokuRules.culprit(values, size, regions, 23))
+    }
+
+    @Test
+    fun `culprit ist -1 wenn nicht eindeutig`() {
+        val size = 5
+        val regions = IntArray(25) { 0 }.also { it[16] = 1; it[23] = 1 }
+        // Teilbelegung: nur Opfer platziert -> noch kein Täter feststellbar
+        val partial = IntArray(25).also { it[23] = 5 }
+        assertEquals(-1, MurdokuRules.culprit(partial, size, regions, 23))
+        // zwei Personen im Opfer-Gebiet (falsch, aber uneindeutig) -> -1
+        val two = IntArray(25).also { it[16] = 4; it[22] = 2; it[23] = 5 }
+        val regions2 = regions.copyOf().also { it[22] = 1 }
+        assertEquals(-1, MurdokuRules.culprit(two, size, regions2, 23))
+    }
+
+    @Test
+    fun `applyPlacement verschiebt eine Person ohne Dopplung`() {
+        val values = MutableList(25) { 0 }.also {
+            it[0] = 1; it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5
+        }
+        // Person 2 von Zelle 7 auf Zelle 8 verschieben
+        val moved = MurdokuRules.applyPlacement(values, 8, 2)
+        assertEquals(0, moved[7])
+        assertEquals(2, moved[8])
+        // genau einmal Person 2 auf dem Brett
+        assertEquals(1, moved.count { it == 2 })
+        // Original unverändert (immutable)
+        assertEquals(2, values[7])
+    }
+
+    @Test
+    fun `toggleMark setzt und entfernt Bit der Person`() {
+        var marks = List(25) { 0 }
+        assertFalse(MurdokuRules.isMarked(marks, 3, 2))
+        marks = MurdokuRules.toggleMark(marks, 3, 2, 25)
+        assertTrue(MurdokuRules.isMarked(marks, 3, 2))
+        assertFalse(MurdokuRules.isMarked(marks, 3, 1)) // andere Person unberührt
+        assertFalse(MurdokuRules.isMarked(marks, 4, 2)) // andere Zelle unberührt
+        marks = MurdokuRules.toggleMark(marks, 3, 2, 25)
+        assertFalse(MurdokuRules.isMarked(marks, 3, 2))
     }
 }

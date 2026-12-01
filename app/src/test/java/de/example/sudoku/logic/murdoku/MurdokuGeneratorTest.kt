@@ -52,11 +52,11 @@ class MurdokuGeneratorTest {
                 assertEquals("Region $reg muss zusammenhängend sein", regionCells.size, seen.size)
             }
 
-            // Alle Clues gelten in der Lösung
+            // Alle Clues gelten in der Lösung (inkl. Objekt-Clues -> objects übergeben)
             for (clue in game.clues) {
                 assertTrue(
                     "Clue $clue muss in der Lösung gelten",
-                    MurdokuClueEval.holds(clue, sol, game.size, game.regions.toIntArray(), game.victimCell)
+                    MurdokuClueEval.holds(clue, sol, game.size, game.regions.toIntArray(), game.victimCell, game.objects.toIntArray())
                 )
                 assertTrue("Clue-Verdächtiger darf nicht das Opfer sein", clue.suspect != game.victimPerson)
             }
@@ -67,15 +67,45 @@ class MurdokuGeneratorTest {
                 assertTrue(game.givens[i] == 0 || game.givens[i] == sol[i])
             }
 
-            // Objekte: nie auf einer Personenzelle (inkl. Opfer), Größe stimmt
+            // Objekte: blockierende nie auf einer Personenzelle; begehbare (Bett/Stuhl)
+            // dürfen auf Personenzellen stehen und sind als walkable markiert. Opfer-Zelle bleibt objektfrei.
             assertEquals(cells, game.objects.size)
+            val walkableTypes = de.example.sudoku.model.MurdokuObject.entries.filter { it.walkable }.map { it.ordinal + 1 }
             for (i in 0 until cells) {
-                if (game.objects[i] != 0) assertEquals("Objekt darf nicht auf Person stehen", 0, sol[i])
+                if (game.objects[i] != 0) {
+                    if (sol[i] != 0) {
+                        assertTrue("Objekt auf Personenzelle muss begehbar sein", game.objects[i] in walkableTypes)
+                        assertTrue("begehbare Objekt-Zelle muss in walkable stehen", i in game.walkable)
+                    } else {
+                        assertTrue("blockierendes Objekt darf nicht walkable sein", i !in game.walkable)
+                    }
+                }
             }
             assertEquals(0, game.objects[game.victimCell])
 
+            // Namen und Gebiets-Namen sind vollständig und eindeutig
+            assertEquals(game.size, game.names.size)
+            assertEquals(game.size, game.names.distinct().size)
+            val regionCount2 = game.regions.max() + 1
+            assertEquals(regionCount2, game.regionNames.size)
+            assertEquals(regionCount2, game.regionNames.distinct().size)
+            assertTrue(game.names.all { it in 0..23 })
+            assertTrue(game.regionNames.all { it in 0..15 })
+
+            // Täterermittlung: im Opfer-Gebiet steht genau ein Verdächtiger
+            val culprit = MurdokuRules.culprit(sol, game.size, game.regions.toIntArray(), game.victimCell)
+            assertTrue("Täter muss ein Verdächtiger sein", culprit in 1..game.size && culprit != game.victimPerson)
+            assertEquals(game.regions[sol.indexOf(culprit)], game.regions[game.victimCell])
+
+            // Täter-Leck: kein Clue nennt positiv das Opfer-Gebiet (IN_AREA) oder "allein" des Täters
+            val victimRegion = game.regions[game.victimCell]
+            for (clue in game.clues) {
+                assertTrue("IN_AREA darf nicht das Opfer-Gebiet nennen", !(clue.type == de.example.sudoku.model.MurdokuClueType.IN_AREA && clue.other == victimRegion))
+                assertTrue("Täter darf nicht ALONE_IN_AREA bekommen", !(clue.suspect == culprit && clue.type == de.example.sudoku.model.MurdokuClueType.ALONE_IN_AREA))
+            }
+
             // Vorgaben + Clues haben genau eine Lösung: die generierte
-            val solver = MurdokuSolver(game.size, game.regions.toIntArray(), game.victimCell, game.givens.toIntArray(), game.clues)
+            val solver = MurdokuSolver(game.size, game.regions.toIntArray(), game.victimCell, game.givens.toIntArray(), game.clues, game.objects.toIntArray(), game.walkable.toSet())
             val found = solver.findSolutions(2)
             assertEquals("Rätsel muss eindeutig lösbar sein", 1, found.size)
             assertTrue(found[0].contentEquals(sol))
@@ -107,7 +137,7 @@ class MurdokuGeneratorTest {
                 val p = game.givens[i]
                 if (p == 0 || p == game.victimPerson) continue
                 val reduced = game.givens.toIntArray().also { it[i] = 0 }
-                val solver = MurdokuSolver(game.size, game.regions.toIntArray(), game.victimCell, reduced, game.clues)
+                val solver = MurdokuSolver(game.size, game.regions.toIntArray(), game.victimCell, reduced, game.clues, game.objects.toIntArray(), game.walkable.toSet())
                 val found = solver.findSolutions(2)
                 if (!solver.aborted && found.size == 1) {
                     allNecessary = false

@@ -110,11 +110,20 @@ data class SavedMurdokuGame(
     val clues: List<MurdokuClue>,
     /** Objekt pro Feld (0 = keins); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
     val objects: List<Int> = emptyList(),
+    /** Zellen mit begehbarem Objekt; fehlt die Liste, ist nichts begehbar. */
+    val walkable: List<Int> = emptyList(),
     val solution: List<Int>,
     val values: List<Int>,
+    /** ✕-Markierungen: Bitmaske pro Feld (Bit p-1 = Person p ausgeschlossen). */
+    val marks: List<Int> = emptyList(),
+    /** Index pro Person (person-1) in R.array.murdoku_names. */
+    val names: List<Int> = emptyList(),
+    /** Index pro Region in R.array.murdoku_area_names. */
+    val regionNames: List<Int> = emptyList(),
     val selectedCell: Int = -1,
     val selectedPerson: Int = 1,
     val mistakes: Int = 0,
+    val hints: Int = 0,
     val elapsed: Int = 0
 ) {
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
@@ -125,25 +134,35 @@ data class SavedMurdokuGame(
         require(objects.isEmpty() || objects.size == cells)
         require(objects.all { it in 0..MurdokuObject.entries.size })
         require(regions.all { it >= 0 })
-        require(victimCell in 0 until cells && victimPerson in 1..size)
+        require(walkable.all { it in 0 until cells })
+        require(marks.isEmpty() || marks.size == cells)
+        require((givens + solution + values + marks).all { it >= 0 })
         require((givens + solution + values).all { it in 0..size })
+        require(victimCell in 0 until cells && victimPerson in 1..size)
         require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
+        require(names.isEmpty() || names.size == size)
+        require(regionNames.isEmpty() || regionNames.all { it >= 0 })
         require(selectedCell in -1 until cells)
         require(selectedPerson in 1..size)
         return MurdokuState(
             difficulty = difficulty,
             size = size,
             regions = regions,
+            regionNames = regionNames,
             victimCell = victimCell,
             victimPerson = victimPerson,
             givens = givens,
             clues = clues,
             objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
+            walkable = walkable,
             solution = solution,
             values = values,
+            marks = if (marks.isEmpty()) List(cells) { 0 } else marks,
+            names = names,
             selectedCell = selectedCell,
             selectedPerson = selectedPerson,
             mistakes = mistakes,
+            hints = hints,
             undoDepth = 0,
             isLoading = false,
             message = MurdokuMessage.Resumed
@@ -160,11 +179,16 @@ data class SavedMurdokuGame(
             givens = s.givens,
             clues = s.clues,
             objects = s.objects,
+            walkable = s.walkable,
             solution = s.solution,
             values = s.values,
+            marks = s.marks,
+            names = s.names,
+            regionNames = s.regionNames,
             selectedCell = s.selectedCell,
             selectedPerson = s.selectedPerson,
             mistakes = s.mistakes,
+            hints = s.hints,
             elapsed = elapsed
         )
     }
