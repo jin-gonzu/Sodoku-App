@@ -40,7 +40,12 @@ object StrategyRegistry {
         BoxLineReductionStrategy(),
         HiddenPairStrategy(),
         NakedTripleStrategy(),
-        XWingStrategy()
+        HiddenTripleStrategy(),
+        XWingStrategy(),
+        NakedQuadStrategy(),
+        HiddenQuadStrategy(),
+        SwordfishStrategy(),
+        XYWingStrategy()
     )
 
     /** Aktive Strategien in Prioritätsreihenfolge – zentral austauschbar. */

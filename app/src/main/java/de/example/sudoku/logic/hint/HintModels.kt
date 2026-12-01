@@ -49,8 +49,10 @@ enum class Technique(val difficulty: Int) {
     NAKED_TRIPLE(7),
     HIDDEN_TRIPLE(8),
     X_WING(9),
-    SWORDFISH(10),
-    XY_WING(11)
+    NAKED_QUAD(10),
+    HIDDEN_QUAD(11),
+    SWORDFISH(12),
+    XY_WING(13)
 }
 
 /** Einzelner, für sich erklärbarer Beweisschritt eines Hinweises. */

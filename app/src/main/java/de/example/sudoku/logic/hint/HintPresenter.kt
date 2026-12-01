@@ -41,6 +41,11 @@ object HintPresenter {
         Technique.HIDDEN_PAIR -> hiddenPair(h)
         Technique.NAKED_TRIPLE -> nakedTriple(h)
         Technique.X_WING -> xWing(h)
+        Technique.NAKED_QUAD -> nakedSet(h, "Vierer", 4)
+        Technique.HIDDEN_TRIPLE -> hiddenSet(h, "Drilling", 3)
+        Technique.HIDDEN_QUAD -> hiddenSet(h, "Vierer", 4)
+        Technique.SWORDFISH -> swordfish(h)
+        Technique.XY_WING -> xyWing(h)
         Technique.MISTAKE -> mistake(h)
         else -> generic(h)
     }
@@ -139,6 +144,52 @@ object HintPresenter {
             "Strategie „X-Wing“: Die $d hat in $lines jeweils genau zwei Kandidatenpositionen – und diese liegen in denselben zwei $crossWord.",
             "Bildet die $d in $lines ein Rechteck, so steht sie in zwei der vier Eckfelder – jeweils einmal pro $baseWord und $crossWord. Deshalb scheidet die $d in allen übrigen Zellen dieser $crossWord aus.",
             "Die $d bildet einen X-Wing über ${cellNames(h.patternCells)} ($lines). Die $d wird aus den übrigen Feldern der betroffenen $crossWord gestrichen (${cellNames(h.affectedCells)})."
+        )
+    }
+
+    private fun nakedSet(h: SudokuHint, word: String, n: Int): List<String> {
+        val unit = h.unit!!.label
+        val nums = h.numbers.sorted().joinToString(", ")
+        return listOf(
+            "Schau dir $unit genauer an: Vier Felder dort kommen zusammen nur für vier Ziffern infrage.",
+            "Strategie „Nackter $word“: In $unit belegen $n Felder gemeinsam nur die Kandidaten $nums.",
+            "Die Ziffern $nums müssen auf die Muster-Felder in $unit verteilt werden. Für die übrigen Felder dieser Einheit sind sie damit blockiert.",
+            "Die Felder ${cellNames(h.patternCells)} bilden in $unit den nackten $word $nums. Aus den übrigen Feldern (${cellNames(h.affectedCells)}) werden diese Kandidaten gestrichen."
+        )
+    }
+
+    private fun hiddenSet(h: SudokuHint, word: String, n: Int): List<String> {
+        val unit = h.unit!!.label
+        val nums = h.numbers.sorted().joinToString(", ")
+        return listOf(
+            "Schau dir $unit genauer an: $n Ziffern sind dort auf genau $n Felder beschränkt.",
+            "Strategie „Versteckter $word“: In $unit kommen die Ziffern $nums nur in $n Feldern vor. Diese Felder gehören den Ziffern allein.",
+            "Da $nums in $unit nur in ${cellNames(h.patternCells)} möglich sind, bleibt in diesen Feldern für andere Ziffern kein Platz – alle weiteren Kandidaten dort sind überflüssig.",
+            "In $unit bilden die Ziffern $nums einen versteckten $word in ${cellNames(h.patternCells)}. Alle anderen Kandidaten in diesen Feldern werden gestrichen."
+        )
+    }
+
+    private fun swordfish(h: SudokuHint): List<String> {
+        val d = h.numbers.first()
+        val baseWord = if (h.unit!!.type == UnitType.ROW) "Zeilen" else "Spalten"
+        val crossWord = if (h.unit.type == UnitType.ROW) "Spalten" else "Zeilen"
+        val lines = listOf(h.unit, h.extraUnit!!).joinToString(" und ") { it.label }
+        return listOf(
+            "Schau nach einem fischförmigen Muster über drei $baseWord: Eine Ziffer hat dort jeweils nur zwei oder drei mögliche Positionen.",
+            "Strategie „Swordfish“: Die $d beschränkt sich in drei $baseWord (u. a. $lines) auf insgesamt nur drei $crossWord.",
+            "Wie beim X-Wing gilt: Egal, wie die $d in den drei $baseWord verteilt wird – jede der drei $crossWord enthält genau einmal die $d. Deshalb scheidet die $d überall sonst in diesen $crossWord aus.",
+            "Die $d bildet einen Swordfish über ${cellNames(h.patternCells)}. Die $d wird aus den übrigen Feldern der betroffenen $crossWord gestrichen (${cellNames(h.affectedCells)})."
+        )
+    }
+
+    private fun xyWing(h: SudokuHint): List<String> {
+        val z = h.numbers.first()
+        val pivot = h.patternCells.first()
+        return listOf(
+            "Schau nach einer Konstellation aus drei zweikandidatigen Zellen, die sich wie eine Pinzette öffnen.",
+            "Strategie „XY-Wing“: Drei Felder mit je zwei Kandidaten (Zelle ${cellName(pivot)} als Pivot) erzwingen gemeinsam eine Ziffer.",
+            "Egal, welchen Wert der Pivot am Ende annimmt: Eine der beiden Pinzetten trägt sicher die $z. Jede Zelle, die beide Pinzetten sieht, kann die $z daher nicht enthalten.",
+            "Der XY-Wing um Pivot ${cellName(pivot)} (${cellNames(h.patternCells)}) streicht die $z aus ${cellNames(h.affectedCells)}."
         )
     }
 
