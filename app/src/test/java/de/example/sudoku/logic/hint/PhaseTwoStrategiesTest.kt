@@ -108,6 +108,32 @@ class PhaseTwoStrategiesTest {
         )
     }
 
+    @Test
+    fun `Ziffer die in der Einheit gar nicht mehr vorkommt ergibt keinen Hidden Triple`() {
+        // Die 1 steht in Zeile 0 bereits fest in Zelle 7 -> {1,2,3} ist kein
+        // versteckter Drilling, auch wenn 2 und 3 zusammen in 3 Zellen liegen.
+        // Regression: Die 3 darf dann nicht aus den Musterzellen gestrichen werden.
+        val b = board(0, 1, 2, 3, 4, 5, 6, 8)
+        // Zelle 7 = 1 fest (in T.SOLUTION), Zeile 0 sonst leer.
+        val c = T.candidates(
+            0 to T.mask(4, 5),
+            1 to T.mask(2, 5),
+            2 to T.mask(3, 5),
+            3 to T.mask(2, 3, 5),
+            4 to T.mask(2, 3, 5),
+            5 to T.mask(6, 7),
+            6 to T.mask(6, 7),
+            8 to T.mask(8, 9)
+        )
+
+        val hints = HiddenTripleStrategy().findHints(b, c)
+
+        assertTrue(
+            "Kein Hidden Triple mit Ziffer 1, die in Zeile 0 bereits feststeht",
+            hints.none { it.unit?.type == UnitType.ROW && it.unit?.index == 0 && 1 in it.numbers }
+        )
+    }
+
     // ----------------------------------------------------------- Hidden Quad
 
     @Test
