@@ -524,11 +524,6 @@ async def open_draft_pr(
 
 @workflows.workflow.define(
     name="propose-issue-fix",
-    workflow_display_name="Propose Issue Fix",
-    workflow_description=(
-        "Analyse a GitHub issue and post a fix plan as a comment. "
-        "No repository change is made."
-    ),
     on_behalf_of=True,
 )
 @uses_connectors(github)
@@ -556,11 +551,6 @@ class ProposeIssueFixWorkflow:
 
 @workflows.workflow.define(
     name="apply-issue-fix",
-    workflow_display_name="Apply Approved Issue Fix",
-    workflow_description=(
-        "After the repository owner approves the plan in a comment, "
-        "implement the fix and open a draft pull request."
-    ),
     on_behalf_of=True,
 )
 @uses_connectors(github)
