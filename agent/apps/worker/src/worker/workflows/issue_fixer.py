@@ -278,18 +278,14 @@ async def post_issue_comment(
     return ""
 
 
-@workflows.activity(name="check-approval")
-async def check_approval(
-    owner: str,
-    repo: str,
-    issue_number: int,
-    client: ConnectorClient = Depends(github),
-) -> ApprovalResult:
-    """Look for the agent's plan comment and an approval by the repo owner."""
-    context = await fetch_issue(owner, repo, issue_number, client)
+def check_approval(context: IssueContext, owner: str) -> ApprovalResult:
+    """Look for the agent's plan comment and an approval by the repo owner.
+
+    Pure function on the issue context fetched before, so no I/O here.
+    """
     if context.state != "open":
         return ApprovalResult(
-            approved=False, reason=f"Issue #{issue_number} is not open."
+            approved=False, reason=f"Issue #{context.number} is not open."
         )
     plan_comment_index = None
     for index in range(len(context.comments) - 1, -1, -1):
@@ -557,12 +553,10 @@ class ProposeIssueFixWorkflow:
 class ApplyIssueFixWorkflow:
     @workflows.workflow.entrypoint
     async def run(self, input: ApplyInput) -> str:
-        approval = await check_approval(
-            input.owner, input.repo, input.issue_number
-        )
+        context = await fetch_issue(input.owner, input.repo, input.issue_number)
+        approval = check_approval(context, input.owner)
         if not approval.approved:
             return f"Abgelehnt: {approval.reason}"
-        context = await fetch_issue(input.owner, input.repo, input.issue_number)
         paths = await list_repo_files(input.owner, input.repo)
         selected = await select_files(context, approval.plan, paths)
         if not selected:
