@@ -24,6 +24,8 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
+import structlog
+
 import mistralai.workflows as workflows
 from mistralai.workflows import Depends
 from mistralai.workflows.plugins.mistralai import get_mistral_client
@@ -35,6 +37,7 @@ from mistralai.workflows.plugins.mistralai.connectors import (
 from pydantic import BaseModel, Field
 
 github = connector("github_app")
+logger = structlog.get_logger("issue-fixer")
 
 DEFAULT_OWNER = "jin-gonzu"
 DEFAULT_REPO = "Sodoku-App"
@@ -128,7 +131,7 @@ def _content_text(content: Any) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "\n".join(
+        return "".join(
             part.get("text", "") if isinstance(part, dict) else str(part)
             for part in content
         )
@@ -271,7 +274,13 @@ async def draft_fix_plan(
     completion = await client.chat.complete_async(
         model=MODEL, messages=messages, response_format={"type": "json_object"}
     )
-    data = _extract_json(_content_text(completion.choices[0].message.content))
+    raw_content = completion.choices[0].message.content
+    logger.info(
+        "draft-fix-plan reply received",
+        content=repr(_content_text(raw_content))[:2000],
+        raw_type=type(raw_content).__name__,
+    )
+    data = _extract_json(raw_content)
     return FixPlan(plan=str(data["plan"]), summary=str(data.get("summary", "")))
 
 
