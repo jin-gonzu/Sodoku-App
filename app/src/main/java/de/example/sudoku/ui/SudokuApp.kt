@@ -41,6 +41,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
 import de.example.sudoku.model.GameMode
@@ -50,17 +51,33 @@ import kotlinx.coroutines.flow.StateFlow
 
 private enum class AppScreen { GAME, STATS, SETTINGS }
 
+/** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
+private enum class GameKind { SUDOKU, MURDOKU }
+
 @Composable
-fun SudokuApp(vm: SudokuViewModel) {
+fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val murdokuState by murdokuVm.state.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalSudokuColors.current
 
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.GAME) }
+    var gameKind by rememberSaveable { mutableStateOf(GameKind.SUDOKU) }
+    var kindLoaded by rememberSaveable { mutableStateOf(false) }
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
+
+    // Gespeicherten Spielmodus einmalig übernehmen, sobald er aus der Persistenz geladen ist.
+    LaunchedEffect(Unit) {
+        vm.lastKind.collect { kind ->
+            if (!kindLoaded && kind != null) {
+                gameKind = runCatching { GameKind.valueOf(kind) }.getOrDefault(GameKind.SUDOKU)
+                kindLoaded = true
+            }
+        }
+    }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
     val timerPaused = currentScreen != AppScreen.GAME || showNewGameDialog
@@ -71,11 +88,14 @@ fun SudokuApp(vm: SudokuViewModel) {
                 while (true) {
                     delay(1000)
                     vm.tick()
+                    murdokuVm.tick()
                 }
             }
         }
     }
-    LaunchedEffect(state.finished) { if (!state.finished) winDismissed = false }
+    LaunchedEffect(state.finished, murdokuState.finished) {
+        if (!state.finished && !murdokuState.finished) winDismissed = false
+    }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -114,16 +134,24 @@ fun SudokuApp(vm: SudokuViewModel) {
 
             when (currentScreen) {
                 AppScreen.GAME -> {
-                    GameContent(
-                        vm = vm,
-                        s = state,
-                        showErrors = settings.showErrors,
-                        autoCandidates = settings.autoCandidates,
-                        noteMode = noteMode,
-                        onNoteModeChange = { noteMode = it },
-                        onAutoCandidatesChange = vm::setAutoCandidates,
-                        onNewGameClick = { showNewGameDialog = true }
-                    )
+                    if (gameKind == GameKind.MURDOKU) {
+                        MurdokuContent(
+                            vm = murdokuVm,
+                            showErrors = settings.showErrors,
+                            onNewGameClick = { showNewGameDialog = true }
+                        )
+                    } else {
+                        GameContent(
+                            vm = vm,
+                            s = state,
+                            showErrors = settings.showErrors,
+                            autoCandidates = settings.autoCandidates,
+                            noteMode = noteMode,
+                            onNoteModeChange = { noteMode = it },
+                            onAutoCandidatesChange = vm::setAutoCandidates,
+                            onNewGameClick = { showNewGameDialog = true }
+                        )
+                    }
                 }
                 AppScreen.STATS -> {
                     StatsScreen(
@@ -135,7 +163,10 @@ fun SudokuApp(vm: SudokuViewModel) {
                     SettingsScreen(
                         showErrors = settings.showErrors,
                         currentTheme = settings.theme,
-                        onShowErrorsChange = vm::setShowErrors,
+                        onShowErrorsChange = { enabled ->
+                            vm.setShowErrors(enabled)
+                            murdokuVm.setShowErrors(enabled)
+                        },
                         onThemeChange = vm::setTheme,
                         onOpenStats = { currentScreen = AppScreen.STATS }
                     )
@@ -146,10 +177,18 @@ fun SudokuApp(vm: SudokuViewModel) {
 
     if (showNewGameDialog) {
         NewGameDialog(
-            initialMode = state.mode,
-            initialDifficulty = state.difficulty,
+            initialMode = if (gameKind == GameKind.MURDOKU) GameMode.MURDOKU else state.mode,
+            initialDifficulty = if (gameKind == GameKind.MURDOKU) murdokuState.difficulty else state.difficulty,
             onConfirm = { mode, difficulty ->
-                vm.newGame(mode, difficulty)
+                if (mode == GameMode.MURDOKU) {
+                    murdokuVm.newGame(difficulty)
+                    gameKind = GameKind.MURDOKU
+                    vm.setLastKind(GameKind.MURDOKU.name)
+                } else {
+                    vm.newGame(mode, difficulty)
+                    gameKind = GameKind.SUDOKU
+                    vm.setLastKind(GameKind.SUDOKU.name)
+                }
                 noteMode = false
                 showNewGameDialog = false
                 currentScreen = AppScreen.GAME
@@ -158,12 +197,23 @@ fun SudokuApp(vm: SudokuViewModel) {
         )
     }
 
-    if (state.finished && !winDismissed && currentScreen == AppScreen.GAME) {
+    if (state.finished && !winDismissed && currentScreen == AppScreen.GAME && gameKind == GameKind.SUDOKU) {
         val elapsed = vm.elapsed.collectAsStateWithLifecycle().value
         WinDialog(
             elapsedSeconds = elapsed,
             mistakes = state.mistakes,
             hints = state.hints,
+            onNewGame = { winDismissed = true; showNewGameDialog = true },
+            onClose = { winDismissed = true }
+        )
+    }
+
+    if (murdokuState.finished && !winDismissed && currentScreen == AppScreen.GAME && gameKind == GameKind.MURDOKU) {
+        val elapsed = murdokuVm.elapsed.collectAsStateWithLifecycle().value
+        WinDialog(
+            elapsedSeconds = elapsed,
+            mistakes = murdokuState.mistakes,
+            hints = 0,
             onNewGame = { winDismissed = true; showNewGameDialog = true },
             onClose = { winDismissed = true }
         )
@@ -275,13 +325,13 @@ private fun GameContent(
 
 /** Eigene Composable, die den Flow selbst sammelt – nur dieses Textfeld wird jede Sekunde neu gezeichnet. */
 @Composable
-private fun TimerStat(elapsed: StateFlow<Int>) {
+internal fun TimerStat(elapsed: StateFlow<Int>) {
     val seconds by elapsed.collectAsStateWithLifecycle()
     SmallStat(stringResource(R.string.stat_time), formatTime(seconds))
 }
 
 @Composable
-private fun SmallStat(label: String, value: String) {
+internal fun SmallStat(label: String, value: String) {
     val colors = LocalSudokuColors.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 10.sp, color = colors.statLabel, fontWeight = FontWeight.SemiBold)

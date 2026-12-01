@@ -16,6 +16,7 @@ import de.example.sudoku.ui.SudokuTheme
 class MainActivity : ComponentActivity() {
 
     private val viewModel: SudokuViewModel by viewModels { SudokuViewModel.factory(applicationContext) }
+    private val murdokuViewModel: MurdokuViewModel by viewModels { MurdokuViewModel.factory(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,7 +24,7 @@ class MainActivity : ComponentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             SudokuTheme(theme = settings.theme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    SudokuApp(viewModel)
+                    SudokuApp(viewModel, murdokuViewModel)
                 }
             }
         }
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         // Blockierend: der Write muss durch sein, bevor der Prozess (Swipe away, Herunterfahren) sterben kann.
         viewModel.saveNowBlocking()
+        murdokuViewModel.saveNowBlocking()
         super.onStop()
     }
 }

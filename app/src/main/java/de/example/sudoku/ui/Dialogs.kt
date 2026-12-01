@@ -43,7 +43,8 @@ fun NewGameDialog(
                 GameMode.entries.forEach { m ->
                     RadioRow(selected = mode == m, label = stringResource(m.labelRes)) { mode = m }
                 }
-                if (mode == GameMode.NORMAL) {
+                if (mode != GameMode.KILLER) {
+                    // Killer-Sudoku hat keine Schwierigkeitsstufen; Murdoku schon (wählt die Rastergröße).
                     Text(stringResource(R.string.dialog_difficulty), modifier = Modifier.padding(top = 8.dp))
                     Difficulty.entries.forEach { d ->
                         RadioRow(selected = difficulty == d, label = stringResource(d.labelRes)) { difficulty = d }

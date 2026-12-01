@@ -60,6 +60,10 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     private val _settings = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
+    /** Zuletzt aktives Spiel ("SUDOKU" oder "MURDOKU") – null, bis der Persistenz-Stand geladen ist. */
+    private val _lastKind = MutableStateFlow<String?>(null)
+    val lastKind: StateFlow<String?> = _lastKind.asStateFlow()
+
     private val undoStack = ArrayDeque<BoardSnapshot>()
     private var loaded = false
     private var generationJob: Job? = null
@@ -92,6 +96,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             val persisted = repository.load()
             _stats.value = persisted.stats
             _settings.value = persisted.settings
+            _lastKind.value = persisted.lastKind
             loaded = true
 
             val savedGame = persisted.game
@@ -173,6 +178,11 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         val updated = _settings.value.copy(theme = theme)
         _settings.value = updated
         viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
+    }
+
+    fun setLastKind(kind: String) {
+        _lastKind.value = kind
+        viewModelScope.launch { runCatching { repository.saveLastKind(kind) } }
     }
 
     /**
@@ -549,10 +559,17 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         }
     }
 
+    /**
+     * Read-Modify-Write direkt am Repository: beide ViewModels teilen sich die
+     * Statistik, deshalb wird der frische Stand gelesen, bevor geschrieben wird.
+     */
     private fun updateStats(key: String, transform: (StatEntry) -> StatEntry) {
-        val updated = _stats.value.update(key, transform)
-        _stats.value = updated
-        viewModelScope.launch { runCatching { repository.saveStats(updated) } }
+        viewModelScope.launch {
+            val current = runCatching { repository.loadStats() }.getOrDefault(_stats.value)
+            val updated = current.update(key, transform)
+            _stats.value = updated
+            runCatching { repository.saveStats(updated) }
+        }
     }
 
     companion object {

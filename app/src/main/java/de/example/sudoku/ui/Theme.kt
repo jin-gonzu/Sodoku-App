@@ -31,7 +31,9 @@ data class SudokuColors(
     val note: Color,
     val cageLine: Color,
     val cageLabel: Color,
-    val padBorder: Color
+    val padBorder: Color,
+    val victimCell: Color,
+    val victimText: Color
 )
 
 private val LightSudokuColors = SudokuColors(
@@ -54,7 +56,9 @@ private val LightSudokuColors = SudokuColors(
     note = Color(0xFF55756A),
     cageLine = Color(0xFF54796B),
     cageLabel = Color(0xFF3C5A50),
-    padBorder = Color(0xFFD8E4DE)
+    padBorder = Color(0xFFD8E4DE),
+    victimCell = Color(0xFFF6D5D2),
+    victimText = Color(0xFFB5473C)
 )
 
 private val DarkSudokuColors = SudokuColors(
@@ -77,7 +81,9 @@ private val DarkSudokuColors = SudokuColors(
     note = Color(0xFF8FB0A4),
     cageLine = Color(0xFF7FA597),
     cageLabel = Color(0xFFA9C4BA),
-    padBorder = Color(0xFF3A4A44)
+    padBorder = Color(0xFF3A4A44),
+    victimCell = Color(0xFF4A1F1B),
+    victimText = Color(0xFFFF8A7A)
 )
 
 private val OrangeBlackSudokuColors = SudokuColors(
@@ -100,7 +106,9 @@ private val OrangeBlackSudokuColors = SudokuColors(
     note = Color(0xFFE68A00),
     cageLine = Color(0xFFFF8C00),
     cageLabel = Color(0xFFFFB74D),
-    padBorder = Color(0xFF4A2500)
+    padBorder = Color(0xFF4A2500),
+    victimCell = Color(0xFF4A1200),
+    victimText = Color(0xFFFF5252)
 )
 
 private val ForestSudokuColors = SudokuColors(
@@ -123,7 +131,9 @@ private val ForestSudokuColors = SudokuColors(
     note = Color(0xFF43A047),
     cageLine = Color(0xFF388E3C),
     cageLabel = Color(0xFF2E7D32),
-    padBorder = Color(0xFFC2DFC3)
+    padBorder = Color(0xFFC2DFC3),
+    victimCell = Color(0xFFF3D2CE),
+    victimText = Color(0xFFC62828)
 )
 
 private val OceanSudokuColors = SudokuColors(
@@ -146,7 +156,9 @@ private val OceanSudokuColors = SudokuColors(
     note = Color(0xFF7DD3FC),
     cageLine = Color(0xFF0284C7),
     cageLabel = Color(0xFF38BDF8),
-    padBorder = Color(0xFF334155)
+    padBorder = Color(0xFF334155),
+    victimCell = Color(0xFF4A1520),
+    victimText = Color(0xFFFF5252)
 )
 
 private val PaperSudokuColors = SudokuColors(
@@ -169,7 +181,9 @@ private val PaperSudokuColors = SudokuColors(
     note = Color(0xFFA0522D),
     cageLine = Color(0xFF795548),
     cageLabel = Color(0xFF5D4037),
-    padBorder = Color(0xFFE0D3C1)
+    padBorder = Color(0xFFE0D3C1),
+    victimCell = Color(0xFFF2D8D0),
+    victimText = Color(0xFFB71C1C)
 )
 
 private val MidnightSudokuColors = SudokuColors(
@@ -192,7 +206,9 @@ private val MidnightSudokuColors = SudokuColors(
     note = Color(0xFFA7F3D0),
     cageLine = Color(0xFFA855F7),
     cageLabel = Color(0xFFC084FC),
-    padBorder = Color(0xFF3B2D59)
+    padBorder = Color(0xFF3B2D59),
+    victimCell = Color(0xFF4A1030),
+    victimText = Color(0xFFFF4D6D)
 )
 
 val LocalSudokuColors = staticCompositionLocalOf { LightSudokuColors }

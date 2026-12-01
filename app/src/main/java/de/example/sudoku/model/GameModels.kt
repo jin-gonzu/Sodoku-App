@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
 
 enum class GameMode(@StringRes val labelRes: Int) {
     NORMAL(R.string.mode_normal),
-    KILLER(R.string.mode_killer)
+    KILLER(R.string.mode_killer),
+    MURDOKU(R.string.mode_murdoku)
 }
 
 enum class Difficulty(@StringRes val labelRes: Int, val clues: Int) {

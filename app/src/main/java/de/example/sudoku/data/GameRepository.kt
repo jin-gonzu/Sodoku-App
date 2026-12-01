@@ -14,6 +14,10 @@ import de.example.sudoku.model.GameMessage
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
 import de.example.sudoku.model.KillerCage
+import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuMessage
+import de.example.sudoku.model.MurdokuObject
+import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.Settings
 import de.example.sudoku.model.Stats
 import kotlinx.coroutines.flow.first
@@ -94,7 +98,84 @@ data class SavedGame(
     }
 }
 
-data class Persisted(val game: SavedGame?, val stats: Stats, val settings: Settings)
+/** Serialisierbarer Murdoku-Spielstand (eigenes Spiel, eigene Schlüssel). */
+@Serializable
+data class SavedMurdokuGame(
+    val difficulty: Difficulty = Difficulty.EASY,
+    val size: Int,
+    val regions: List<Int>,
+    val victimCell: Int,
+    val victimPerson: Int,
+    val givens: List<Int>,
+    val clues: List<MurdokuClue>,
+    /** Objekt pro Feld (0 = keins); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
+    val objects: List<Int> = emptyList(),
+    val solution: List<Int>,
+    val values: List<Int>,
+    val selectedCell: Int = -1,
+    val selectedPerson: Int = 1,
+    val mistakes: Int = 0,
+    val elapsed: Int = 0
+) {
+    /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
+    fun toState(): MurdokuState {
+        val cells = size * size
+        require(size in 5..16)
+        require(regions.size == cells && givens.size == cells && solution.size == cells && values.size == cells)
+        require(objects.isEmpty() || objects.size == cells)
+        require(objects.all { it in 0..MurdokuObject.entries.size })
+        require(regions.all { it >= 0 })
+        require(victimCell in 0 until cells && victimPerson in 1..size)
+        require((givens + solution + values).all { it in 0..size })
+        require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
+        require(selectedCell in -1 until cells)
+        require(selectedPerson in 1..size)
+        return MurdokuState(
+            difficulty = difficulty,
+            size = size,
+            regions = regions,
+            victimCell = victimCell,
+            victimPerson = victimPerson,
+            givens = givens,
+            clues = clues,
+            objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
+            solution = solution,
+            values = values,
+            selectedCell = selectedCell,
+            selectedPerson = selectedPerson,
+            mistakes = mistakes,
+            undoDepth = 0,
+            isLoading = false,
+            message = MurdokuMessage.Resumed
+        )
+    }
+
+    companion object {
+        fun from(s: MurdokuState, elapsed: Int) = SavedMurdokuGame(
+            difficulty = s.difficulty,
+            size = s.size,
+            regions = s.regions,
+            victimCell = s.victimCell,
+            victimPerson = s.victimPerson,
+            givens = s.givens,
+            clues = s.clues,
+            objects = s.objects,
+            solution = s.solution,
+            values = s.values,
+            selectedCell = s.selectedCell,
+            selectedPerson = s.selectedPerson,
+            mistakes = s.mistakes,
+            elapsed = elapsed
+        )
+    }
+}
+
+data class Persisted(
+    val game: SavedGame?,
+    val stats: Stats,
+    val settings: Settings,
+    val lastKind: String = "SUDOKU"
+)
 
 class GameRepository(private val store: DataStore<Preferences>) {
 
@@ -119,11 +200,41 @@ class GameRepository(private val store: DataStore<Preferences>) {
             theme = theme,
             autoCandidates = prefs[KEY_AUTO_CANDIDATES] ?: false
         )
-        return Persisted(game, stats, settings)
+        return Persisted(game, stats, settings, prefs[KEY_LAST_KIND] ?: "SUDOKU")
     }
 
     suspend fun saveGame(game: SavedGame) {
         store.edit { it[KEY_GAME] = json.encodeToString(game) }
+    }
+
+    suspend fun loadStats(): Stats {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_STATS]?.let { runCatching { json.decodeFromString<Stats>(it) }.getOrNull() } ?: Stats()
+    }
+
+    suspend fun loadMurdokuGame(): SavedMurdokuGame? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_GAME]?.let { runCatching { json.decodeFromString<SavedMurdokuGame>(it) }.getOrNull() }
+    }
+
+    suspend fun saveMurdokuGame(game: SavedMurdokuGame) {
+        store.edit { it[KEY_MURDOKU_GAME] = json.encodeToString(game) }
+    }
+
+    suspend fun saveShowErrors(showErrors: Boolean) {
+        store.edit { it[KEY_SHOW_ERRORS] = showErrors }
+    }
+
+    suspend fun saveLastKind(kind: String) {
+        store.edit { it[KEY_LAST_KIND] = kind }
     }
 
     suspend fun saveStats(stats: Stats) {
@@ -145,6 +256,8 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_SHOW_ERRORS = booleanPreferencesKey("show_errors")
         private val KEY_THEME = stringPreferencesKey("app_theme")
         private val KEY_AUTO_CANDIDATES = booleanPreferencesKey("auto_candidates")
+        private val KEY_MURDOKU_GAME = stringPreferencesKey("murdoku_game_v1")
+        private val KEY_LAST_KIND = stringPreferencesKey("last_game_kind")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }

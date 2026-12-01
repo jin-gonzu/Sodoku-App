@@ -5,6 +5,7 @@
     <string name="app_subtitle">Ein Moment Ruhe für deinen Kopf</string>
     <string name="mode_normal">Sudoku</string>
     <string name="mode_killer">Killer-Sudoku</string>
+    <string name="mode_murdoku">Murdoku</string>
     <string name="diff_easy">Leicht</string>
     <string name="diff_medium">Mittel</string>
     <string name="diff_hard">Schwer</string>
@@ -26,6 +27,7 @@
     <string name="btn_auto_candidates">Auto Candidate Mode</string>
     <string name="msg_auto_notes_filled">Alle möglichen Notizen wurden eingetragen.</string>
     <string name="label_mode_killer">Modus: Killer-Sudoku</string>
+    <string name="label_mode_murdoku_diff">Modus: Murdoku · %1$s · %2$dx%2$d</string>
     <string name="label_difficulty">Schwierigkeit: %1$s</string>
     <string name="stat_time">ZEIT</string>
     <string name="stat_mistakes">FEHLER</string>
@@ -81,6 +83,39 @@
     <string name="msg_no_empty">Kein leeres Feld gefunden.</string>
     <string name="msg_conflict">Diese Zahl verstößt gegen die Regeln.</string>
     <string name="msg_wrong">Diese Zahl passt nicht zur Lösung.</string>
+
+    <!-- Murdoku -->
+    <string name="murdoku_msg_new">Neuer Fall (%1$s) – platziere alle Personen und finde den Täter!</string>
+    <string name="murdoku_msg_placed">Person %1$s platziert.</string>
+    <string name="murdoku_msg_removed">Person entfernt.</string>
+    <string name="murdoku_msg_solved">Fall gelöst! Alle Personen platziert – der Täter ist überführt.</string>
+    <string name="murdoku_clues_title">Hinweise</string>
+    <string name="murdoku_victim_label">Opfer: %1$s (markiertes Feld)</string>
+    <string name="murdoku_clue_in_row">%1$s steht in Zeile %2$d.</string>
+    <string name="murdoku_clue_in_col">%1$s steht in Spalte %2$d.</string>
+    <string name="murdoku_clue_same_area">%1$s steht im selben Gebiet wie %2$s.</string>
+    <string name="murdoku_clue_diff_area">%1$s steht in einem anderen Gebiet als %2$s.</string>
+    <string name="murdoku_clue_not_area_victim">%1$s steht nicht im Gebiet des Opfers.</string>
+    <string name="murdoku_clue_next_to_victim">%1$s steht direkt neben dem Opfer.</string>
+    <string name="murdoku_clue_not_next_to_victim">%1$s steht nicht direkt neben dem Opfer.</string>
+    <string name="murdoku_clue_next_to">%1$s steht direkt neben %2$s.</string>
+    <string name="murdoku_clue_not_in_row_victim">%1$s steht nicht in der Zeile des Opfers.</string>
+    <string name="murdoku_clue_not_in_col_victim">%1$s steht nicht in der Spalte des Opfers.</string>
+    <string name="murdoku_clue_corner">%1$s steht in einer Ecke des Tatorts.</string>
+    <string name="murdoku_clue_edge">%1$s steht am Rand des Tatorts.</string>
+    <string name="murdoku_clue_next_to_object">%1$s steht direkt neben dem %2$s.</string>
+    <string name="murdoku_obj_table">Tisch</string>
+    <string name="murdoku_obj_chair">Stuhl</string>
+    <string name="murdoku_obj_bed">Bett</string>
+    <string name="murdoku_obj_plant">Pflanze</string>
+    <string name="murdoku_obj_lamp">Lampe</string>
+    <string name="murdoku_obj_tv">Fernseher</string>
+    <string name="murdoku_obj_wardrobe">Schrank</string>
+    <string name="murdoku_obj_armchair">Sessel</string>
+    <string name="murdoku_cd_cell_person">Zeile %1$d, Spalte %2$d, Person %3$s</string>
+    <string name="murdoku_cd_cell_victim">Zeile %1$d, Spalte %2$d, das Opfer</string>
+    <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>
+    <string name="murdoku_cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
 
     <!-- Hinweis-Engine: Stufentexte erzeugt der HintPresenter -->
     <string name="msg_hint_no_step">Ich konnte mit den aktuell unterstützten Strategien keinen nächsten Schritt finden.</string>

@@ -28,6 +28,8 @@ internal object SudokuGenerator {
         return when (mode) {
             GameMode.NORMAL -> generateNormal(solution, difficulty)
             GameMode.KILLER -> generateKiller(solution)
+            // Murdoku ist ein eigenes Spiel und wird von MurdokuGenerator erzeugt.
+            GameMode.MURDOKU -> throw IllegalArgumentException("Murdoku wird nicht vom SudokuGenerator erzeugt")
         }
     }
 

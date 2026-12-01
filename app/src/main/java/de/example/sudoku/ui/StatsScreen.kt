@@ -39,6 +39,10 @@ fun StatsScreen(
             CategoryCard("$normalLabel · ${stringResource(d.labelRes)}", stats[statKey(GameMode.NORMAL, d)])
         }
         CategoryCard(stringResource(R.string.mode_killer), stats[statKey(GameMode.KILLER, Difficulty.EASY)])
+        val murdokuLabel = stringResource(R.string.mode_murdoku)
+        Difficulty.entries.forEach { d ->
+            CategoryCard("$murdokuLabel · ${stringResource(d.labelRes)}", stats[statKey(GameMode.MURDOKU, d)])
+        }
 
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

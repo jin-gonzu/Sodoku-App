@@ -19,6 +19,9 @@ data class Stats(val entries: Map<String, StatEntry> = emptyMap()) {
         copy(entries = entries + (key to transform(get(key))))
 }
 
-/** Statistik wird pro Modus bzw. (beim normalen Sudoku) pro Schwierigkeit geführt. */
-fun statKey(mode: GameMode, difficulty: Difficulty): String =
-    if (mode == GameMode.KILLER) "KILLER" else "NORMAL_${difficulty.name}"
+/** Statistik wird pro Modus bzw. pro Schwierigkeit geführt. */
+fun statKey(mode: GameMode, difficulty: Difficulty): String = when (mode) {
+    GameMode.KILLER -> "KILLER"
+    GameMode.MURDOKU -> "MURDOKU_${difficulty.name}"
+    GameMode.NORMAL -> "NORMAL_${difficulty.name}"
+}
