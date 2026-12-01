@@ -519,13 +519,27 @@ async def write_fixed_files(
     completion = await client.chat.complete_async(
         model=MODEL,
         messages=messages,
-        max_tokens=8000,
+        max_tokens=20000,
         response_format={"type": "json_object"},
     )
-    data = _extract_json(_content_text(completion.choices[0].message.content))
+    raw_content = completion.choices[0].message.content
+    logger.info(
+        "write-fixed-files reply received",
+        finish_reason=str(completion.choices[0].finish_reason),
+        content=repr(_content_text(raw_content))[:3000],
+    )
+    data = _extract_json(raw_content)
+    logger.info("write-fixed-files parsed data", keys=sorted(data.keys()) if isinstance(data, dict) else type(data).__name__)
+    raw_changes: list = []
+    if isinstance(data, dict):
+        for key in ("changes", "files", "changed_files"):
+            value = data.get(key)
+            if isinstance(value, list):
+                raw_changes = value
+                break
     changes = [
         FileChange(path=str(c["path"]), content=str(c["content"]))
-        for c in data.get("changes", [])
+        for c in raw_changes
         if isinstance(c, dict) and c.get("path") and c.get("content")
     ]
     if not changes:
