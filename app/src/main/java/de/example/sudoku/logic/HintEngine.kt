@@ -219,7 +219,11 @@ object HintEngine {
         // oder veraltete Notizen dürfen die Hinweissuche niemals beeinflussen,
         // sonst entstehen illegale Hinweise wie ein falscher "Nächster Einer"
         // (Naked Single), obwohl mehrere Ziffern möglich sind.
-        val cand = RuleChecker.candidates(s.values, s.cages)
+        val raw = RuleChecker.candidates(s.values, s.cages)
+        // Ausschluesse aus bereits angewendeten Hinweisen abziehen: Notiz-Hinweise
+        // aendern keine Ziffern, ohne dieses Overlay wuerde find() sie endlos
+        // wiederfinden.
+        val cand = IntArray(81) { raw[it] and s.eliminations[it].inv() }
 
         // 2. Naked Single (ausgewähltes Feld bevorzugt)
         val ordered = (listOf(s.selected) + empty).distinct().filter { it in 0..80 && s.values[it] == 0 }
@@ -501,5 +505,47 @@ object HintEngine {
         // 6. Reveal Fallback
         val target = if (s.selected in 0..80 && s.values[s.selected] == 0) s.selected else empty.first()
         return Hint.Reveal(target, s.solution[target])
+    }
+
+    /**
+     * Liefert die durch einen angewendeten Hinweis neu hergeleiteten Kandidaten-
+     * Ausschluesse als Bitmaske pro Zelle (0 = keine Aenderung). Der Aufrufer
+     * OR-verknuepft sie mit dem bestehenden Overlay im GameState.
+     *
+     * [cand] muss dabei dieselben (bereits um das Overlay reduzierten)
+     * Kandidaten sein, die auch die Hinweissuche gesehen hat.
+     */
+    fun eliminationsFor(hint: Hint, cand: IntArray): List<Int> {
+        val out = IntArray(81)
+        fun maskOf(digits: Set<Int>): Int =
+            digits.fold(0) { acc, d -> acc or (1 shl (d - 1)) }
+        when (hint) {
+            is Hint.NakedPair -> {
+                val mask = maskOf(hint.pairNumbers)
+                for (c in hint.affectedCells) out[c] = out[c] or (cand[c] and mask)
+            }
+            is Hint.NakedTriple -> {
+                val mask = maskOf(hint.tripleNumbers)
+                for (c in hint.affectedCells) out[c] = out[c] or (cand[c] and mask)
+            }
+            is Hint.HiddenPair -> {
+                val mask = maskOf(hint.pairNumbers)
+                for (c in listOf(hint.pairCells.first, hint.pairCells.second)) {
+                    out[c] = out[c] or (cand[c] and mask.inv())
+                }
+            }
+            is Hint.PointingPair -> {
+                val bit = 1 shl (hint.number - 1)
+                for (c in hint.affectedCells) out[c] = out[c] or (cand[c] and bit)
+            }
+            is Hint.XWing -> {
+                val bit = 1 shl (hint.number - 1)
+                for (c in hint.affectedCells) out[c] = out[c] or (cand[c] and bit)
+            }
+            // NakedSingle, HiddenSingle, Mistake und Reveal setzen Ziffern und
+            // erzeugen keine Notiz-Ausschluesse.
+            else -> {}
+        }
+        return out.toList()
     }
 }
