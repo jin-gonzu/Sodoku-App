@@ -131,10 +131,17 @@ def _content_text(content: Any) -> str:
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "".join(
-            part.get("text", "") if isinstance(part, dict) else str(part)
-            for part in content
-        )
+        pieces = []
+        for part in content:
+            if isinstance(part, str):
+                pieces.append(part)
+            elif isinstance(part, dict):
+                pieces.append(str(part.get("text") or ""))
+            elif hasattr(part, "text"):
+                pieces.append(str(getattr(part, "text") or ""))
+            else:
+                pieces.append(str(part))
+        return "".join(pieces)
     return str(content or "")
 
 
@@ -156,6 +163,24 @@ def _comment_author(comment: dict[str, Any]) -> str:
     return str(user)
 
 
+def _first_issue_dict(data: Any) -> dict[str, Any]:
+    """Find the issue dict in an arbitrary connector payload shape."""
+    if isinstance(data, list):
+        for item in data:
+            found = _first_issue_dict(item)
+            if found:
+                return found
+    if isinstance(data, dict):
+        if any(k in data for k in ("number", "title", "body", "state")):
+            return data
+        for key in ("issue", "result", "data"):
+            nested = data.get(key)
+            found = _first_issue_dict(nested)
+            if found:
+                return found
+    return {}
+
+
 def _extract_json(text: Any) -> Any:
     """Best-effort JSON extraction from a model reply."""
     text = _content_text(text).strip()
@@ -171,10 +196,16 @@ def _extract_json(text: Any) -> Any:
         return json.loads(text)
     except json.JSONDecodeError:
         pass
-    start, end = text.find("{"), text.rfind("}")
-    if start != -1 and end != -1:
-        return json.loads(text[start : end + 1])
-    raise ValueError("Model reply is not valid JSON.")
+    end = text.rfind("}")
+    if end != -1:
+        starts = [i for i in range(len(text)) if text[i] == "{" and i < end]
+        for start in reversed(starts):
+            candidate = text[start : end + 1]
+            try:
+                return json.loads(candidate)
+            except json.JSONDecodeError:
+                continue
+    raise ValueError("Model reply contains no valid JSON object.")
 
 
 def _walk_paths(entries: list[dict[str, Any]], depth: int = 0) -> list[str]:
@@ -208,7 +239,7 @@ async def fetch_issue(
     client: ConnectorClient = Depends(github),
 ) -> IssueContext:
     """Read the issue and its comment thread from GitHub."""
-    issue = _payload(
+    raw_issue = _payload(
         await client.call_tool(
             tool_name="issue_read",
             arguments={
@@ -219,21 +250,25 @@ async def fetch_issue(
             },
         )
     )
-    if isinstance(issue, list):
-        issue = issue[0] if issue else {}
-    comments_raw = _items(
-        _payload(
-            await client.call_tool(
-                tool_name="issue_read",
-                arguments={
-                    "method": "get_comments",
-                    "owner": owner,
-                    "repo": repo,
-                    "issue_number": issue_number,
-                },
-            )
+    logger.info(
+        "issue_read raw payload", payload=repr(raw_issue)[:2000]
+    )
+    issue = _first_issue_dict(raw_issue)
+    raw_comments = _payload(
+        await client.call_tool(
+            tool_name="issue_read",
+            arguments={
+                "method": "get_comments",
+                "owner": owner,
+                "repo": repo,
+                "issue_number": issue_number,
+            },
         )
     )
+    logger.info(
+        "issue comments raw payload", payload=repr(raw_comments)[:2000]
+    )
+    comments_raw = _items(raw_comments)
     comments = [
         {"author": _comment_author(c), "body": str(c.get("body") or "")}
         for c in comments_raw
@@ -243,7 +278,7 @@ async def fetch_issue(
         number=int(issue.get("number") or issue_number),
         title=str(issue.get("title") or ""),
         body=str(issue.get("body") or ""),
-        state=str(issue.get("state") or "open"),
+        state=str(issue.get("state") or "open").lower(),
         comments=comments,
     )
 
