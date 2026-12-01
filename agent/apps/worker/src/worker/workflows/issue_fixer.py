@@ -113,11 +113,15 @@ class ApprovalResult(BaseModel):
 def _payload(result: Any) -> Any:
     """Unwrap a connector tool result into parsed JSON data."""
     if isinstance(result, dict) and isinstance(result.get("content"), list):
-        texts = [
-            part.get("text", "")
-            for part in result["content"]
-            if isinstance(part, dict) and part.get("type") == "text"
-        ]
+        texts = []
+        for part in result["content"]:
+            if not isinstance(part, dict):
+                continue
+            if isinstance(part.get("text"), str):
+                texts.append(part["text"])
+            resource = part.get("resource")
+            if isinstance(resource, dict) and isinstance(resource.get("text"), str):
+                texts.append(resource["text"])
         raw = "\n".join(texts)
         try:
             return json.loads(raw)
@@ -471,6 +475,14 @@ async def fetch_file_contents(
             path=path,
             payload=repr(payload)[:3000],
         )
+        if isinstance(payload, str):
+            # "successfully downloaded text file (SHA: ...)" on the first
+            # line, then the file content in a resource part.
+            _, _, file_content = payload.partition("\n")
+            if file_content:
+                if len(file_content.encode("utf-8")) <= MAX_FILE_BYTES:
+                    contents[path] = file_content
+            continue
         items = [payload] if isinstance(payload, dict) else _items(payload)
         for item in items:
             if not isinstance(item, dict):
