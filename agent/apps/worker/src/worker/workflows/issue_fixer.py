@@ -466,6 +466,11 @@ async def fetch_file_contents(
                 arguments={"owner": owner, "repo": repo, "path": path},
             )
         )
+        logger.info(
+            "get_file_contents raw payload",
+            path=path,
+            payload=repr(payload)[:3000],
+        )
         items = [payload] if isinstance(payload, dict) else _items(payload)
         for item in items:
             if not isinstance(item, dict):
