@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.pm.PackageManager.PackageInfoFlags
 import android.os.Build
 import de.example.sudoku.R
 import de.example.sudoku.model.AppTheme
@@ -57,13 +56,8 @@ fun SettingsScreen(
 
     val packageInfo = remember(context.packageName) {
         runCatching {
-            val pm = context.packageManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pm.getPackageInfo(context.packageName, PackageInfoFlags.of(0))
-            } else {
-                @Suppress("DEPRECATION")
-                pm.getPackageInfo(context.packageName, 0)
-            }
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0)
         }.getOrNull()
     }
     val versionName = packageInfo?.versionName ?: "?"

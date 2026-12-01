@@ -159,6 +159,10 @@
     <string name="update_ready_text">Version %1$s wurde heruntergeladen und die Prüfsumme stimmt. Jetzt installieren?</string>
     <string name="update_install">Installieren</string>
     <string name="update_error_title">Update fehlgeschlagen</string>
+    <string name="update_error_offline">Keine Internetverbindung – bitte WLAN/Mobilfunk prüfen und erneut versuchen.</string>
+    <string name="update_error_host">github.com kann nicht aufgelöst werden (DNS-Fehler). Bitte Internetverbindung bzw. „Privates DNS“ in den Android-Einstellungen prüfen.</string>
+    <string name="update_error_timeout">Zeitüberschreitung – github.com antwortet nicht.</string>
+    <string name="update_error_generic">Unbekannter Fehler bei der Update-Prüfung.</string>
     <string name="update_retry">Erneut versuchen</string>
     <string name="update_close">Schließen</string>
     <string name="update_status_idle">Du hast bereits die neueste Version.</string>

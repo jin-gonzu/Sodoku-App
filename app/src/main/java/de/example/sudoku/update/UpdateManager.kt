@@ -5,13 +5,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager.PackageInfoFlags
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
+import de.example.sudoku.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,7 +24,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 
 /**
  * Self-Update gegen GitHub Releases: prüft beim Start, ob ein neuerer Release existiert,
@@ -64,6 +68,11 @@ class UpdateManager(
         scope.launch {
             _state.value = UiState.Checking
             try {
+                if (!isOnline()) {
+                    Log.e(TAG, "Update-Prüfung: keine Internetverbindung")
+                    _state.value = UiState.Error(context.getString(R.string.update_error_offline))
+                    return@launch
+                }
                 val json = fetchVersionJson()
                 val info = ReleaseInfo.parse(json)
                 _state.value = if (ReleaseInfo.isNewer(info.versionCode, currentVersionCode())) {
@@ -73,7 +82,7 @@ class UpdateManager(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Update-Prüfung fehlgeschlagen", e)
-                _state.value = UiState.Error(e.message ?: "Unbekannter Fehler")
+                _state.value = UiState.Error(userMessage(e))
             }
         }
     }
@@ -105,7 +114,7 @@ class UpdateManager(
                 startProgressPolling(dm)
             } catch (e: Exception) {
                 Log.e(TAG, "Download konnte nicht gestartet werden", e)
-                _state.value = UiState.Error(e.message ?: "Download konnte nicht gestartet werden")
+                _state.value = UiState.Error(userMessage(e))
             }
         }
     }
@@ -157,6 +166,20 @@ class UpdateManager(
 
     private fun downloadManager(): DownloadManager =
         context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    /** Konnektivitäts-Check, damit "offline" von DNS-/Serverfehlern unterscheidbar ist. */
+    private fun isOnline(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    /** Wandelt Netzwerk-Exceptions in verständliche deutsche Dialog-Texte um. */
+    private fun userMessage(e: Throwable): String = when (e) {
+        is UnknownHostException -> context.getString(R.string.update_error_host)
+        is SocketTimeoutException -> context.getString(R.string.update_error_timeout)
+        else -> e.message ?: context.getString(R.string.update_error_generic)
+    }
 
     private suspend fun fetchVersionJson(): String = withContext(Dispatchers.IO) {
         val conn = URL(ReleaseInfo.VERSION_JSON_URL).openConnection() as HttpURLConnection
@@ -252,7 +275,7 @@ class UpdateManager(
         } catch (e: Exception) {
             Log.e(TAG, "Download/Verifikation fehlgeschlagen", e)
             downloadFile?.delete()
-            _state.value = UiState.Error(e.message ?: "Download fehlgeschlagen")
+            _state.value = UiState.Error(userMessage(e))
         } finally {
             unregisterReceiver()
         }
@@ -282,11 +305,13 @@ class UpdateManager(
 
     @Suppress("DEPRECATION")
     private fun currentVersionCode(): Long {
-        val pm = context.packageManager
+        // getPackageInfo(String, Int) existiert seit API 1 (ab 33 deprecated, daher Suppress);
+        // longVersionCode erst ab API 28, darunter versionCode.
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            pm.getPackageInfo(context.packageName, PackageInfoFlags.of(0)).longVersionCode
+            info.longVersionCode
         } else {
-            pm.getPackageInfo(context.packageName, 0).versionCode.toLong()
+            info.versionCode.toLong()
         }
     }
 
