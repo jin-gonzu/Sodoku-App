@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vordergrund: Sudoku-Gitter „Minimal 9x9 Sudoku with 40 givens" von Dobrichev, CC0, Wikimedia Commons (upload.wikimedia.org/wikipedia/commons/e/ee/Minimal_9x9_Sudoku_with_40_givens.svg) -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
