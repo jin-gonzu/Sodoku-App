@@ -156,14 +156,22 @@ def _comment_author(comment: dict[str, Any]) -> str:
 def _extract_json(text: Any) -> Any:
     """Best-effort JSON extraction from a model reply."""
     text = _content_text(text).strip()
+    # strip a markdown code fence if present
     if text.startswith("```"):
-        text = text.strip("`")
-        if text[:4].lower() == "json":
-            text = text[4:]
+        first_newline = text.find("\n")
+        if first_newline != -1:
+            text = text[first_newline + 1 :]
+        if text.rstrip().endswith("```"):
+            text = text.rstrip()[:-3]
+    text = text.strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
     start, end = text.find("{"), text.rfind("}")
     if start != -1 and end != -1:
-        text = text[start : end + 1]
-    return json.loads(text)
+        return json.loads(text[start : end + 1])
+    raise ValueError("Model reply is not valid JSON.")
 
 
 def _walk_paths(entries: list[dict[str, Any]], depth: int = 0) -> list[str]:
@@ -260,7 +268,9 @@ async def draft_fix_plan(
             "content": f"Repository: {repo_slug}\n\n{context.as_prompt()}",
         },
     ]
-    completion = await client.chat.complete_async(model=MODEL, messages=messages)
+    completion = await client.chat.complete_async(
+        model=MODEL, messages=messages, response_format={"type": "json_object"}
+    )
     data = _extract_json(_content_text(completion.choices[0].message.content))
     return FixPlan(plan=str(data["plan"]), summary=str(data.get("summary", "")))
 
@@ -387,7 +397,9 @@ async def select_files(
             ),
         },
     ]
-    completion = await client.chat.complete_async(model=MODEL, messages=messages)
+    completion = await client.chat.complete_async(
+        model=MODEL, messages=messages, response_format={"type": "json_object"}
+    )
     data = _extract_json(_content_text(completion.choices[0].message.content))
     selected = [str(p) for p in data.get("files", []) if p]
     return selected[:MAX_FILES_TO_FETCH]
@@ -460,7 +472,10 @@ async def write_fixed_files(
         },
     ]
     completion = await client.chat.complete_async(
-        model=MODEL, messages=messages, max_tokens=8000
+        model=MODEL,
+        messages=messages,
+        max_tokens=8000,
+        response_format={"type": "json_object"},
     )
     data = _extract_json(_content_text(completion.choices[0].message.content))
     changes = [
