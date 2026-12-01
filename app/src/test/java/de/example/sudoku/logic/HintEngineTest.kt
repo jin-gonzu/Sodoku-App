@@ -4,6 +4,7 @@ import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -147,5 +148,97 @@ class HintEngineTest {
                 hintWithStaleNote.targetCell == 0 &&
                 hintWithStaleNote.number == 1
         )
+    }
+
+    // ------------------------------------------------------- Elimination-Overlay
+
+    private fun signature(h: Hint): String = when (h) {
+        is Hint.NakedSingle -> "NS:" + h.targetCell + ":" + h.number
+        is Hint.HiddenSingle -> "HS:" + h.targetCell + ":" + h.number
+        is Hint.NakedPair -> "NP:" + h.pairCells
+        is Hint.HiddenPair -> "HP:" + h.pairCells
+        is Hint.NakedTriple -> "NT:" + h.tripleCells
+        is Hint.PointingPair -> "PP:" + h.pairCells.sorted() + ":" + h.number
+        is Hint.XWing -> "XW:" + h.number + ":" + h.lines
+        is Hint.Mistake -> "M:" + h.targetCell
+        is Hint.Reveal -> "R:" + h.targetCell
+    }
+
+    @Test
+    fun eliminationsForNakedPairStripsOnlyPairDigitsFromAffectedCells() {
+        val hint = Hint.NakedPair(
+            pairCells = Pair(0, 1),
+            pairNumbers = setOf(2, 5),
+            unitType = UnitType.ROW,
+            unitIndex = 1,
+            highlightCells = emptySet(),
+            affectedCells = setOf(9)
+        )
+        val cand = IntArray(81)
+        cand[9] = (1 shl 1) or (1 shl 4) or (1 shl 6) // Kandidaten {2, 5, 7}
+
+        val elim = HintEngine.eliminationsFor(hint, cand)
+
+        assertEquals(
+            "Aus dem betroffenen Feld duerfen nur 2 und 5 gestrichen werden",
+            (1 shl 1) or (1 shl 4), elim[9]
+        )
+        assertEquals("Pair-Zellen selbst duerfen keine Ausschluesse erhalten", 0, elim[0])
+        assertEquals("Unbeteiligte Zellen bleiben unangetastet", 0, elim[40])
+    }
+
+    @Test
+    fun eliminationsForHiddenPairKeepsPairDigitsAndStripsTheOthers() {
+        val hint = Hint.HiddenPair(
+            pairCells = Pair(0, 1),
+            pairNumbers = setOf(2, 5),
+            unitType = UnitType.ROW,
+            unitIndex = 1,
+            highlightCells = emptySet()
+        )
+        val cand = IntArray(81)
+        cand[0] = (1 shl 1) or (1 shl 4) or (1 shl 8) // {2, 5, 9}
+        cand[1] = (1 shl 1) or (1 shl 4)              // {2, 5}
+
+        val elim = HintEngine.eliminationsFor(hint, cand)
+
+        assertEquals("In Zelle 0 darf nur die 9 gestrichen werden", 1 shl 8, elim[0])
+        assertEquals("Zelle 1 hat keine weiteren Kandidaten", 0, elim[1])
+    }
+
+    @Test
+    fun eliminationsForValueHintsProduceNoOverlay() {
+        val single = Hint.NakedSingle(targetCell = 0, number = 3, highlightCells = emptySet())
+        val elim = HintEngine.eliminationsFor(single, IntArray(81) { 0x1FF })
+        assertTrue("Ziffern-Hinweise duerfen das Overlay nicht aendern", elim.all { it == 0 })
+    }
+
+    @Test
+    fun overlayMakesHintSearchProgressInsteadOfRepeatingNoteHints() = runBlocking {
+        val game = SudokuGenerator.generate(GameMode.NORMAL, Difficulty.VERY_HARD)
+        var state = GameState(
+            mode = GameMode.NORMAL,
+            difficulty = Difficulty.VERY_HARD,
+            puzzle = game.puzzle,
+            solution = game.solution,
+            values = game.puzzle,
+            isLoading = false
+        )
+        val seen = mutableSetOf<String>()
+        repeat(40) {
+            val hint = HintEngine.find(state) ?: return@repeat
+            if (hint is Hint.Reveal) return@repeat
+            assertTrue(
+                "Hinweis wiederholt sich trotz Overlay: " + hint,
+                seen.add(signature(hint))
+            )
+            if (hint !is Hint.Actionable) return@repeat
+            val raw = RuleChecker.candidates(state.values, state.cages)
+            val cand = IntArray(81) { raw[it] and state.eliminations[it].inv() }
+            val hintElim = HintEngine.eliminationsFor(hint, cand)
+            val eliminations = List(81) { state.eliminations[it] or hintElim[it] }
+            val (newValues, newNotes) = hint.applyTo(state.values, state.notes)
+            state = state.copy(values = newValues, notes = newNotes, eliminations = eliminations)
+        }
     }
 }

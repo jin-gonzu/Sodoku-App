@@ -205,7 +205,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                 s.values[i] != 0 -> emptySet()
                 i in s.autoManualCells -> s.autoNotes[i]
                 else -> {
-                    val mask = candidates[i]
+                    val mask = candidates[i] and s.eliminations[i].inv()
                     (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
                 }
             }
@@ -221,7 +221,11 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
         if (!s.canEdit(i) || s.values[i] == number) return
 
         pushUndo(s)
-        val placed = withAutoNotes(withValue(s, i, number))
+        // Beim Loeschen einer Ziffer (number == 0) koennen fruehere Ausschluesse
+        // ihre logische Grundlage verlieren: konservativ verwerfen. Setzen einer
+        // Ziffer ist dagegen monoton sicher (Kandidaten koennen nur schrumpfen).
+        val base = if (number == 0) s.copy(eliminations = List(81) { 0 }) else s
+        val placed = withAutoNotes(withValue(base, i, number))
 
         val conflict = number != 0 && i in placed.conflicts
         val wrongVsSolution = number != 0 && _settings.value.showErrors && number != s.solution[i]
@@ -323,6 +327,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                 notes = snapshot.notes,
                 autoNotes = snapshot.autoNotes,
                 autoManualCells = snapshot.autoManualCells,
+                eliminations = snapshot.eliminations,
                 selected = snapshot.selected,
                 undoDepth = undoStack.size,
                 activeHint = null,
@@ -370,26 +375,21 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                         // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
                         // generierten Kandidaten fuellen: Im Auto-Modus wird ausschliesslich
                         // auf der Auto-Ebene gearbeitet (Issue #5).
+                        // Hinweis-Anwendung darf die manuelle Notizebene nicht mit
+                        // generierten Kandidaten fuellen (Issue #5): gearbeitet wird
+                        // ausschliesslich auf der Auto-Ebene bzw. den bereits
+                        // vorhandenen manuellen Notizen. Leere Notizen bleiben leer.
                         val useAutoLayer = _settings.value.autoCandidates
                         val sourceNotes = if (useAutoLayer) s.autoNotes else s.notes
-                        val startingNotes = if (sourceNotes.all { it.isEmpty() }) {
-                            if (useAutoLayer) {
-                                sourceNotes
-                            } else {
-                                val candidates = RuleChecker.candidates(s.values, s.cages)
-                                sourceNotes.mapIndexed { i, _ ->
-                                    if (s.values[i] == 0) {
-                                        val mask = candidates[i]
-                                        (1..9).filterTo(HashSet()) { d -> (mask and (1 shl (d - 1))) != 0 }
-                                    } else {
-                                        emptySet()
-                                    }
-                                }
-                            }
-                        } else {
-                            sourceNotes
-                        }
-                        val (newValues, newNotes) = currentHint.applyTo(s.values, startingNotes)
+                        val (newValues, newNotes) = currentHint.applyTo(s.values, sourceNotes)
+                        // Ausschluesse aus dem Hinweis ins Overlay uebernehmen:
+                        // Notiz-Hinweise (Naked/Hidden Pair, Naked Triple, Pointing
+                        // Pair, X-Wing) aendern keine Ziffern. Ohne dieses Overlay
+                        // wuerde die Hinweissuche denselben Hinweis endlos wiederholen.
+                        val raw = RuleChecker.candidates(s.values, s.cages)
+                        val cand = IntArray(81) { raw[it] and s.eliminations[it].inv() }
+                        val hintElim = HintEngine.eliminationsFor(currentHint, cand)
+                        val eliminations = List(81) { s.eliminations[it] or hintElim[it] }
                         val r = currentHint.targetCell / 9 + 1
                         val c = currentHint.targetCell % 9 + 1
                         val executedMessage = if (currentHint.number != 0) {
@@ -402,6 +402,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
                                 values = newValues,
                                 notes = if (useAutoLayer) s.notes else newNotes,
                                 autoNotes = if (useAutoLayer) newNotes else s.autoNotes,
+                                eliminations = eliminations,
                                 selected = currentHint.targetCell,
                                 undoDepth = undoStack.size,
                                 activeHint = null,
@@ -514,7 +515,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     // ---------------------------------------------------------------- Hilfsfunktionen
 
     private fun pushUndo(s: GameState) {
-        undoStack.addLast(BoardSnapshot(s.values, s.notes, s.autoNotes, s.autoManualCells, s.selected))
+        undoStack.addLast(BoardSnapshot(s.values, s.notes, s.autoNotes, s.autoManualCells, s.eliminations, s.selected))
         while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
     }
 

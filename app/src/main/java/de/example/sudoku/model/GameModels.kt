@@ -48,6 +48,7 @@ class BoardSnapshot(
     val notes: List<Set<Int>>,
     val autoNotes: List<Set<Int>>,
     val autoManualCells: Set<Int>,
+    val eliminations: List<Int>,
     val selected: Int
 )
 
@@ -62,6 +63,13 @@ data class GameState(
     val autoNotes: List<Set<Int>> = List(81) { emptySet() },
     /** Felder, deren Auto-Kandidaten der Nutzer manuell bearbeitet hat – das Auto-Update überspringt sie. */
     val autoManualCells: Set<Int> = emptySet(),
+    /**
+     * Logisch hergeleitete Kandidaten-Ausschluesse aus angewendeten Hinweisen
+     * (Bitmaske pro Zelle, Bit d-1 = Ziffer d). Die Hinweissuche zieht sie von
+     * den Regel-Kandidaten ab, damit Notiz-Hinweise fortschreiten, statt sich
+     * endlos zu wiederholen. Default bleibt alten Speicherstaenden kompatibel.
+     */
+    val eliminations: List<Int> = List(81) { 0 },
     val selected: Int = 40,
     val mistakes: Int = 0,
     val hints: Int = 0,
