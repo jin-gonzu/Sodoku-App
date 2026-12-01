@@ -3,8 +3,6 @@ name: Release APK
 on:
   push:
     tags: ['v*']
-    branches: [master]
-    paths: ['VERSION']
 
 jobs:
   build:
@@ -34,19 +32,37 @@ jobs:
           keyPassword=${{ secrets.KEY_PASSWORD }}
           EOF
 
-      - name: Release-APK bauen
-        run: ./gradlew assembleRelease
-
-      - name: Tag-Name bestimmen
+      - name: Version aus Tag parsen
+        id: version
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            echo "TAG_NAME=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
-          else
-            echo "TAG_NAME=v$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_ENV"
-          fi
+          TAG=${GITHUB_REF#refs/tags/}
+          VERSION=$(echo "$TAG" | sed 's/^v//; s/-.*//')
+          VERSION_CODE=$(echo "$VERSION" | awk -F. '{ printf "%d%02d%02d", $1, $2, ($3 == "" ? 0 : $3) }')
+          VERSION_CODE=$((10#$VERSION_CODE))
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: APK an Release anhaengen
+      - name: Release-APK bauen
+        run: ./gradlew assembleRelease -PversionCode=${{ steps.version.outputs.version_code }} -PversionName=${{ steps.version.outputs.version }}
+
+      - name: version.json erzeugen
+        env:
+          TAG_NAME: ${{ steps.version.outputs.tag }}
+          VERSION_NAME: ${{ steps.version.outputs.version }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          APK_NAME=$(basename "$APK")
+          printf '{"tag":"%s","versionName":"%s","versionCode":%d,"sha256":"%s","apk":"%s"}\n' \
+            "$TAG_NAME" "$VERSION_NAME" "$VERSION_CODE" "$SHA" "$APK_NAME" > version.json
+          cat version.json
+
+      - name: Release anlegen (APK + version.json)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.TAG_NAME }}
-          files: app/build/outputs/apk/release/*.apk
+          tag_name: ${{ steps.version.outputs.tag }}
+          files: |
+            app/build/outputs/apk/release/*.apk
+            version.json

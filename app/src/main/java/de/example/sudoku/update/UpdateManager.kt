@@ -1,0 +1,298 @@
+package de.example.sudoku.update
+
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager.PackageInfoFlags
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.util.Log
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Self-Update gegen GitHub Releases: prüft beim Start, ob ein neuerer Release existiert,
+ * lädt die APK per DownloadManager, verifiziert SHA256 gegen version.json und
+ * installiert über FileProvider (REQUEST_INSTALL_PACKAGES vorausgesetzt).
+ *
+ * Alle Zustandsübergänge laufen über [state]; Fehler landen als [UiState.Error] sichtbar
+ * im State und werden nicht verschluckt.
+ */
+class UpdateManager(
+    private val context: Context,
+    private val scope: CoroutineScope
+) {
+    sealed interface UiState {
+        data object Idle : UiState
+        data object Checking : UiState
+        data class Available(val info: ReleaseInfo) : UiState
+        data class Downloading(val info: ReleaseInfo, val progress: Int) : UiState
+        data class ReadyToInstall(val info: ReleaseInfo, val file: File) : UiState
+        data class Error(val message: String) : UiState
+    }
+
+    private val _state = kotlinx.coroutines.flow.MutableStateFlow<UiState>(UiState.Idle)
+    val state: kotlinx.coroutines.flow.StateFlow<UiState> = _state
+
+    private var downloadId: Long = -1L
+    private var downloadFile: File? = null
+    private var downloadInfo: ReleaseInfo? = null
+    private var progressJob: Job? = null
+    private var receiver: BroadcastReceiver? = null
+    private var pendingInstall: File? = null
+
+    /** Startet die Update-Prüfung (manuell oder beim App-Start). Läuft nie doppelt parallel. */
+    fun checkForUpdate() {
+        when (_state.value) {
+            is UiState.Checking, is UiState.Downloading -> return
+            else -> {}
+        }
+        scope.launch {
+            _state.value = UiState.Checking
+            try {
+                val json = fetchVersionJson()
+                val info = ReleaseInfo.parse(json)
+                _state.value = if (ReleaseInfo.isNewer(info.versionCode, currentVersionCode())) {
+                    UiState.Available(info)
+                } else {
+                    UiState.Idle
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Update-Prüfung fehlgeschlagen", e)
+                _state.value = UiState.Error(e.message ?: "Unbekannter Fehler")
+            }
+        }
+    }
+
+    /** Lädt die APK des übergebenen Releases in den app-eigenen Download-Ordner. */
+    fun startDownload(info: ReleaseInfo) {
+        scope.launch {
+            try {
+                val dm = downloadManager()
+                val file = File(
+                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                    APK_FILE_NAME
+                )
+                if (file.exists()) file.delete()
+
+                val request = DownloadManager.Request(Uri.parse(ReleaseInfo.apkUrl(info.apkName)))
+                    .setMimeType(APK_MIME_TYPE)
+                    .setTitle("Sudoku-Update ${info.versionName}")
+                    .setDescription("Version ${info.versionName} (${info.tag})")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setDestinationInExternalFilesDir(
+                        context, Environment.DIRECTORY_DOWNLOADS, APK_FILE_NAME
+                    )
+                downloadId = dm.enqueue(request)
+                downloadFile = file
+                downloadInfo = info
+                registerCompletionReceiver()
+                _state.value = UiState.Downloading(info, 0)
+                startProgressPolling(dm)
+            } catch (e: Exception) {
+                Log.e(TAG, "Download konnte nicht gestartet werden", e)
+                _state.value = UiState.Error(e.message ?: "Download konnte nicht gestartet werden")
+            }
+        }
+    }
+
+    /**
+     * Startet die Installation. Ohne Erlaubnis "Aus dieser Quelle installieren" wird zuerst
+     * die passende Settings-Seite geöffnet; die Datei bleibt als pendingInstall vorgemerkt.
+     */
+    fun install(file: File) {
+        if (!context.packageManager.canRequestPackageInstalls()) {
+            pendingInstall = file
+            val intent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}")
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            return
+        }
+        launchInstallIntent(file)
+    }
+
+    /** Wird aus Activity.onResume gerufen: installiert die vorgemerkte Datei, sobald die Erlaubnis da ist. */
+    fun tryInstallPending() {
+        val file = pendingInstall ?: return
+        if (context.packageManager.canRequestPackageInstalls()) {
+            pendingInstall = null
+            launchInstallIntent(file)
+        }
+    }
+
+    /** Schließt einen Info-/Fehler-Dialog (Später/Schließen) – ein laufender Download bleibt unangetastet. */
+    fun dismiss() {
+        when (_state.value) {
+            is UiState.Checking, is UiState.Downloading -> {}
+            else -> _state.value = UiState.Idle
+        }
+    }
+
+    private fun launchInstallIntent(file: File) {
+        val uri = FileProvider.getUriForFile(
+            context, "${context.packageName}.fileprovider", file
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, APK_MIME_TYPE)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    private fun downloadManager(): DownloadManager =
+        context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+
+    private suspend fun fetchVersionJson(): String = withContext(Dispatchers.IO) {
+        val conn = URL(ReleaseInfo.VERSION_JSON_URL).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15_000
+        conn.readTimeout = 15_000
+        conn.instanceFollowRedirects = true
+        conn.requestMethod = "GET"
+        conn.setRequestProperty("Accept", "application/json")
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IOException("HTTP $code für ${ReleaseInfo.VERSION_JSON_URL}")
+            conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun registerCompletionReceiver() {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (id == downloadId) scope.launch { handleDownloadFinished() }
+            }
+        }
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            context.registerReceiver(r, filter)
+        }
+        receiver = r
+    }
+
+    private fun unregisterReceiver() {
+        receiver?.let { runCatching { context.unregisterReceiver(it) } }
+        receiver = null
+    }
+
+    private fun startProgressPolling(dm: DownloadManager) {
+        progressJob?.cancel()
+        progressJob = scope.launch {
+            while (isActive) {
+                val current = _state.value
+                if (current !is UiState.Downloading) break
+                val query = DownloadManager.Query().setFilterById(downloadId)
+                dm.query(query).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val status = cursor.getInt(
+                            cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+                        )
+                        if (status == DownloadManager.STATUS_PENDING ||
+                            status == DownloadManager.STATUS_RUNNING ||
+                            status == DownloadManager.STATUS_PAUSED
+                        ) {
+                            val total = cursor.getLong(
+                                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                            )
+                            val done = cursor.getLong(
+                                cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                            )
+                            val progress = if (total > 0) {
+                                (done * 100 / total).toInt().coerceIn(0, 100)
+                            } else 0
+                            _state.value = UiState.Downloading(current.info, progress)
+                        }
+                    }
+                }
+                delay(500)
+            }
+        }
+    }
+
+    private suspend fun handleDownloadFinished() {
+        if (_state.value !is UiState.Downloading) return
+        progressJob?.cancel()
+        val info = downloadInfo ?: return
+        try {
+            val dm = downloadManager()
+            val query = DownloadManager.Query().setFilterById(downloadId)
+            dm.query(query).use { cursor ->
+                if (!cursor.moveToFirst()) throw IOException("Download $downloadId nicht gefunden")
+                val status = cursor.getInt(
+                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
+                )
+                if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                    throw IOException("Download fehlgeschlagen (Status $status)")
+                }
+            }
+            val file = downloadFile ?: throw IOException("Zieldatei unbekannt")
+            if (!file.exists()) throw IOException("APK-Datei fehlt nach dem Download")
+            verifySha256(info, file)
+        } catch (e: Exception) {
+            Log.e(TAG, "Download/Verifikation fehlgeschlagen", e)
+            downloadFile?.delete()
+            _state.value = UiState.Error(e.message ?: "Download fehlgeschlagen")
+        } finally {
+            unregisterReceiver()
+        }
+    }
+
+    private suspend fun verifySha256(info: ReleaseInfo, file: File) {
+        val actual = withContext(Dispatchers.IO) {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        if (actual.equals(info.sha256, ignoreCase = true)) {
+            _state.value = UiState.ReadyToInstall(info, file)
+        } else {
+            Log.e(TAG, "SHA256 stimmt nicht: erwartet ${info.sha256}, erhalten $actual")
+            file.delete()
+            _state.value = UiState.Error("Integritätsprüfung fehlgeschlagen (SHA256 stimmt nicht)")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun currentVersionCode(): Long {
+        val pm = context.packageManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pm.getPackageInfo(context.packageName, PackageInfoFlags.of(0)).longVersionCode
+        } else {
+            pm.getPackageInfo(context.packageName, 0).versionCode.toLong()
+        }
+    }
+
+    companion object {
+        private const val TAG = "UpdateManager"
+        private const val APK_FILE_NAME = "update.apk"
+        private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+    }
+}

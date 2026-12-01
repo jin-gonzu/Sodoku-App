@@ -108,10 +108,18 @@
     <string name="murdoku_obj_chair">Stuhl</string>
     <string name="murdoku_obj_bed">Bett</string>
     <string name="murdoku_obj_plant">Pflanze</string>
-    <string name="murdoku_obj_lamp">Lampe</string>
+    <string name="murdoku_obj_lamppost">Laterne</string>
     <string name="murdoku_obj_tv">Fernseher</string>
-    <string name="murdoku_obj_wardrobe">Schrank</string>
-    <string name="murdoku_obj_armchair">Sessel</string>
+    <string name="murdoku_obj_locker">Schrank</string>
+    <string name="murdoku_obj_shelf">Regal</string>
+    <string name="murdoku_obj_piano">Klavier</string>
+    <string name="murdoku_obj_safe">Tresor</string>
+    <string name="murdoku_obj_painting">Gemälde</string>
+    <string name="murdoku_obj_clock">Standuhr</string>
+    <string name="murdoku_obj_flowers">Blumen</string>
+    <string name="murdoku_obj_shrub">Strauch</string>
+    <string name="murdoku_obj_barrel">Fass</string>
+    <string name="murdoku_obj_crate">Kiste</string>
     <string name="murdoku_cd_cell_person">Zeile %1$d, Spalte %2$d, Person %3$s</string>
     <string name="murdoku_cd_cell_victim">Zeile %1$d, Spalte %2$d, das Opfer</string>
     <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>
@@ -140,4 +148,29 @@
     <string name="cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
     <string name="cd_erase">Löschen</string>
     <string name="cd_settings">Einstellungen</string>
+
+    <!-- Self-Update -->
+    <string name="update_available_title">Update verfügbar</string>
+    <string name="update_available_text">Version %1$s (Build %2$d) ist verfügbar. Jetzt herunterladen?</string>
+    <string name="update_download">Herunterladen</string>
+    <string name="update_later">Später</string>
+    <string name="update_downloading_title">Update wird geladen</string>
+    <string name="update_downloading_text">Version %1$s wird heruntergeladen…</string>
+    <string name="update_ready_title">Update bereit</string>
+    <string name="update_ready_text">Version %1$s wurde heruntergeladen und die Prüfsumme stimmt. Jetzt installieren?</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_error_title">Update fehlgeschlagen</string>
+    <string name="update_retry">Erneut versuchen</string>
+    <string name="update_close">Schließen</string>
+    <string name="update_status_idle">Du hast bereits die neueste Version.</string>
+    <string name="update_status_checking">Suche nach Updates…</string>
+    <string name="update_status_available">Update verfügbar: Version %1$s</string>
+    <string name="update_status_downloading">Wird geladen: %1$d %%</string>
+    <string name="update_status_ready">Update bereit zur Installation.</string>
+    <string name="update_status_error">Fehler: %1$s</string>
+    <string name="settings_info_title">App-Info</string>
+    <string name="settings_version">Version %1$s (Build %2$d)</string>
+    <string name="settings_package">Paket: %1$s</string>
+    <string name="settings_updates_title">Updates</string>
+    <string name="settings_check_updates">Nach Updates suchen</string>
 </resources>

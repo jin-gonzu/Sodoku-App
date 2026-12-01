@@ -21,17 +21,28 @@ fun personLabel(person: Int, victimPerson: Int): String {
     return letter.toString()
 }
 
-/** Möbel-Objekte auf dem Tatort – blockieren ihr Feld ("cannot be occupied"). */
+/**
+ * Objekte auf dem Tatort (Illustrationen von murdoku.com, als PNG in res/drawable)
+ * – blockieren ihr Feld ("cannot be occupied").
+ */
 @Serializable
-enum class MurdokuObject(@StringRes val labelRes: Int) {
-    TABLE(R.string.murdoku_obj_table),
-    CHAIR(R.string.murdoku_obj_chair),
-    BED(R.string.murdoku_obj_bed),
-    PLANT(R.string.murdoku_obj_plant),
-    LAMP(R.string.murdoku_obj_lamp),
-    TV(R.string.murdoku_obj_tv),
-    WARDROBE(R.string.murdoku_obj_wardrobe),
-    ARMCHAIR(R.string.murdoku_obj_armchair)
+enum class MurdokuObject(@StringRes val labelRes: Int, val drawableRes: Int) {
+    TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table),
+    CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair),
+    BED(R.string.murdoku_obj_bed, R.drawable.murdoku_obj_bed),
+    PLANT(R.string.murdoku_obj_plant, R.drawable.murdoku_obj_plant),
+    LAMPOST(R.string.murdoku_obj_lamppost, R.drawable.murdoku_obj_lamppost),
+    TV(R.string.murdoku_obj_tv, R.drawable.murdoku_obj_tv),
+    LOCKER(R.string.murdoku_obj_locker, R.drawable.murdoku_obj_locker),
+    SHELF(R.string.murdoku_obj_shelf, R.drawable.murdoku_obj_shelf),
+    PIANO(R.string.murdoku_obj_piano, R.drawable.murdoku_obj_piano),
+    SAFE(R.string.murdoku_obj_safe, R.drawable.murdoku_obj_safe),
+    PAINTING(R.string.murdoku_obj_painting, R.drawable.murdoku_obj_painting),
+    CLOCK(R.string.murdoku_obj_clock, R.drawable.murdoku_obj_grandfatherclock),
+    FLOWERS(R.string.murdoku_obj_flowers, R.drawable.murdoku_obj_flowers),
+    SHRUB(R.string.murdoku_obj_shrub, R.drawable.murdoku_obj_shrub),
+    BARREL(R.string.murdoku_obj_barrel, R.drawable.murdoku_obj_barrel),
+    CRATE(R.string.murdoku_obj_crate, R.drawable.murdoku_obj_crate)
 }
 
 @Serializable

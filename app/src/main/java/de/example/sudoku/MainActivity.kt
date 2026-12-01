@@ -7,27 +7,47 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import de.example.sudoku.ui.SudokuApp
 import de.example.sudoku.ui.SudokuTheme
+import de.example.sudoku.ui.UpdateDialogs
+import de.example.sudoku.update.UpdateManager
 
 class MainActivity : ComponentActivity() {
 
     private val viewModel: SudokuViewModel by viewModels { SudokuViewModel.factory(applicationContext) }
     private val murdokuViewModel: MurdokuViewModel by viewModels { MurdokuViewModel.factory(applicationContext) }
+    private val updateManager by lazy { UpdateManager(applicationContext, lifecycleScope) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val updateState by updateManager.state.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) { updateManager.checkForUpdate() }
             SudokuTheme(theme = settings.theme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    SudokuApp(viewModel, murdokuViewModel)
+                    SudokuApp(viewModel, murdokuViewModel, updateManager)
+                    UpdateDialogs(
+                        state = updateState,
+                        onDownload = { updateManager.startDownload(it) },
+                        onInstall = { updateManager.install(it) },
+                        onRetry = { updateManager.checkForUpdate() },
+                        onDismiss = { updateManager.dismiss() }
+                    )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Nach Rückkehr aus den "Unbekannte Quellen"-Settings ggf. Installation anstoßen.
+        updateManager.tryInstallPending()
     }
 
     override fun onStop() {

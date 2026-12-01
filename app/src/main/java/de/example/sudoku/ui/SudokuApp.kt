@@ -46,6 +46,7 @@ import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
+import de.example.sudoku.update.UpdateManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -55,7 +56,7 @@ private enum class AppScreen { GAME, STATS, SETTINGS }
 private enum class GameKind { SUDOKU, MURDOKU }
 
 @Composable
-fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel) {
+fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: UpdateManager) {
     val state by vm.state.collectAsStateWithLifecycle()
     val murdokuState by murdokuVm.state.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -168,7 +169,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel) {
                             murdokuVm.setShowErrors(enabled)
                         },
                         onThemeChange = vm::setTheme,
-                        onOpenStats = { currentScreen = AppScreen.STATS }
+                        onOpenStats = { currentScreen = AppScreen.STATS },
+                        updateManager = updateManager
                     )
                 }
             }
