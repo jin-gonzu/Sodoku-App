@@ -6,6 +6,7 @@ Native Android Sudoku app built with Kotlin, Jetpack Compose and Preferences Dat
 - Android Studio (current stable)
 - JDK 17 (Android Studio bundled JDK is suitable)
 - Android SDK Platform 35
+- Kotlin ≥ 1.9 (uses `data object`, `Enum.entries`)
 - Internet only for the first Gradle dependency download; the app itself has no network permission and runs offline.
 
 ## Open and build
@@ -20,14 +21,29 @@ Native Android Sudoku app built with Kotlin, Jetpack Compose and Preferences Dat
 - On a connected device: press Run in Android Studio.
 - Or copy `app-debug.apk` to the phone and open it. Allow installation from that source if Android asks.
 
-## Features in this starter version
+## Features
 - Randomized Sudoku puzzles with unique-solution checking
-- Easy / Medium / Hard
+- **Classic and Killer Sudoku modes** (Killer cages with sum constraints)
+- Easy / Medium / Hard difficulty levels
 - Number entry, erase, selected row/column/box highlighting
 - Hint button, elapsed timer, mistake counter
-- Local game persistence and basic statistics
+- Local game persistence via Preferences DataStore and kotlinx-serialization
+- Statistics tracking: completed games, started games, best time, and current game errors
+
+## Project structure
+- Package namespace: `de.example.sudoku`
+- Game logic in `logic/SudokuGenerator.kt` (includes Killer Sudoku cage generation with configurable `KILLER_ATTEMPTS`, `KILLER_GOOD_ENOUGH`, `NODE_LIMIT` and `randomCageSize()`)
+- UI built with Jetpack Compose
+
+## Dependencies
+Key libraries used:
+- `kotlinx-serialization-json` for game state serialization
+- `androidx.datastore:datastore-preferences` for local persistence
+- Jetpack Compose, Lifecycle ViewModel Compose (≥ 2.8), Activity Compose
 
 ## Notes
-- The app is a starter implementation and has not been built or tested on a device in this environment.
-- The generator checks that a puzzle has exactly one solution. Puzzle generation can take longer on some devices.
-- The current stats track completed and started games, best time, and current game errors. More advanced history and candidate notes can be added later.
+- Current version: **0.5** (see `VERSION` file)
+- The generator checks that a puzzle has exactly one solution. Puzzle generation can take longer on some devices, especially for Killer Sudoku variants.
+- Legacy save data (`game_json`) from older versions is incompatible and will be ignored, starting a new game instead. Old statistics keys (`completed`, `played`, `best`) are not migrated.
+- The app requires no network permissions and runs fully offline.
+- See `BUILD_HINWEISE.md` for detailed German build instructions and integration notes.
