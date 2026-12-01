@@ -508,6 +508,38 @@ object HintEngine {
     }
 
     /**
+     * Effektive Kandidaten pro Zelle: Regel-Kandidaten abzueglich des
+     * Elimination-Overlays. Das ist die Engine-Wahrheit, gegen die im
+     * manuellen Notiz-Modus die sichtbaren Notizen abgeglichen werden.
+     */
+    fun effectiveCandidates(
+        values: List<Int>,
+        cages: List<KillerCage>,
+        eliminations: List<Int>
+    ): List<Set<Int>> {
+        val raw = RuleChecker.candidates(values, cages)
+        return List(81) { i ->
+            if (values[i] != 0) {
+                emptySet()
+            } else {
+                (1..9).filterTo(HashSet()) { d ->
+                    val bit = 1 shl (d - 1)
+                    (raw[i] and bit) != 0 && (eliminations[i] and bit) == 0
+                }
+            }
+        }
+    }
+
+    /**
+     * Zellen, deren sichtbare Notizen von der Engine-Wahrheit abweichen
+     * (fehlende, ueberfluessige oder ganz fehlende Kandidaten). Im manuellen
+     * Modus ist das Stufe 0 des Hinweises: Erst wenn die sichtbare Ebene
+     * synchron ist, sind Technik-Hinweise auf dem Bildschirm nachvollziehbar.
+     */
+    fun incompleteNoteCells(notes: List<Set<Int>>, effective: List<Set<Int>>): List<Int> =
+        (0 until 81).filter { notes[it] != effective[it] }
+
+    /**
      * Liefert die durch einen angewendeten Hinweis neu hergeleiteten Kandidaten-
      * Ausschluesse als Bitmaske pro Zelle (0 = keine Aenderung). Der Aufrufer
      * OR-verknuepft sie mit dem bestehenden Overlay im GameState.

@@ -56,6 +56,9 @@ fun GameMessage.asString(): String = when (this) {
 
     is GameMessage.HintExecuted -> stringResource(R.string.msg_hint_executed, number, row, col)
     GameMessage.HintNotesCleaned -> stringResource(R.string.msg_hint_notes_cleaned)
+
+    is GameMessage.HintNotesIncomplete -> stringResource(R.string.msg_hint_notes_incomplete, cellCount)
+    GameMessage.HintNotesSynced -> stringResource(R.string.msg_hint_notes_synced)
 }
 
 @Composable

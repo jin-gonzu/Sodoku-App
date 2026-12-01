@@ -5,6 +5,7 @@ import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -211,6 +212,72 @@ class HintEngineTest {
         val single = Hint.NakedSingle(targetCell = 0, number = 3, highlightCells = emptySet())
         val elim = HintEngine.eliminationsFor(single, IntArray(81) { 0x1FF })
         assertTrue("Ziffern-Hinweise duerfen das Overlay nicht aendern", elim.all { it == 0 })
+    }
+
+    @Test
+    fun effectiveCandidatesRespectEliminationsOverlay() {
+        val solution = listOf(
+            1, 2, 3, 4, 5, 6, 7, 8, 9,
+            4, 5, 6, 7, 8, 9, 1, 2, 3,
+            7, 8, 9, 1, 2, 3, 4, 5, 6,
+            2, 3, 4, 5, 6, 7, 8, 9, 1,
+            5, 6, 7, 8, 9, 1, 2, 3, 4,
+            8, 9, 1, 2, 3, 4, 5, 6, 7,
+            3, 4, 5, 6, 7, 8, 9, 1, 2,
+            6, 7, 8, 9, 1, 2, 3, 4, 5,
+            9, 1, 2, 3, 4, 5, 6, 7, 8
+        )
+        val puzzle = List(81) { if (it <= 1) 0 else solution[it] }
+        val noOverlay = List(81) { 0 }
+
+        val effective = HintEngine.effectiveCandidates(puzzle, emptyList(), noOverlay)
+        assertEquals("Zelle 0 hat den einzigen Kandidaten 1", setOf(1), effective[0])
+        assertEquals("Zelle 1 hat den einzigen Kandidaten 2", setOf(2), effective[1])
+        assertEquals("Gefuellte Zellen haben keine Kandidaten", emptySet<Int>(), effective[2])
+
+        val overlay = List(81) { if (it == 0) 1 shl 0 else 0 } // Ziffer 1 ausgeschlossen
+        val blocked = HintEngine.effectiveCandidates(puzzle, emptyList(), overlay)
+        assertTrue("Overlay schliesst die 1 aus", blocked[0].isEmpty())
+        assertFalse("Overlay aendert andere Zellen nicht", blocked[1] != effective[1])
+    }
+
+    @Test
+    fun incompleteNoteCellsDetectMissingStaleAndExtraNotes() {
+        val solution = listOf(
+            1, 2, 3, 4, 5, 6, 7, 8, 9,
+            4, 5, 6, 7, 8, 9, 1, 2, 3,
+            7, 8, 9, 1, 2, 3, 4, 5, 6,
+            2, 3, 4, 5, 6, 7, 8, 9, 1,
+            5, 6, 7, 8, 9, 1, 2, 3, 4,
+            8, 9, 1, 2, 3, 4, 5, 6, 7,
+            3, 4, 5, 6, 7, 8, 9, 1, 2,
+            6, 7, 8, 9, 1, 2, 3, 4, 5,
+            9, 1, 2, 3, 4, 5, 6, 7, 8
+        )
+        val puzzle = List(81) { if (it <= 1) 0 else solution[it] }
+        val effective = HintEngine.effectiveCandidates(puzzle, emptyList(), List(81) { 0 })
+
+        // Gar keine Notizen -> unvollstaendig (Stufe 0 greift)
+        val emptyNotes = List(81) { emptySet<Int>() }
+        assertFalse(
+            "Leere Notizen muessen als unvollstaendig erkannt werden",
+            HintEngine.incompleteNoteCells(emptyNotes, effective).isEmpty()
+        )
+
+        // Perfekte Notizen -> synchron
+        val perfect = effective.map { it.toSet() }
+        assertTrue(
+            "Korrekte Notizen duerfen nicht als unvollstaendig gelten",
+            HintEngine.incompleteNoteCells(perfect, effective).isEmpty()
+        )
+
+        // Zusatz-Notiz in Zelle 0 -> unvollstaendig
+        val extra = perfect.toMutableList().also { it[0] = it[0] + 9 }
+        assertEquals(
+            "Genau die abweichende Zelle wird gemeldet",
+            listOf(0),
+            HintEngine.incompleteNoteCells(extra, effective)
+        )
     }
 
     @Test

@@ -58,4 +58,8 @@ sealed interface GameMessage {
 
     data class HintExecuted(val number: Int, val row: Int, val col: Int) : GameMessage
     data object HintNotesCleaned : GameMessage
+
+    // Stufe 0: Sichtbare Notizen mit Engine-Wahrheit abgleichen (manueller Modus)
+    data class HintNotesIncomplete(val cellCount: Int) : GameMessage
+    data object HintNotesSynced : GameMessage
 }

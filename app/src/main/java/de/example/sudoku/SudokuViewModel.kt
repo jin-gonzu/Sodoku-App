@@ -345,6 +345,40 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
             return
         }
 
+        // Stufe 0 (nur manueller Notiz-Modus): Die sichtbare Notizebene muss mit
+        // der Engine-Wahrheit uebereinstimmen, sonst sind Technik-Hinweise nicht
+        // auf dem Bildschirm nachvollziehbar (hybrides Modell: Engine-Wahrheit
+        // bleibt intern massgeblich, aber Hinweise beziehen sich auf die
+        // sichtbare Ebene). Erster Tipp zeigt den Zustand, zweiter Tipp
+        // aktualisiert die Notizen automatisch. Fehler auf dem Brett haben
+        // immer Vorrang und werden nie hinter dem Abgleich versteckt.
+        val hasMistake = (0 until 81).any {
+            s.puzzle[it] == 0 && s.values[it] != 0 && s.values[it] != s.solution[it]
+        }
+        if (!hasMistake && !_settings.value.autoCandidates) {
+            val effective = HintEngine.effectiveCandidates(s.values, s.cages, s.eliminations)
+            val incomplete = HintEngine.incompleteNoteCells(s.notes, effective)
+            if (incomplete.isNotEmpty()) {
+                if (s.message is GameMessage.HintNotesIncomplete) {
+                    pushUndo(s)
+                    _state.value = withAutoNotes(
+                        s.copy(
+                            notes = effective,
+                            activeHint = null,
+                            undoDepth = undoStack.size,
+                            message = GameMessage.HintNotesSynced
+                        )
+                    )
+                    save()
+                } else {
+                    _state.value = s.copy(
+                        message = GameMessage.HintNotesIncomplete(incomplete.size)
+                    )
+                }
+                return
+            }
+        }
+
         val active = s.activeHint
         if (active == null) {
             val foundHint = HintEngine.find(s)

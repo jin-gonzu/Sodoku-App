@@ -106,6 +106,8 @@
 
     <string name="msg_hint_executed">Hinweis angewendet: Ziffer %1$d in Feld Z%2$d/S%3$d eingetragen.</string>
     <string name="msg_hint_notes_cleaned">Hinweis angewendet: Notizen wurden bereinigt.</string>
+    <string name="msg_hint_notes_incomplete">Deine Notizen sind noch nicht vollständig: In %1$d Feldern fehlen Kandidaten oder sind veraltet. Tippe „Hinweis“ erneut, um sie automatisch zu aktualisieren.</string>
+    <string name="msg_hint_notes_synced">Notizen aktualisiert: Sie zeigen jetzt alle laut Regelwerk möglichen Kandidaten. Tippe „Hinweis“ für den nächsten logischen Schritt.</string>
 
     <!-- Advanced Hints -->
     <string name="msg_hint_hidden_pair_s1">Konzepthinweis: In %1$s %2$d gibt es ein verstecktes Zahlenpaar.</string>
