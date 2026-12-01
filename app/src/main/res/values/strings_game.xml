@@ -84,6 +84,7 @@
 
     <!-- Hinweis-Engine: Stufentexte erzeugt der HintPresenter -->
     <string name="msg_hint_no_step">Ich konnte mit den aktuell unterstützten Strategien keinen nächsten Schritt finden.</string>
+    <string name="msg_hint_no_notes">Trage zuerst Kandidaten als Notizen in die freien Felder ein – danach kann ich dir den nächsten logischen Schritt zeigen.</string>
     <string name="msg_hint_contradictory">Das Brett enthält Regelverstöße – behebe zuerst den markierten Fehler.</string>
 
     <string name="msg_hint_executed">Hinweis angewendet: Ziffer %1$d in Feld Z%2$d/S%3$d eingetragen.</string>

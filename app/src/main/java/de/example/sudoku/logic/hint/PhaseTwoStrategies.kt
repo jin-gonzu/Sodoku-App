@@ -105,9 +105,13 @@ private fun findHiddenSet(
                 digits.any { candidates.has(c, it) }
             }
             if (positions.size != size) continue
-            // Jede Ziffer muss vollständig innerhalb der Muster-Zellen liegen.
+            // Jede Ziffer muss mindestens einmal in der Einheit vorkommen und
+            // vollständig innerhalb der Muster-Zellen liegen. (Eine Ziffer ohne
+            // Vorkommen darf nicht im Set sein – sonst ist es kein echter
+            // versteckter Drilling/Vierer.)
             val inside = digits.all { d ->
-                empty.filter { candidates.has(it, d) }.all { it in positions }
+                val pos = empty.filter { candidates.has(it, d) }
+                pos.isNotEmpty() && pos.all { it in positions }
             }
             if (!inside) continue
             val eliminations = buildList {
