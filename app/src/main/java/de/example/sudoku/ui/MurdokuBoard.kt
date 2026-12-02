@@ -1,6 +1,8 @@
 package de.example.sudoku.ui
 
 import android.graphics.BitmapFactory
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -71,21 +74,120 @@ private val regionTextures = listOf(
 )
 
 /**
+ * murdoku-Bodentextur-IDs (floor_type in der Level-JSON) → Index in [regionTextures].
+ * Die IDs stammen aus dem Original-Katalog und stimmen nicht mit der List-Reihenfolge
+ * überein (z. B. ist floor_type 10 das Gras). Unbekannte IDs fallen auf die ID selbst zurück.
+ */
+private val floorTypeToTextureIndex = mapOf(
+    0 to regionTextures.indexOf(R.drawable.murdoku_tex_woodentile),
+    1 to regionTextures.indexOf(R.drawable.murdoku_tex_squaretile),
+    10 to regionTextures.indexOf(R.drawable.murdoku_tex_grass)
+)
+
+private fun textureIndexForFloorType(floorType: Int): Int =
+    floorTypeToTextureIndex[floorType] ?: floorType
+
+/**
+ * Mehrzellen-Objekt: zusammenhängender Lauf gleichartiger Objekt-Zellen.
+ * Bounding-Box umspannt alle überdeckten Zellen; das Sprite wird über
+ * die Zellgrenzen hinweg gezeichnet.
+ */
+private data class ObjectGroup(
+    val type: Int,
+    val cells: List<Int>
+) {
+    fun rows(size: Int): IntRange {
+        val rs = cells.map { it / size }
+        return rs.min()..rs.max()
+    }
+
+    fun cols(size: Int): IntRange {
+        val cs = cells.map { it % size }
+        return cs.min()..cs.max()
+    }
+}
+
+/**
+ * Gruppiert die Objekt-Zellen zu zusammenhängenden Objekten:
+ * Orthogonal verbundene Zellen mit demselben Typ gehören zu einem Objekt.
+ * Einzellige Objekte ergeben eine Ein-Zellen-Gruppe und werden unverändert
+ * in der Zelle selbst gezeichnet; Gruppen mit mehr als einer Zelle zeichnet
+ * das Board als ein Sprite über alle Zellen hinweg.
+ */
+private fun objectGroups(objects: List<Int>, size: Int): List<ObjectGroup> {
+    if (objects.isEmpty() || size <= 0) return emptyList()
+    val visited = BooleanArray(objects.size)
+    val groups = mutableListOf<ObjectGroup>()
+
+    fun collect(start: Int): List<Int> {
+        val type = objects[start]
+        val cells = mutableListOf<Int>()
+        val stack = ArrayDeque<Int>()
+        stack.addLast(start)
+        visited[start] = true
+        while (stack.isNotEmpty()) {
+            val i = stack.removeLast()
+            cells.add(i)
+            val r = i / size
+            val c = i % size
+            val neighbours = listOfNotNull(
+                if (r > 0) i - size else null,
+                if (r < size - 1) i + size else null,
+                if (c > 0) i - 1 else null,
+                if (c < size - 1) i + 1 else null
+            )
+            for (nb in neighbours) {
+                if (!visited[nb] && objects[nb] == type) {
+                    visited[nb] = true
+                    stack.addLast(nb)
+                }
+            }
+        }
+        return cells
+    }
+
+    for (i in objects.indices) {
+        if (objects[i] != 0 && !visited[i]) groups.add(ObjectGroup(objects[i], collect(i)))
+    }
+    return groups
+}
+
+/**
  * Feste Raum-Tönung – unabhängig vom App-Theme. Per Multiply-Blend auf die
  * Textur gelegt: Flächen nehmen exakt diese Farbe an, Fugen/Linien werden dunkler.
  */
 private val regionTints = listOf(
-    Color(0xFFDDBB8A), // helles Eichenholz
-    Color(0xFFC89B62), // mittleres Holz
-    Color(0xFF9A6B42), // dunkles Walnussholz
-    Color(0xFFC97B5A), // Terrakotta / Ziegel
-    Color(0xFFA8C4D4), // kühles Blau
-    Color(0xFFD4A8B8), // Altrosa
-    Color(0xFFA8C8A0), // Salbeigrün
-    Color(0xFFE0D0A8), // Sand
-    Color(0xFFA0C0B8), // Petrol
-    Color(0xFFC8B8D8)  // Lavendel
+    Color(0xFFE8DCC8), // Sand
+    Color(0xFFDFD2BA), // helles Beige
+    Color(0xFFD6C9B2), // warmes Grau-Beige
+    Color(0xFFE4D6C0), // Creme
+    Color(0xFFCFD9DD), // kühles Grau-Blau
+    Color(0xFFDFD3D6), // Grau-Rosa
+    Color(0xFFD3DCCF), // Salbei-Grau
+    Color(0xFFE6DEC8), // helles Grau-Gold
+    Color(0xFFCFD8D4), // Grau-Grün
+    Color(0xFFDCD6E0)  // Grau-Lavendel
 )
+
+/**
+ * Feste Murdoku-Palette im hellen Original-Stil (murdoku.com).
+ * Absichtlich NICHT aus dem App-Theme bezogen: Der Farbmodus ( hell/dunkel/...)
+ * darf das Murdoku-Brett nicht verändern.
+ */
+private object MurdokuPalette {
+    val boardBackground = Color.White
+    val cellSelected = Color(0xFFBBD8F0)   // weiches Blau
+    val cellSameNumber = Color(0xFFD2E4F5) // helleres Blau
+    val cellRelated = Color(0xFFF0F2F5)    // sehr helles Grau
+    val cellHintTarget = Color(0xFFFFD54F) // Gelb
+    val cellHintRelated = Color(0xFFFFF3CD) // helles Gelb
+    val victimCell = Color(0xFFF6D5D2)     // Rosé
+    val victimText = Color(0xFF8A2E24)    // dunkles Rot
+    val given = Color(0xFF1F1F1F)          // near-black
+    val entered = Color(0xFF1E5AA8)       // Blau
+    val error = Color(0xFFB5473C)         // Rot
+    val note = Color(0xFF55756A)          // Grau
+}
 
 /**
  * Murdoku-Brett: n×n Felder, Räume mit Boden-Textur, Tönung und Namen, Möbel-Objekte
@@ -102,13 +204,53 @@ fun MurdokuBoard(
     regionLabels: List<String> = emptyList(),
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalSudokuColors.current
+    val colors = MurdokuPalette
     val n = state.size
     if (n == 0) return
 
     val context = LocalContext.current
     val textureBitmaps = remember(context) {
         regionTextures.map { BitmapFactory.decodeResource(context.resources, it).asImageBitmap() }
+    }
+
+    // Mehrzellen-Objekte: Gruppen bilden, Ein-Zellen-Objekte wie bisher in der Zelle lassen.
+    // Typen mit maxCells == 1 (Sessel, Pflanzen, Boxen …) werden nie verbunden –
+    // zwei nebeneinanderstehende Sessel bleiben zwei einzelne Sessel.
+    // Teppiche sind besonders: Sie werden immer prozedural als zusammenhängender
+    // Teppich gezeichnet (auch einzeln), siehe Draw-Schleife.
+    val groups = remember(state.objects, n) { objectGroups(state.objects, n) }
+    val multiGroups = groups.filter { g ->
+        g.type == MurdokuObject.CARPET.ordinal + 1 ||
+            (g.cells.size > 1 && MurdokuObject.entries[g.type - 1].maxCells > 1)
+    }
+    val multiCells = remember(multiGroups) { multiGroups.flatMap { it.cells }.toSet() }
+    val multiBitmaps = remember(context, multiGroups) {
+        multiGroups.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }
+            .map { it.type }.distinct().associateWith { type ->
+            // Nur das Bett ist besonders: Es hat zwei Richtungs-Modelle.
+            // „Nach unten" = das Original-Vektor-Asset (murdoku_obj_bed_down),
+            // „nach rechts" = dasselbe Modell um 90° gedreht. So stimmen beide
+            // Richtungen im Stil (graue Palette) überein.
+            if (type == MurdokuObject.BED.ordinal + 1) {
+                val verticalBmp = ContextCompat.getDrawable(
+                    context, R.drawable.murdoku_obj_bed_down
+                )!!.let { drawable ->
+                    drawable.toBitmap(
+                        drawable.intrinsicWidth, drawable.intrinsicHeight
+                    )
+                }
+                val matrix = android.graphics.Matrix().apply { postRotate(90f) }
+                val horizontalBmp = android.graphics.Bitmap.createBitmap(
+                    verticalBmp, 0, 0, verticalBmp.width, verticalBmp.height, matrix, true
+                )
+                horizontalBmp.asImageBitmap() to verticalBmp.asImageBitmap()
+            } else {
+                val src = BitmapFactory.decodeResource(
+                    context.resources, MurdokuObject.entries[type - 1].drawableRes
+                )
+                src.asImageBitmap() to src.asImageBitmap()
+            }
+        }
     }
 
     val selectedPerson = state.values.getOrElse(state.selectedCell) { 0 }
@@ -120,10 +262,11 @@ fun MurdokuBoard(
 
     Box(
         modifier.fillMaxWidth().aspectRatio(1f)
-            .clip(RoundedCornerShape(6.dp))
             .background(colors.boardBackground)
     ) {
-        // Ebene 1 (unten): Raum-Texturen + Tönung
+        // Ebene 1 (unten): Raum-Texturen + Tönung.
+        // Bei JSON-Importen stammen Textur und Farbe pro Raum aus dem Level
+        // (regionFloorTypes / regionFillColors), sonst gilt das Standard-Mapping.
         Canvas(Modifier.fillMaxSize()) {
             val cell = size.width / n
             for (i in 0 until n * n) {
@@ -132,10 +275,109 @@ fun MurdokuBoard(
                 val x = c * cell
                 val y = r * cell
                 val region = state.regions[i]
-                val tex = textureBitmaps[region % textureBitmaps.size]
-                drawImage(tex, dstOffset = IntOffset(x.toInt(), y.toInt()), dstSize = IntSize(cell.toInt(), cell.toInt()))
-                // Multiply: helle Flächen nehmen die Raumfarbe an, Fugen bleiben dunkler
-                drawRect(regionTints[region % regionTints.size], Offset(x, y), Size(cell, cell), blendMode = BlendMode.Multiply)
+                val rawFloorType = state.regionFloorTypes.getOrNull(region)
+                    ?.takeIf { it >= 0 }
+                    ?: (region % textureBitmaps.size)
+                val texIndex = textureIndexForFloorType(rawFloorType).mod(textureBitmaps.size)
+                // Zweifarbige Maske: deckende (helle) Maskenanteile nehmen die
+                // Flächenfarbe (room_color_0) an, transparente/dunkle Anteile
+                // zeigen die Randfarbe (room_color_1) als Basis – immer genau 2 Farben.
+                val customFill = state.regionFillColors.getOrNull(region)?.takeIf { it >= 0 }
+                val fill = customFill?.let { Color(it.toInt() or 0xFF000000.toInt()) }
+                    ?: regionTints[region % regionTints.size]
+                val customEdge = state.regionEdgeColors.getOrNull(region)?.takeIf { it >= 0 }
+                val edge = customEdge?.let { Color(it.toInt() or 0xFF000000.toInt()) }
+                    ?: fill.copy(
+                        red = fill.red * 0.55f,
+                        green = fill.green * 0.55f,
+                        blue = fill.blue * 0.55f
+                    )
+                drawRect(edge, Offset(x, y), Size(cell, cell))
+                drawImage(
+                    textureBitmaps[texIndex],
+                    dstOffset = IntOffset(x.toInt(), y.toInt()),
+                    dstSize = IntSize(cell.toInt(), cell.toInt()),
+                    colorFilter = ColorFilter.tint(fill, BlendMode.SrcIn)
+                )
+            }
+
+            // Teppiche: prozedural wie das Original zusammengesetzt. Pro Zelle
+            // wird je Nachbarschaft entschieden, wo Ränder liegen (nur auf Seiten
+            // ohne Anschluss), die Fläche läuft sonst nahtlos weiter. Entsprechend
+            // den Teppich-SVGs des Originals: Doppelrand #555050 (außen) und
+            // #a9a9a9 (innen), Fläche #fefefe, Einheiten im 150er-Raster.
+            for (g in multiGroups) {
+                if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
+                val u = cell / 150f
+                val carpetFill = Color(0xFFFEFEFE)
+                val carpetDark = Color(0xFF555050)
+                val carpetGrey = Color(0xFFA9A9A9)
+                for (i in g.cells) {
+                    val r = i / n
+                    val c = i % n
+                    val cx = c * cell
+                    val cy = r * cell
+                    val connN = r > 0 && (i - n) in g.cells
+                    val connS = r < n - 1 && (i + n) in g.cells
+                    val connW = c > 0 && (i - 1) in g.cells
+                    val connE = c < n - 1 && (i + 1) in g.cells
+                    // Fläche: an geschlossenen Seiten 35 Einheiten Rand lassen
+                    val fl = if (connW) 0f else 35f
+                    val fr = if (connE) 150f else 115f
+                    val ft = if (connN) 0f else 35f
+                    val fb = if (connS) 150f else 115f
+                    drawRect(carpetFill, Offset(cx + fl * u, cy + ft * u), Size((fr - fl) * u, (fb - ft) * u))
+                    // Bänder pro geschlossener Seite; Längsausdehnung endet an
+                    // geschlossenen Nachbarseiten (21/33 bzw. 129/117), sonst am Zellrand
+                    fun band(from: Float, to: Float, aStart: Float, aEnd: Float, color: Color, vertical: Boolean) {
+                        if (vertical) {
+                            drawRect(color, Offset(cx + from * u, cy + aStart * u), Size((to - from) * u, (aEnd - aStart) * u))
+                        } else {
+                            drawRect(color, Offset(cx + aStart * u, cy + from * u), Size((aEnd - aStart) * u, (to - from) * u))
+                        }
+                    }
+                    val dark = 21f to 25f
+                    val grey = 33f to 37f
+                    if (!connW) {
+                        band(dark.first, dark.second, if (connN) 0f else 21f, if (connS) 150f else 129f, carpetDark, true)
+                        band(grey.first, grey.second, if (connN) 0f else 33f, if (connS) 150f else 117f, carpetGrey, true)
+                    }
+                    if (!connE) {
+                        band(125f, 129f, if (connN) 0f else 21f, if (connS) 150f else 129f, carpetDark, true)
+                        band(113f, 117f, if (connN) 0f else 33f, if (connS) 150f else 117f, carpetGrey, true)
+                    }
+                    if (!connN) {
+                        band(dark.first, dark.second, if (connW) 0f else 21f, if (connE) 150f else 129f, carpetDark, false)
+                        band(grey.first, grey.second, if (connW) 0f else 33f, if (connE) 150f else 117f, carpetGrey, false)
+                    }
+                    if (!connS) {
+                        band(125f, 129f, if (connW) 0f else 21f, if (connE) 150f else 129f, carpetDark, false)
+                        band(113f, 117f, if (connW) 0f else 33f, if (connE) 150f else 117f, carpetGrey, false)
+                    }
+                }
+            }
+
+            // Mehrzellen-Objekte: ein Modell über alle zusammenhängenden Zellen.
+            // Bett: horizontale Gruppe = Sprite „nach rechts", vertikale = gedrehtes
+            // Modell „nach unten". Alle anderen Typen (Tisch …) haben ein
+            // Modell, das bei angrenzenden Zellen verbunden wird.
+            for (g in multiGroups) {
+                if (g.type == MurdokuObject.CARPET.ordinal + 1) continue
+                val bmps = multiBitmaps[g.type] ?: continue
+                val rowRange = g.rows(n)
+                val colRange = g.cols(n)
+                val x0 = colRange.first * cell
+                val y0 = rowRange.first * cell
+                val w = (colRange.last - colRange.first + 1) * cell
+                val h = (rowRange.last - rowRange.first + 1) * cell
+                val vertical = (rowRange.count()) > (colRange.count())
+                val bmp = if (vertical) bmps.second else bmps.first
+                val inset = 0.05f
+                drawImage(
+                    bmp,
+                    dstOffset = IntOffset((x0 + w * inset).toInt(), (y0 + h * inset).toInt()),
+                    dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt())
+                )
             }
         }
 
@@ -168,6 +410,7 @@ fun MurdokuBoard(
                             selectedPerson = state.selectedPerson,
                             markedForSelected = state.isMarked(i, state.selectedPerson),
                             hasAnyMark = state.marks.getOrElse(i) { 0 } != 0,
+                            suppressObjectSprite = i in multiCells,
                             regionLabel = regionAnchors.entries.firstOrNull { it.value == i }?.key
                                 ?.takeIf { it in regionLabels.indices }?.let { regionLabels[it] },
                             onSelect = onSelect,
@@ -178,16 +421,20 @@ fun MurdokuBoard(
             }
         }
 
-        // Ebene 3: Gitterlinien – dünn pro Feld, dick an Gebietsgrenzen und am Rand
+        // Ebene 3: Gitterlinien – wie das Original: dünne dunkle Tinte pro Feld,
+        // schwarze Linien an Gebietsgrenzen und am Rand (theme-unabhängig)
         Canvas(Modifier.fillMaxSize()) {
             val thin = 1.dp.toPx()
-            val thick = 2.5.dp.toPx()
+            val thick = 4.dp.toPx()      // Gebietsgrenzen
+            val frameW = 5.dp.toPx()     // Außenrahmen am dicksten
             val cell = size.width / n
+            val ink = Color(0xFF3A3A3A)
+            val frame = Color(0xFF111111)
 
             for (k in 1 until n) {
                 val pos = k * cell
-                drawLine(colors.gridThin, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thin)
-                drawLine(colors.gridThin, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thin)
+                drawLine(ink, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thin)
+                drawLine(ink, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thin)
             }
 
             for (i in 0 until n * n) {
@@ -197,17 +444,19 @@ fun MurdokuBoard(
                     rr in 0 until n && cc in 0 until n && state.regions[rr * n + cc] != state.regions[i]
                 if (differentRegion(r, c + 1)) {
                     val x = (c + 1) * cell
-                    drawLine(colors.gridThick, Offset(x, r * cell), Offset(x, (r + 1) * cell), strokeWidth = thick)
+                    drawLine(frame, Offset(x, r * cell), Offset(x, (r + 1) * cell), strokeWidth = thick)
                 }
                 if (differentRegion(r + 1, c)) {
                     val y = (r + 1) * cell
-                    drawLine(colors.gridThick, Offset(c * cell, y), Offset((c + 1) * cell, y), strokeWidth = thick)
+                    drawLine(frame, Offset(c * cell, y), Offset((c + 1) * cell, y), strokeWidth = thick)
                 }
             }
-            drawLine(colors.gridThick, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = thick)
-            drawLine(colors.gridThick, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = thick)
-            drawLine(colors.gridThick, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = thick)
-            drawLine(colors.gridThick, Offset(size.width, 0f), Offset(size.width, size.height), strokeWidth = thick)
+            // Außenrahmen als voll ausgefüllte Balken an allen vier Kanten –
+            // so fehlen im Gegensatz zu Linien keine Pixel an den Ecken/Kanten.
+            drawRect(frame, Offset(0f, 0f), Size(size.width, frameW))
+            drawRect(frame, Offset(0f, size.height - frameW), Size(size.width, frameW))
+            drawRect(frame, Offset(0f, 0f), Size(frameW, size.height))
+            drawRect(frame, Offset(size.width - frameW, 0f), Size(frameW, size.height))
         }
 
     }
@@ -241,11 +490,12 @@ private fun MurdokuCell(
     selectedPerson: Int,
     markedForSelected: Boolean,
     hasAnyMark: Boolean,
+    suppressObjectSprite: Boolean,
     regionLabel: String?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = LocalSudokuColors.current
+    val colors = MurdokuPalette
     val bg = when {
         isHintTarget -> colors.cellHintTarget.copy(alpha = 0.55f)
         isHintEliminated -> colors.cellHintRelated.copy(alpha = 0.55f)
@@ -278,7 +528,9 @@ private fun MurdokuCell(
             },
         contentAlignment = Alignment.Center
     ) {
-        if (objectType != 0) {
+        // Bei Mehrzellen-Objekten zeichnet das Board ein Sprite über alle Zellen –
+        // die Zelle selbst zeichnet dann kein Ein-Zellen-Sprite mehr.
+        if (objectType != 0 && !suppressObjectSprite) {
             Image(
                 painter = painterResource(MurdokuObject.entries[objectType - 1].drawableRes),
                 contentDescription = null,

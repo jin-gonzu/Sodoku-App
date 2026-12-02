@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Sessel für Murdoku: flacher, stilisierter Fauteuil (Frontansicht).
+  Farbpalette bewusst gedeckt (Terrakotta-Töne), passend zum Original-Stil.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+
+    <!-- Beine -->
+    <path
+        android:fillColor="#4A2E22"
+        android:pathData="M30,70 h7 v20 h-7 z" />
+    <path
+        android:fillColor="#4A2E22"
+        android:pathData="M63,70 h7 v20 h-7 z" />
+
+    <!-- Rückenlehne -->
+    <path
+        android:fillColor="#9C5A44"
+        android:pathData="M38,10 H62 A8,8 0 0 1 70,18 V52 A8,8 0 0 1 62,60 H38 A8,8 0 0 1 30,52 V18 A8,8 0 0 1 38,10 Z" />
+
+    <!-- Sitzfläche -->
+    <path
+        android:fillColor="#C97F62"
+        android:pathData="M38,44 H62 A6,6 0 0 1 68,50 V66 A6,6 0 0 1 62,72 H38 A6,6 0 0 1 32,66 V50 A6,6 0 0 1 38,44 Z" />
+
+    <!-- Armlehnen -->
+    <path
+        android:fillColor="#7E4634"
+        android:pathData="M23,38 h10 a7,7 0 0 1 7,7 v22 a7,7 0 0 1 -7,7 h-10 a7,7 0 0 1 -7,-7 v-22 a7,7 0 0 1 7,-7 z" />
+    <path
+        android:fillColor="#7E4634"
+        android:pathData="M67,38 h10 a7,7 0 0 1 7,7 v22 a7,7 0 0 1 -7,7 h-10 a7,7 0 0 1 -7,-7 v-22 a7,7 0 0 1 7,-7 z" />
+
+    <!-- dezente Kissen-Naht auf der Sitzfläche -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8F5743"
+        android:strokeWidth="1.5"
+        android:pathData="M36,54 H64" />
+</vector>

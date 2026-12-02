@@ -11,6 +11,7 @@ fun MurdokuMessage.asString(victimPerson: Int): String = when (this) {
     MurdokuMessage.Select -> stringResource(R.string.msg_select)
     MurdokuMessage.Generating -> stringResource(R.string.msg_generating)
     is MurdokuMessage.NewGame -> stringResource(R.string.murdoku_msg_new, stringResource(difficulty.labelRes))
+    is MurdokuMessage.LevelLoaded -> stringResource(R.string.murdoku_msg_level_loaded, title)
     MurdokuMessage.Resumed -> stringResource(R.string.msg_resumed)
     is MurdokuMessage.Placed -> stringResource(R.string.murdoku_msg_placed, personLabel(person, victimPerson))
     is MurdokuMessage.Moved -> stringResource(R.string.murdoku_msg_moved, personLabel(person, victimPerson))

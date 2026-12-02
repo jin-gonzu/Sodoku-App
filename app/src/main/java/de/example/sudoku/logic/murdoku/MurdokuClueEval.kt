@@ -59,6 +59,8 @@ internal object MurdokuClueEval {
             MurdokuClueType.NEXT_TO_VICTIM -> MurdokuGeometry.beside(cell, victimCell, size, regions)
             MurdokuClueType.NOT_NEXT_TO_VICTIM -> !MurdokuGeometry.beside(cell, victimCell, size, regions)
             MurdokuClueType.NEXT_TO_OBJECT -> MurdokuGeometry.beside(cell, clue.other, size, regions)
+            MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
+                nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.ON_OBJECT -> objects.size == values.size && objects[cell] == clue.other
             MurdokuClueType.NORTH_OF -> {
                 val o = cellOf(clue.other)
@@ -171,6 +173,8 @@ internal object MurdokuClueEval {
             MurdokuClueType.NEXT_TO_VICTIM -> !MurdokuGeometry.beside(cell, victimCell, size, regions)
             MurdokuClueType.NOT_NEXT_TO_VICTIM -> MurdokuGeometry.beside(cell, victimCell, size, regions)
             MurdokuClueType.NEXT_TO_OBJECT -> !MurdokuGeometry.beside(cell, clue.other, size, regions)
+            MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
+                !nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.ON_OBJECT -> objects.size == values.size && objects[cell] != clue.other
             MurdokuClueType.NORTH_OF -> {
                 val o = cellOf(clue.other)
@@ -213,4 +217,14 @@ internal object MurdokuClueEval {
     /** Alle platzierten Personen in einem Gebiet. */
     private fun personsInRegion(values: IntArray, regions: IntArray, region: Int): List<Int> =
         (0 until values.size).mapNotNull { if (regions[it] == region) values[it].takeIf { it != 0 } else null }
+
+    /**
+     * NEXT_TO_OBJECT_TYPE: Neben der Zelle [cell] liegt (orthogonal, dasselbe Gebiet)
+     * ein Objekt, dessen Typ in {clue.other, clue.value} ist (value 0 = nur other).
+     */
+    private fun nextToObjectType(cell: Int, clue: MurdokuClue, size: Int, regions: IntArray, objects: IntArray): Boolean =
+        MurdokuGeometry.neighbors(cell, size).any { nb ->
+            val t = objects[nb]
+            t != 0 && (t == clue.other || (clue.value != 0 && t == clue.value)) && regions[nb] == regions[cell]
+        }
 }

@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.data.SavedMurdokuGame
+import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuGenerator
 import de.example.sudoku.logic.murdoku.MurdokuHint
 import de.example.sudoku.logic.murdoku.MurdokuHintEngine
@@ -113,6 +114,48 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     // ---------------------------------------------------------------- Spielablauf
 
     fun newGame(difficulty: Difficulty) = startNewGame(difficulty)
+
+    /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
+    fun loadLevel(level: BundledMurdokuLevel) {
+        generationJob?.cancel()
+        val previous = _state.value
+        // Ein angefangener, aber abgebrochener Fall beendet die Serie.
+        if (!previous.isLoading && !previous.finished && previous.size > 0 && previous.values != previous.givens) {
+            updateStats(statKey(GameMode.MURDOKU, previous.difficulty)) { it.copy(streak = 0) }
+        }
+        undoStack.clear()
+        _elapsed.value = 0
+        updateStats(statKey(GameMode.MURDOKU, level.difficulty)) { it.copy(played = it.played + 1) }
+        _state.value = MurdokuState(
+            difficulty = level.difficulty,
+            size = level.size,
+            regions = level.regions,
+            regionNames = level.regionNames,
+            victimCell = level.victimCell,
+            victimPerson = level.victimPerson,
+            givens = level.givens,
+            clues = level.clues,
+            objects = level.objects,
+            walkable = level.walkable,
+            solution = level.solution,
+            values = level.givens,
+            marks = List(level.size * level.size) { 0 },
+            names = level.names,
+            selectedCell = level.victimCell,
+            selectedPerson = (1..level.size).first { it != level.victimPerson },
+            isLoading = false,
+            message = MurdokuMessage.LevelLoaded(level.title),
+            levelTitle = level.title,
+            customClueTexts = level.clueTexts,
+            solutionHints = level.solutionHints,
+            regionFloorTypes = level.regionFloorTypes,
+            regionFillColors = level.regionFillColors,
+            regionEdgeColors = level.regionEdgeColors,
+            personNames = level.personNames,
+            roomNames = level.roomNames
+        )
+        save()
+    }
 
     private fun startNewGame(difficulty: Difficulty) {
         generationJob?.cancel()

@@ -5,6 +5,21 @@
     <string name="mode_normal">Sudoku</string>
     <string name="mode_killer">Killer-Sudoku</string>
     <string name="mode_murdoku">Murdoku</string>
+
+    <!-- Startseite / Level-Auswahl -->
+    <string name="home_choose">Was möchtest du spielen?</string>
+    <string name="home_sudoku_desc">Klassisches 9×9-Sudoku</string>
+    <string name="home_killer_desc">Sudoku mit zusätzlichen Käfigsummen</string>
+    <string name="home_murdoku_desc">Krimi-Logikrätsel: platziere die Verdächtigen und finde den Täter</string>
+    <string name="cd_home">Startseite</string>
+    <string name="murdoku_levels_title">Murdoku – Level wählen</string>
+    <string name="murdoku_level_sub">%1$s · %2$dx%2$d</string>
+    <string name="murdoku_level_source">murdoku.com</string>
+    <string name="murdoku_level_generate">Eigenes Level generieren</string>
+    <string name="label_level_murdoku">Level: %1$s · %2$s · %3$dx%3$d</string>
+    <string name="murdoku_solution_hints_show">Lösungsschritte anzeigen</string>
+    <string name="murdoku_solution_hints_hide">Lösungsschritte ausblenden</string>
+    <string name="murdoku_solution_hints_title">Lösungsschritte (murdoku.com)</string>
     <string name="diff_easy">Leicht</string>
     <string name="diff_medium">Mittel</string>
     <string name="diff_hard">Schwer</string>
@@ -90,6 +105,7 @@
 
     <!-- Murdoku -->
     <string name="murdoku_msg_new">Neuer Fall (%1$s) – platziere alle Personen und finde den Täter!</string>
+    <string name="murdoku_msg_level_loaded">Level „%1$s“ geladen – platziere alle Personen und finde den Täter!</string>
     <string name="murdoku_msg_placed">Person %1$s platziert.</string>
     <string name="murdoku_msg_moved">Person %1$s verschoben.</string>
     <string name="murdoku_msg_removed">Person entfernt.</string>
@@ -123,6 +139,8 @@
     <string name="murdoku_clue_corner">%1$s steht in einer Ecke des Tatorts.</string>
     <string name="murdoku_clue_edge">%1$s steht am Rand des Tatorts.</string>
     <string name="murdoku_clue_next_to_object">%1$s steht direkt neben dem %2$s.</string>
+    <string name="murdoku_clue_next_to_object_type">%1$s steht direkt neben: %2$s oder %3$s.</string>
+    <string name="murdoku_clue_next_to_object_type_one">%1$s steht direkt neben einem Objekt vom Typ: %2$s.</string>
     <string name="murdoku_clue_top_row">%1$s steht in der obersten Zeile.</string>
     <string name="murdoku_clue_bottom_row">%1$s steht in der untersten Zeile.</string>
     <string name="murdoku_clue_first_col">%1$s steht in der ersten Spalte.</string>
@@ -160,11 +178,19 @@
     <string name="murdoku_obj_shrub">Strauch</string>
     <string name="murdoku_obj_barrel">Fass</string>
     <string name="murdoku_obj_crate">Kiste</string>
+    <string name="murdoku_obj_box">Box</string>
+    <string name="murdoku_obj_carpet">Teppich</string>
     <string name="murdoku_cd_cell_person">Zeile %1$d, Spalte %2$d, Person %3$s</string>
     <string name="murdoku_cd_cell_victim">Zeile %1$d, Spalte %2$d, das Opfer</string>
     <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>
     <string name="murdoku_cd_cell_marked">Zeile %1$d, Spalte %2$d, für %3$s ausgeschlossen</string>
     <string name="murdoku_cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
+
+    <!-- Murdoku: Top-Bar im Original-Stil -->
+    <string name="murdoku_cd_back">Zurück zur Level-Auswahl</string>
+    <string name="murdoku_cd_help">Hilfe anzeigen</string>
+    <string name="murdoku_help_title">So funktioniert Murdoku</string>
+    <string name="murdoku_help_text">Platziere alle Personen im Raster – jede Person genau einmal. Alle Aussagen der Verdächtigen müssen gleichzeitig erfüllt sein. Der Buchstabe V kennzeichnet das Opfer. Tippe eine Zelle und wähle eine Person; mit dem Stift-Modus kannst du Kandidaten ausschließen (✕). Mit „Prüfen“ kontrollierst du deinen aktuellen Stand.</string>
 
     <!-- Hinweis-Engine: Stufentexte erzeugt der HintPresenter -->
     <string name="msg_hint_no_step">Ich konnte mit den aktuell unterstützten Strategien keinen nächsten Schritt finden.</string>

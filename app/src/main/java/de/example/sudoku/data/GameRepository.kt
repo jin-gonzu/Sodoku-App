@@ -124,7 +124,13 @@ data class SavedMurdokuGame(
     val selectedPerson: Int = 1,
     val mistakes: Int = 0,
     val hints: Int = 0,
-    val elapsed: Int = 0
+    val elapsed: Int = 0,
+    /** Titel eines festen Levels (leer bei generierten Fällen). */
+    val levelTitle: String = "",
+    /** Original-Clues als Freitext pro Person (Index person-1). */
+    val customClueTexts: List<String> = emptyList(),
+    /** Originale Lösungsschritte als Freitext. */
+    val solutionHints: List<String> = emptyList()
 ) {
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
     fun toState(): MurdokuState {
@@ -165,7 +171,10 @@ data class SavedMurdokuGame(
             hints = hints,
             undoDepth = 0,
             isLoading = false,
-            message = MurdokuMessage.Resumed
+            message = MurdokuMessage.Resumed,
+            levelTitle = levelTitle,
+            customClueTexts = customClueTexts,
+            solutionHints = solutionHints
         )
     }
 
@@ -189,7 +198,10 @@ data class SavedMurdokuGame(
             selectedPerson = s.selectedPerson,
             mistakes = s.mistakes,
             hints = s.hints,
-            elapsed = elapsed
+            elapsed = elapsed,
+            levelTitle = s.levelTitle,
+            customClueTexts = s.customClueTexts,
+            solutionHints = s.solutionHints
         )
     }
 }

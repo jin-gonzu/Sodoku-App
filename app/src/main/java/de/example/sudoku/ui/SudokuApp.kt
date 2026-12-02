@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -27,12 +28,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +48,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
+import de.example.sudoku.logic.murdoku.MurdokuLevelJson
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
 import de.example.sudoku.model.personLabel
@@ -52,7 +56,7 @@ import de.example.sudoku.update.UpdateManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
-private enum class AppScreen { GAME, STATS, SETTINGS }
+private enum class AppScreen { HOME, GAME, MURDOKU_LEVELS, STATS, SETTINGS }
 
 /** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
 private enum class GameKind { SUDOKU, MURDOKU }
@@ -64,24 +68,17 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     val stats by vm.stats.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalSudokuColors.current
+    val context = LocalContext.current
+    // Murdoku-Level werden vollständig per JSON-Import aus den Assets geladen.
+    val murdokuLevels = remember { MurdokuLevelJson.loadFromAssets(context) }
 
-    var currentScreen by rememberSaveable { mutableStateOf(AppScreen.GAME) }
+    // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
+    var currentScreen by rememberSaveable { mutableStateOf(AppScreen.HOME) }
     var gameKind by rememberSaveable { mutableStateOf(GameKind.SUDOKU) }
-    var kindLoaded by rememberSaveable { mutableStateOf(false) }
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var murdokuMarkMode by rememberSaveable { mutableStateOf(false) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
-
-    // Gespeicherten Spielmodus einmalig übernehmen, sobald er aus der Persistenz geladen ist.
-    LaunchedEffect(Unit) {
-        vm.lastKind.collect { kind ->
-            if (!kindLoaded && kind != null) {
-                gameKind = runCatching { GameKind.valueOf(kind) }.getOrDefault(GameKind.SUDOKU)
-                kindLoaded = true
-            }
-        }
-    }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
     val timerPaused = currentScreen != AppScreen.GAME || showNewGameDialog
@@ -101,15 +98,28 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         if (!state.finished && !murdokuState.finished) winDismissed = false
     }
 
+    // Im Murdoku-Spiel: keine äußere Scroll-Fläche – MurdokuScreen verwaltet sein
+    // eigenes Layout (Grid fix, Hinweisliste scrollbar, Buttons unten fixiert).
+    val isMurdokuGame = currentScreen == AppScreen.GAME && gameKind == GameKind.MURDOKU
+    val scrollState = rememberScrollState()
+
     Column(
         modifier = Modifier.fillMaxSize()
             .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
+            .let { if (isMurdokuGame) it else it.verticalScroll(scrollState) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .let { if (isMurdokuGame) it.fillMaxSize() else it }
+        ) {
+            // Im Murdoku-Spiel zeigt MurdokuScreen eine eigene Top-Bar im Original-Stil;
+            // die globale Kopfzeile (App-Titel, Home/Zahnrad) ist dort ausgeblendet.
+            if (!isMurdokuGame) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.app_title),
                     fontSize = 22.sp,
@@ -126,6 +136,15 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             Text(stringResource(R.string.btn_game))
                         }
                     }
+                    if (currentScreen != AppScreen.HOME) {
+                        IconButton(onClick = { currentScreen = AppScreen.HOME }) {
+                            Icon(
+                                imageVector = Icons.Default.Home,
+                                contentDescription = stringResource(R.string.cd_home),
+                                tint = colors.title
+                            )
+                        }
+                    }
                     IconButton(onClick = {
                         currentScreen = if (currentScreen == AppScreen.SETTINGS) AppScreen.GAME else AppScreen.SETTINGS
                     }) {
@@ -136,10 +155,45 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         )
                     }
                 }
+                }
             }
             Spacer(Modifier.height(14.dp))
 
             when (currentScreen) {
+                AppScreen.HOME -> {
+                    HomeScreen(
+                        onSudoku = {
+                            gameKind = GameKind.SUDOKU
+                            if (state.mode != GameMode.NORMAL) vm.newGame(GameMode.NORMAL, state.difficulty)
+                            vm.setLastKind(GameKind.SUDOKU.name)
+                            currentScreen = AppScreen.GAME
+                        },
+                        onKiller = {
+                            gameKind = GameKind.SUDOKU
+                            if (state.mode != GameMode.KILLER) vm.newGame(GameMode.KILLER, state.difficulty)
+                            vm.setLastKind(GameKind.SUDOKU.name)
+                            currentScreen = AppScreen.GAME
+                        },
+                        onMurdoku = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                    )
+                }
+                AppScreen.MURDOKU_LEVELS -> {
+                    MurdokuLevelSelect(
+                        levels = murdokuLevels,
+                        onLevelClick = { level ->
+                            gameKind = GameKind.MURDOKU
+                            vm.setLastKind(GameKind.MURDOKU.name)
+                            murdokuVm.loadLevel(level)
+                            noteMode = false
+                            murdokuMarkMode = false
+                            currentScreen = AppScreen.GAME
+                        },
+                        onGenerateClick = {
+                            gameKind = GameKind.MURDOKU
+                            showNewGameDialog = true
+                        }
+                    )
+                }
                 AppScreen.GAME -> {
                     if (gameKind == GameKind.MURDOKU) {
                         MurdokuContent(
@@ -147,7 +201,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             showErrors = settings.showErrors,
                             markMode = murdokuMarkMode,
                             onMarkModeChange = { murdokuMarkMode = it },
-                            onNewGameClick = { showNewGameDialog = true }
+                            onNewGameClick = { showNewGameDialog = true },
+                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                         )
                     } else {
                         GameContent(

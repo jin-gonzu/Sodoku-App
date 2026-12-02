@@ -26,6 +26,13 @@
         <item>Ulli</item>
         <item>Vincent</item>
         <item>Wiebke</item>
+        <!-- Namen des festen Levels „24-Hour Delivery" (murdoku.com) – ab Index 24, damit der Generator (NAME_COUNT = 24) sie nie zufällig wählt -->
+        <item>Alexander</item>
+        <item>Bella</item>
+        <item>Carol</item>
+        <item>Dalia</item>
+        <item>Evangeline</item>
+        <item>Viraj</item>
     </string-array>
 
     <!-- Gebiets-Namen für Murdoku-Räume (Index pro Region wird im Spielstand gespeichert) -->
@@ -46,5 +53,12 @@
         <item>Bibliothek</item>
         <item>Musikzimmer</item>
         <item>Abstellraum</item>
+        <!-- Gebiete des festen Levels „24-Hour Delivery" (murdoku.com, Originalnamen) – ab Index 16, damit der Generator (AREA_COUNT = 16) sie nie zufällig wählt -->
+        <item>Porch</item>
+        <item>Front Yard</item>
+        <item>Kitchen</item>
+        <item>Dining Room</item>
+        <item>Bedroom</item>
+        <item></item>
     </string-array>
 </resources>

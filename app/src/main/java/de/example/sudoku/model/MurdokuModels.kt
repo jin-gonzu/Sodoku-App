@@ -25,34 +25,54 @@ fun personLabel(person: Int, victimPerson: Int): String {
 /**
  * Objekte auf dem Tatort. [walkable] = das Feld kann trotzdem von einer Person
  * betreten werden (z. B. Bett, Stuhl) – solche Objekte blockieren nicht.
+ *
+ * Mehrzellen-Objekte: Ein Objekt kann über mehrere Zellen reichen. In den Daten
+ * ([MurdokuState.objects]) belegt es dafür einfach alle überdeckten Zellen mit
+ * seinem Typ (zusammenhängend orthogonal). [minCells]/[maxCells] beschreiben,
+ * wie viele Zellen der Typ mindestens/maximal belegt – für die Darstellung und
+ * später für den Generator. 1 = nur einzelzellig (Pflanze, Sessel, Strauch ...).
  */
 @Serializable
-enum class MurdokuObject(@StringRes val labelRes: Int, val drawableRes: Int, val walkable: Boolean) {
-    TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table, false),
-    CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair, true),
-    BED(R.string.murdoku_obj_bed, R.drawable.murdoku_obj_bed, true),
-    PLANT(R.string.murdoku_obj_plant, R.drawable.murdoku_obj_plant, false),
-    LAMPOST(R.string.murdoku_obj_lamppost, R.drawable.murdoku_obj_lamppost, false),
-    TV(R.string.murdoku_obj_tv, R.drawable.murdoku_obj_tv, false),
-    LOCKER(R.string.murdoku_obj_locker, R.drawable.murdoku_obj_locker, false),
-    SHELF(R.string.murdoku_obj_shelf, R.drawable.murdoku_obj_shelf, false),
-    PIANO(R.string.murdoku_obj_piano, R.drawable.murdoku_obj_piano, false),
-    SAFE(R.string.murdoku_obj_safe, R.drawable.murdoku_obj_safe, false),
-    PAINTING(R.string.murdoku_obj_painting, R.drawable.murdoku_obj_painting, false),
-    CLOCK(R.string.murdoku_obj_clock, R.drawable.murdoku_obj_grandfatherclock, false),
-    FLOWERS(R.string.murdoku_obj_flowers, R.drawable.murdoku_obj_flowers, false),
-    SHRUB(R.string.murdoku_obj_shrub, R.drawable.murdoku_obj_shrub, false),
-    BARREL(R.string.murdoku_obj_barrel, R.drawable.murdoku_obj_barrel, false),
-    CRATE(R.string.murdoku_obj_crate, R.drawable.murdoku_obj_crate, false)
+enum class MurdokuObject(
+    @StringRes val labelRes: Int,
+    val drawableRes: Int,
+    val walkable: Boolean,
+    val minCells: Int = 1,
+    val maxCells: Int = 1
+) {
+    // flexibel groß (1 oder mehr Zellen)
+    TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table, false, 1, 6),
+    CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair_grey, true, 1, 1),
+    // immer 2 Zellen, horizontal oder vertikal je nach Platz
+    BED(R.string.murdoku_obj_bed, R.drawable.murdoku_obj_bed, true, 2, 2),
+    PLANT(R.string.murdoku_obj_plant, R.drawable.murdoku_obj_plant, false, 1, 1),
+    LAMPOST(R.string.murdoku_obj_lamppost, R.drawable.murdoku_obj_lamppost, false, 1, 1),
+    TV(R.string.murdoku_obj_tv, R.drawable.murdoku_obj_tv, false, 1, 1),
+    LOCKER(R.string.murdoku_obj_locker, R.drawable.murdoku_obj_locker, false, 1, 1),
+    SHELF(R.string.murdoku_obj_shelf, R.drawable.murdoku_obj_shelf, false, 1, 2),
+    PIANO(R.string.murdoku_obj_piano, R.drawable.murdoku_obj_piano, false, 1, 2),
+    SAFE(R.string.murdoku_obj_safe, R.drawable.murdoku_obj_safe, false, 1, 1),
+    PAINTING(R.string.murdoku_obj_painting, R.drawable.murdoku_obj_painting, false, 1, 1),
+    CLOCK(R.string.murdoku_obj_clock, R.drawable.murdoku_obj_grandfatherclock, false, 1, 1),
+    FLOWERS(R.string.murdoku_obj_flowers, R.drawable.murdoku_obj_flowers, false, 1, 1),
+    SHRUB(R.string.murdoku_obj_shrub, R.drawable.murdoku_obj_shrub, false, 1, 1),
+    BARREL(R.string.murdoku_obj_barrel, R.drawable.murdoku_obj_barrel, false, 1, 1),
+    CRATE(R.string.murdoku_obj_crate, R.drawable.murdoku_obj_crate, false, 1, 1),
+    // hinten angefügt, damit die Ordinal-Werte (ordinal+1) bestehender Spielstände stabil bleiben
+    BOX(R.string.murdoku_obj_box, R.drawable.murdoku_obj_crate, false, 1, 1),
+    // flexibel groß (1 oder mehr Zellen, z. B. als zusammenhängender Teppich)
+    CARPET(R.string.murdoku_obj_carpet, R.drawable.murdoku_tex_rich, true, 1, 9)
 }
 
 /**
  * Clue-Typen. Parameterbelegung:
  * - [MurdokuClue.other] = Bezugsperson (SAME_AREA_AS, DIFF_AREA_FROM, NEXT_TO, ALONE_IN_AREA_WITH,
  *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle (NEXT_TO_OBJECT),
- *   Objekttyp ordinal+1 (ON_OBJECT, COUNT_OBJECT_IN_AREA), Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
+ *   Objekttyp ordinal+1 (ON_OBJECT, COUNT_OBJECT_IN_AREA, NEXT_TO_OBJECT_TYPE),
+ *   Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
  * - [MurdokuClue.value] = 0-basierte Zeile/Spalte (IN_ROW/IN_COL), signierter Offset (EXACT_*_OFFSET),
- *   Mindestanzahl Personen (COUNT_IN_AREA), Objekttyp ordinal+1 (COUNT_OBJECT_IN_AREA)
+ *   Mindestanzahl Personen (COUNT_IN_AREA), Objekttyp ordinal+1 (COUNT_OBJECT_IN_AREA),
+ *   zweiter Objekttyp ordinal+1 (NEXT_TO_OBJECT_TYPE, 0 = keiner)
  * - [MurdokuClue.value2] = Maximalanzahl Personen (COUNT_IN_AREA, -1 = keine Obergrenze),
  *   Mindestanzahl Objekte (COUNT_OBJECT_IN_AREA)
  *
@@ -70,6 +90,8 @@ enum class MurdokuClueType {
     NEXT_TO,
     NEXT_TO_VICTIM, NOT_NEXT_TO_VICTIM,
     NEXT_TO_OBJECT,
+    /** Neben einem Objekt eines von bis zu zwei Typen (other/value = Objekttyp ordinal+1, value 0 = keiner). */
+    NEXT_TO_OBJECT_TYPE,
     ON_OBJECT,
     NORTH_OF, SOUTH_OF, EAST_OF, WEST_OF,
     EXACT_ROW_OFFSET, EXACT_COL_OFFSET,
@@ -94,6 +116,7 @@ sealed interface MurdokuMessage {
     data object Select : MurdokuMessage
     data object Generating : MurdokuMessage
     data class NewGame(val difficulty: Difficulty) : MurdokuMessage
+    data class LevelLoaded(val title: String) : MurdokuMessage
     data object Resumed : MurdokuMessage
     data class Placed(val person: Int) : MurdokuMessage
     data class Moved(val person: Int) : MurdokuMessage
@@ -146,7 +169,24 @@ data class MurdokuState(
     val undoDepth: Int = 0,
     val isLoading: Boolean = true,
     val message: MurdokuMessage = MurdokuMessage.Generating,
-    val activeHint: MurdokuHint? = null
+    val activeHint: MurdokuHint? = null,
+    /** Titel eines festen (mitgelieferten) Levels, leer bei generierten Fällen. */
+    val levelTitle: String = "",
+    /** Original-Clues als Freitext pro Person (Index person-1), z. B. 1:1 von murdoku.com übernommen. */
+    val customClueTexts: List<String> = emptyList(),
+    /** Originale Lösungsschritte als Freitext (z. B. player hints von murdoku.com). */
+    val solutionHints: List<String> = emptyList(),
+    /* --- Visuelle Angaben (optional, aus JSON-Level-Import) --- */
+    /** Boden-Textur pro Region (Index in die Textur-Liste des Boards), leer = Standard-Mapping. */
+    val regionFloorTypes: List<Int> = emptyList(),
+    /** Eigene Personen-Namen (Index person-1), z. B. aus JSON-Leveln; leer = Ressourcen-Namen. */
+    val personNames: List<String> = emptyList(),
+    /** Eigene Raum-Namen (Index = Raum-ID), z. B. aus JSON-Leveln; leer = Ressourcen-Namen. */
+    val roomNames: List<String> = emptyList(),
+    /** Flächenfarbe pro Raum als 0xRRGGBB, leer = Standard-Tönung. */
+    val regionFillColors: List<Long> = emptyList(),
+    /** Rand-/Linienfarbe pro Raum als 0xRRGGBB, leer = Standard. */
+    val regionEdgeColors: List<Long> = emptyList()
 ) {
     val cellCount: Int get() = size * size
 
