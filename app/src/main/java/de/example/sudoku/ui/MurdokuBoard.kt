@@ -282,10 +282,11 @@ fun MurdokuBoard(
                 // Zweifarbige Maske: deckende (helle) Maskenanteile nehmen die
                 // Flächenfarbe (room_color_0) an, transparente/dunkle Anteile
                 // zeigen die Randfarbe (room_color_1) als Basis – immer genau 2 Farben.
-                val customFill = state.regionFillColors.getOrNull(region)?.takeIf { it >= 0 }
+                // room_color_1 faerbt die deckenden Maskenanteile, room_color_0 die Basis
+                val customFill = state.regionEdgeColors.getOrNull(region)?.takeIf { it >= 0 }
                 val fill = customFill?.let { Color(it.toInt() or 0xFF000000.toInt()) }
                     ?: regionTints[region % regionTints.size]
-                val customEdge = state.regionEdgeColors.getOrNull(region)?.takeIf { it >= 0 }
+                val customEdge = state.regionFillColors.getOrNull(region)?.takeIf { it >= 0 }
                 val edge = customEdge?.let { Color(it.toInt() or 0xFF000000.toInt()) }
                     ?: fill.copy(
                         red = fill.red * 0.55f,
