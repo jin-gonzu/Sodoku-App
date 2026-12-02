@@ -307,13 +307,14 @@ fun MurdokuBoard(
             // ohne Anschluss), die Fläche läuft sonst nahtlos weiter. Entsprechend
             // den Teppich-SVGs des Originals: Doppelrand #555050 (außen) und
             // #a9a9a9 (innen), Fläche #fefefe, Einheiten im 150er-Raster.
-            // Teppich-Farben aus der Level-JSON (obj_color_0/1_5, BGR→RGB), Fallback: Original-Weiß
+            // Teppich: außen fester dunkelgrauer Rahmen (#555050), dann Ebene 0 aus der
+            // Level-JSON (obj_color_0_5) als Band, heller Innenrahmen (#a9a9a9), innen
+            // Ebene 1 (obj_color_1_5) als Fläche. Fallback ohne JSON: weißer Original-Teppich.
             val carpetPair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
-            val carpetFill = carpetPair?.let { Color(it.first.toInt() or 0xFF000000.toInt()) } ?: Color(0xFFFEFEFE)
-            val carpetDark = carpetPair?.let { Color(it.second.toInt() or 0xFF000000.toInt()) } ?: Color(0xFF555050)
-            val carpetGrey = carpetDark.copy(
-                red = carpetDark.red * 0.7f, green = carpetDark.green * 0.7f, blue = carpetDark.blue * 0.7f
-            )
+            val carpetMid = carpetPair?.let { Color(it.first.toInt() or 0xFF000000.toInt()) } ?: Color(0xFFFEFEFE)
+            val carpetFill = carpetPair?.let { Color(it.second.toInt() or 0xFF000000.toInt()) } ?: Color(0xFFFEFEFE)
+            val carpetDark = Color(0xFF555050)
+            val carpetGrey = Color(0xFFA9A9A9)
             for (g in multiGroups) {
                 if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
                 val u = cell / 150f
@@ -342,21 +343,26 @@ fun MurdokuBoard(
                         }
                     }
                     val dark = 21f to 25f
+                    val mid = 25f to 33f
                     val grey = 33f to 37f
                     if (!connW) {
                         band(dark.first, dark.second, if (connN) 0f else 21f, if (connS) 150f else 129f, carpetDark, true)
+                        band(mid.first, mid.second, if (connN) 0f else 25f, if (connS) 150f else 125f, carpetMid, true)
                         band(grey.first, grey.second, if (connN) 0f else 33f, if (connS) 150f else 117f, carpetGrey, true)
                     }
                     if (!connE) {
                         band(125f, 129f, if (connN) 0f else 21f, if (connS) 150f else 129f, carpetDark, true)
+                        band(117f, 125f, if (connN) 0f else 25f, if (connS) 150f else 125f, carpetMid, true)
                         band(113f, 117f, if (connN) 0f else 33f, if (connS) 150f else 117f, carpetGrey, true)
                     }
                     if (!connN) {
                         band(dark.first, dark.second, if (connW) 0f else 21f, if (connE) 150f else 129f, carpetDark, false)
+                        band(mid.first, mid.second, if (connW) 0f else 25f, if (connE) 150f else 125f, carpetMid, false)
                         band(grey.first, grey.second, if (connW) 0f else 33f, if (connE) 150f else 117f, carpetGrey, false)
                     }
                     if (!connS) {
                         band(125f, 129f, if (connW) 0f else 21f, if (connE) 150f else 129f, carpetDark, false)
+                        band(117f, 125f, if (connW) 0f else 25f, if (connE) 150f else 125f, carpetMid, false)
                         band(113f, 117f, if (connW) 0f else 33f, if (connE) 150f else 117f, carpetGrey, false)
                     }
                 }
