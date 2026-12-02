@@ -76,6 +76,14 @@ class MurdokuLevelsTest {
     }
 
     @Test
+    fun `Objekt-Farben aus der JSON werden geparst (BGR nach RGB)`() {
+        val carpet = level.objectColors[MurdokuObject.CARPET.ordinal + 1]
+        assertTrue("Teppich-Farben fehlen", carpet != null)
+        // obj_color_0_5 = 10874621 (BGR) -> RGB 0xFDEEA5
+        assertEquals(0xFDEEA5L, carpet!!.first)
+    }
+
+    @Test
     fun `Täter ist Carol (Person 3) – allein mit dem Opfer im Gebiet`() {
         val culprit = MurdokuRules.culprit(
             level.solution.toIntArray(),

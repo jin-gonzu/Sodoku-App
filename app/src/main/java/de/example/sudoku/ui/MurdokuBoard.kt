@@ -307,12 +307,16 @@ fun MurdokuBoard(
             // ohne Anschluss), die Fläche läuft sonst nahtlos weiter. Entsprechend
             // den Teppich-SVGs des Originals: Doppelrand #555050 (außen) und
             // #a9a9a9 (innen), Fläche #fefefe, Einheiten im 150er-Raster.
+            // Teppich-Farben aus der Level-JSON (obj_color_0/1_5, BGR→RGB), Fallback: Original-Weiß
+            val carpetPair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
+            val carpetFill = carpetPair?.let { Color(it.first.toInt() or 0xFF000000.toInt()) } ?: Color(0xFFFEFEFE)
+            val carpetDark = carpetPair?.let { Color(it.second.toInt() or 0xFF000000.toInt()) } ?: Color(0xFF555050)
+            val carpetGrey = carpetDark.copy(
+                red = carpetDark.red * 0.7f, green = carpetDark.green * 0.7f, blue = carpetDark.blue * 0.7f
+            )
             for (g in multiGroups) {
                 if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
                 val u = cell / 150f
-                val carpetFill = Color(0xFFFEFEFE)
-                val carpetDark = Color(0xFF555050)
-                val carpetGrey = Color(0xFFA9A9A9)
                 for (i in g.cells) {
                     val r = i / n
                     val c = i % n
@@ -377,7 +381,9 @@ fun MurdokuBoard(
                 drawImage(
                     bmp,
                     dstOffset = IntOffset((x0 + w * inset).toInt(), (y0 + h * inset).toInt()),
-                    dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt())
+                    dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt()),
+                    colorFilter = state.objectColors[g.type]?.first
+                        ?.let { ColorFilter.tint(Color(it.toInt() or 0xFF000000.toInt()), BlendMode.SrcIn) }
                 )
             }
         }
@@ -412,6 +418,7 @@ fun MurdokuBoard(
                             markedForSelected = state.isMarked(i, state.selectedPerson),
                             hasAnyMark = state.marks.getOrElse(i) { 0 } != 0,
                             suppressObjectSprite = i in multiCells,
+                            objectTint = state.objectColors[state.objectAt(i)]?.first,
                             regionLabel = regionAnchors.entries.firstOrNull { it.value == i }?.key
                                 ?.takeIf { it in regionLabels.indices }?.let { regionLabels[it] },
                             onSelect = onSelect,
@@ -492,6 +499,7 @@ private fun MurdokuCell(
     markedForSelected: Boolean,
     hasAnyMark: Boolean,
     suppressObjectSprite: Boolean,
+    objectTint: Long?,
     regionLabel: String?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -536,7 +544,9 @@ private fun MurdokuCell(
                 painter = painterResource(MurdokuObject.entries[objectType - 1].drawableRes),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(0.88f),
-                contentScale = ContentScale.Fit
+                contentScale = ContentScale.Fit,
+                colorFilter = objectTint
+                    ?.let { ColorFilter.tint(Color(it.toInt() or 0xFF000000.toInt()), BlendMode.SrcIn) }
             )
         }
         // dezentes Gebiets-Label in der Anker-Zelle des Gebiets

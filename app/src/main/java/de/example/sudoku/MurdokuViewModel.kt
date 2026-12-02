@@ -151,6 +151,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
             regionFloorTypes = level.regionFloorTypes,
             regionFillColors = level.regionFillColors,
             regionEdgeColors = level.regionEdgeColors,
+            objectColors = level.objectColors,
             personNames = level.personNames,
             roomNames = level.roomNames
         )

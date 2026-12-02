@@ -38,6 +38,13 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object MurdokuLevelJson {
 
+    /** Lenient: murdoku.com-JSONs enthalten teils Trailing Commas. */
+    private val jsonParser = Json {
+        ignoreUnknownKeys = true
+        allowTrailingComma = true
+    }
+
+
     /** murdoku-Sprite-ID → unser Objekttyp (ordinal + 1). Aus dem 1:1-Abgleich mit „24-Hour Delivery“. */
     private val SPRITE_IDS: Map<Int, MurdokuObject> = mapOf(
         1 to MurdokuObject.PLANT,
@@ -74,7 +81,7 @@ object MurdokuLevelJson {
      * [BundledMurdokuLevel]. Wirft [LevelFormatException] bei ungültigen Daten.
      */
     fun parse(json: String): BundledMurdokuLevel {
-        val root = Json.parseToJsonElement(json).jsonObject
+        val root = jsonParser.parseToJsonElement(json).jsonObject
         val props = root.section("PROPERTIES")
         val grid = root.section("GRID")
         val chars = root.section("CHARACTERS")
@@ -107,6 +114,24 @@ object MurdokuLevelJson {
         val floorTypes = regionIds.associateWith { grid.intOrNull("floor_type_$it") ?: 0 }
         val fillColors = regionIds.associateWith { grid.longOrNull("room_color_0_$it")?.let(::bgrToRgb) }
         val edgeColors = regionIds.associateWith { grid.longOrNull("room_color_1_$it")?.let(::bgrToRgb) }
+
+        // Objekt-Farben: obj_color_0_{spriteId} / obj_color_1_{spriteId} (BGR),
+        // umgerechnet auf unseren Objekttyp (ordinal + 1) als (Ebene0, Ebene1).
+        val objectColors = mutableMapOf<Int, Pair<Long, Long>>()
+        val objSection = root.sectionOrNull("OBJECT")
+        if (objSection != null) {
+            val keyPattern = Regex("obj_color_0_(\\d+)")
+            for (key in objSection.keys) {
+                val sid = keyPattern.matchEntire(key)?.groupValues?.get(1)?.toInt() ?: continue
+                val type = when (sid) {
+                    CARPET_ID -> MurdokuObject.CARPET.ordinal + 1
+                    else -> SPRITE_IDS[sid]?.ordinal?.plus(1)
+                } ?: continue
+                val c0 = objSection.longOrNull(key)?.let(::bgrToRgb) ?: continue
+                val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb) ?: c0
+                objectColors[type] = c0 to c1
+            }
+        }
         val roomNames = (0..maxRegion).map { i ->
             grid.stringOrNull("room_name_$i")?.takeIf { it.isNotBlank() } ?: ""
         }
@@ -182,7 +207,8 @@ object MurdokuLevelJson {
             solutionHints = solutionHints,
             regionFloorTypes = List(maxRegion + 1) { floorTypes[it] ?: 0 },
             regionFillColors = List(maxRegion + 1) { fillColors[it] ?: -1L },
-            regionEdgeColors = List(maxRegion + 1) { edgeColors[it] ?: -1L }
+            regionEdgeColors = List(maxRegion + 1) { edgeColors[it] ?: -1L },
+            objectColors = objectColors.toMap()
         )
     }
 

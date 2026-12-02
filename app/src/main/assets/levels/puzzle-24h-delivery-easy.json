@@ -68,6 +68,7 @@
     "player_hint_3_en": "This isolates (D) in the last square in the Bedroom that's not on a carpet.",
     "player_hint_4_en": "This isolates (C) on the last carpet square.",
     "player_hint_5_en": "This isolates (E) in the last square beside a shrub, then (V) in the last remaining square."
+  
   },
   "CHARACTERS": {
     "char_name_0": "Alexander",
@@ -240,7 +241,19 @@
     "letter_xpos_7": "1550.000000",
     "letter_ypos_7": "2150.000000",
     "letter_xpos_8": "1700.000000",
-    "letter_ypos_8": "2150.000000"
+    "letter_ypos_8": "2150.000000",
+    "char_quote_de_0": "Er war neben der Kiste.",
+    "char_subquote_de_0": "",
+    "char_quote_de_1": "Sie saß auf einem Stuhl.",
+    "char_subquote_de_1": "",
+    "char_quote_de_2": "Sie war die einzige Person",
+    "char_subquote_de_2": "auf einem Teppich.",
+    "char_quote_de_3": "Sie war im Schlafzimmer.",
+    "char_subquote_de_3": "",
+    "char_quote_de_4": "Sie war entweder neben einem Strauch",
+    "char_subquote_de_4": "oder einer Pflanze.",
+    "char_quote_de_5": "Das Opfer. Er war allein mit dem Mörder.",
+    "char_subquote_de_5": ""
   },
   "OBJECT": {
     "obj_color_0_0": "16777215.000000",

@@ -40,5 +40,7 @@ data class BundledMurdokuLevel(
     /** Flächenfarbe pro Raum als 0xRRGGBB, leer = Standard-Tönung. */
     val regionFillColors: List<Long> = emptyList(),
     /** Rand-/Linienfarbe pro Raum als 0xRRGGBB, leer = Standard. */
-    val regionEdgeColors: List<Long> = emptyList()
+    val regionEdgeColors: List<Long> = emptyList(),
+    /** Objekt-Farben aus der JSON: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
+    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap()
 )
