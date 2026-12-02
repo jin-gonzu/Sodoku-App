@@ -209,6 +209,10 @@ fun MurdokuBoard(
     if (n == 0) return
 
     val context = LocalContext.current
+    val carpetBmp = remember(context) {
+        BitmapFactory.decodeResource(context.resources, R.drawable.murdoku_obj_carpet).asImageBitmap()
+    }
+
     val textureBitmaps = remember(context) {
         regionTextures.map { BitmapFactory.decodeResource(context.resources, it).asImageBitmap() }
     }
@@ -302,72 +306,20 @@ fun MurdokuBoard(
                 )
             }
 
-            // Teppiche: prozedural wie das Original zusammengesetzt. Pro Zelle
-            // wird je Nachbarschaft entschieden, wo Ränder liegen (nur auf Seiten
-            // ohne Anschluss), die Fläche läuft sonst nahtlos weiter. Entsprechend
-            // den Teppich-SVGs des Originals: Doppelrand #555050 (außen) und
-            // #a9a9a9 (innen), Fläche #fefefe, Einheiten im 150er-Raster.
-            // Teppich: außen fester dunkelgrauer Rahmen (#555050), dann Ebene 0 aus der
-            // Level-JSON (obj_color_0_5) als Band, heller Innenrahmen (#a9a9a9), innen
-            // Ebene 1 (obj_color_1_5) als Fläche. Fallback ohne JSON: weißer Original-Teppich.
-            val carpetPair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
-            val carpetMid = carpetPair?.let { Color(it.first.toInt() or 0xFF000000.toInt()) } ?: Color(0xFFFEFEFE)
-            val carpetFill = carpetPair?.let { Color(it.second.toInt() or 0xFF000000.toInt()) } ?: Color(0xFFFEFEFE)
-            val carpetDark = Color(0xFF555050)
-            val carpetGrey = Color(0xFFA9A9A9)
+            // Teppiche: immer als PNG (murdoku_obj_carpet), pro Zelle eine Kachel.
             for (g in multiGroups) {
                 if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
-                val u = cell / 150f
                 for (i in g.cells) {
-                    val r = i / n
-                    val c = i % n
-                    val cx = c * cell
-                    val cy = r * cell
-                    val connN = r > 0 && (i - n) in g.cells
-                    val connS = r < n - 1 && (i + n) in g.cells
-                    val connW = c > 0 && (i - 1) in g.cells
-                    val connE = c < n - 1 && (i + 1) in g.cells
-                    // Fläche: an geschlossenen Seiten 35 Einheiten Rand lassen
-                    val fl = if (connW) 0f else 35f
-                    val fr = if (connE) 150f else 115f
-                    val ft = if (connN) 0f else 35f
-                    val fb = if (connS) 150f else 115f
-                    drawRect(carpetFill, Offset(cx + fl * u, cy + ft * u), Size((fr - fl) * u, (fb - ft) * u))
-                    // Bänder pro geschlossener Seite; Längsausdehnung endet an
-                    // geschlossenen Nachbarseiten (21/33 bzw. 129/117), sonst am Zellrand
-                    fun band(from: Float, to: Float, aStart: Float, aEnd: Float, color: Color, vertical: Boolean) {
-                        if (vertical) {
-                            drawRect(color, Offset(cx + from * u, cy + aStart * u), Size((to - from) * u, (aEnd - aStart) * u))
-                        } else {
-                            drawRect(color, Offset(cx + aStart * u, cy + from * u), Size((aEnd - aStart) * u, (to - from) * u))
-                        }
-                    }
-                    val dark = 21f to 25f
-                    val mid = 25f to 33f
-                    val grey = 33f to 37f
-                    if (!connW) {
-                        band(dark.first, dark.second, if (connN) 0f else 21f, if (connS) 150f else 129f, carpetDark, true)
-                        band(mid.first, mid.second, if (connN) 0f else 25f, if (connS) 150f else 125f, carpetMid, true)
-                        band(grey.first, grey.second, if (connN) 0f else 33f, if (connS) 150f else 117f, carpetGrey, true)
-                    }
-                    if (!connE) {
-                        band(125f, 129f, if (connN) 0f else 21f, if (connS) 150f else 129f, carpetDark, true)
-                        band(117f, 125f, if (connN) 0f else 25f, if (connS) 150f else 125f, carpetMid, true)
-                        band(113f, 117f, if (connN) 0f else 33f, if (connS) 150f else 117f, carpetGrey, true)
-                    }
-                    if (!connN) {
-                        band(dark.first, dark.second, if (connW) 0f else 21f, if (connE) 150f else 129f, carpetDark, false)
-                        band(mid.first, mid.second, if (connW) 0f else 25f, if (connE) 150f else 125f, carpetMid, false)
-                        band(grey.first, grey.second, if (connW) 0f else 33f, if (connE) 150f else 117f, carpetGrey, false)
-                    }
-                    if (!connS) {
-                        band(125f, 129f, if (connW) 0f else 21f, if (connE) 150f else 129f, carpetDark, false)
-                        band(117f, 125f, if (connW) 0f else 25f, if (connE) 150f else 125f, carpetMid, false)
-                        band(113f, 117f, if (connW) 0f else 33f, if (connE) 150f else 117f, carpetGrey, false)
-                    }
+                    val cx = (i % n) * cell
+                    val cy = (i / n) * cell
+                    drawImage(
+                        carpetBmp,
+                        dstOffset = IntOffset(cx.toInt(), cy.toInt()),
+                        dstSize = IntSize(cell.toInt(), cell.toInt())
+                    )
                 }
             }
-
+            
             // Mehrzellen-Objekte: ein Modell über alle zusammenhängenden Zellen.
             // Bett: horizontale Gruppe = Sprite „nach rechts", vertikale = gedrehtes
             // Modell „nach unten". Alle anderen Typen (Tisch …) haben ein
