@@ -131,7 +131,8 @@ object MurdokuLevelJson {
                 } ?: continue
                 val c0 = objSection.longOrNull(key)?.let(::bgrToRgb) ?: continue
                 val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb) ?: c0
-                objectColors[type] = c0 to c1
+                // Sessel: Ebenen vertauscht (hell/dunkel getauscht)
+                objectColors[type] = if (type == MurdokuObject.CHAIR.ordinal + 1) c1 to c0 else c0 to c1
             }
         }
         val roomNames = (0..maxRegion).map { i ->
