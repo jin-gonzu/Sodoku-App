@@ -130,7 +130,15 @@ data class SavedMurdokuGame(
     /** Original-Clues als Freitext pro Person (Index person-1). */
     val customClueTexts: List<String> = emptyList(),
     /** Originale Lösungsschritte als Freitext. */
-    val solutionHints: List<String> = emptyList()
+    val solutionHints: List<String> = emptyList(),
+    /** Visuelle JSON-Angaben (abwärtskompatibel, leer = Standard). */
+    val regionFloorTypes: List<Int> = emptyList(),
+    val regionFillColors: List<Long> = emptyList(),
+    val regionEdgeColors: List<Long> = emptyList(),
+    val carpetFrames: List<Int> = emptyList(),
+    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
+    val personNames: List<String> = emptyList(),
+    val roomNames: List<String> = emptyList()
 ) {
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
     fun toState(): MurdokuState {
@@ -174,7 +182,14 @@ data class SavedMurdokuGame(
             message = MurdokuMessage.Resumed,
             levelTitle = levelTitle,
             customClueTexts = customClueTexts,
-            solutionHints = solutionHints
+            solutionHints = solutionHints,
+            regionFloorTypes = regionFloorTypes,
+            regionFillColors = regionFillColors,
+            regionEdgeColors = regionEdgeColors,
+            carpetFrames = carpetFrames,
+            objectColors = objectColors,
+            personNames = personNames,
+            roomNames = roomNames
         )
     }
 
@@ -201,7 +216,14 @@ data class SavedMurdokuGame(
             elapsed = elapsed,
             levelTitle = s.levelTitle,
             customClueTexts = s.customClueTexts,
-            solutionHints = s.solutionHints
+            solutionHints = s.solutionHints,
+            regionFloorTypes = s.regionFloorTypes,
+            regionFillColors = s.regionFillColors,
+            regionEdgeColors = s.regionEdgeColors,
+            carpetFrames = s.carpetFrames,
+            objectColors = s.objectColors,
+            personNames = s.personNames,
+            roomNames = s.roomNames
         )
     }
 }
