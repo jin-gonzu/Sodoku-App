@@ -218,14 +218,19 @@ fun MurdokuBoard(
     if (n == 0) return
 
     val context = LocalContext.current
-    val carpetBmps = remember(context) {
+    val carpetBmps = remember(context, state.objectColors) {
+        val pair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
         carpetFrameTiles.mapValues {
-            BitmapFactory.decodeResource(context.resources, it.value).asImageBitmap()
+            val bmp = BitmapFactory.decodeResource(context.resources, it.value)
+            (pair?.let { (c0, c1) -> recolorCarpet(bmp, c0, c1) } ?: bmp).asImageBitmap()
         }
     }
-    val carpetBmp = remember(context) {
-        BitmapFactory.decodeResource(context.resources, R.drawable.murdoku_obj_carpet).asImageBitmap()
-    }
+    val carpetBmp = remember(context, state.objectColors) {
+        val base = BitmapFactory.decodeResource(context.resources, R.drawable.murdoku_obj_carpet)
+        state.objectColors[MurdokuObject.CARPET.ordinal + 1]
+            ?.let { (c0, c1) -> recolorCarpet(base, c0, c1) }
+            ?: base
+    }.asImageBitmap()
 
     val textureBitmaps = remember(context) {
         regionTextures.map { BitmapFactory.decodeResource(context.resources, it).asImageBitmap() }
@@ -445,6 +450,41 @@ fun MurdokuBoard(
 }
 
 /** Anker-Zelle (kleinster Index) jedes Gebiets – dort wird der Gebietsname angezeigt. */
+/**
+ * Färbt eine Teppich-Kachel um: Weiß (Innenfläche) → Ebene 1, mittleres Grau
+ * (Innenrahmen/Band) → Ebene 0, dunkler Außenrahmen (#555050) bleibt erhalten.
+ * Farben als 0xRRGGBB. Ohne JSON-Farben bleibt die Kachel weiß/grau.
+ */
+private fun recolorCarpet(src: android.graphics.Bitmap, c0: Long, c1: Long): android.graphics.Bitmap {
+    val out = src.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+    val fill = android.graphics.Color.rgb(
+        ((c1 shr 16) and 0xFF).toInt(), ((c1 shr 8) and 0xFF).toInt(), (c1 and 0xFF).toInt()
+    )
+    val band = android.graphics.Color.rgb(
+        ((c0 shr 16) and 0xFF).toInt(), ((c0 shr 8) and 0xFF).toInt(), (c0 and 0xFF).toInt()
+    )
+    val w = out.width
+    val h = out.height
+    val px = IntArray(w * h)
+    out.getPixels(px, 0, w, 0, 0, w, h)
+    for (i in px.indices) {
+        val p = px[i]
+        val a = (p ushr 24) and 0xFF
+        if (a == 0) continue
+        val r = (p shr 16) and 0xFF
+        val g = (p shr 8) and 0xFF
+        val b = p and 0xFF
+        val lum = (r + g + b) / 3
+        px[i] = when {
+            lum >= 250 -> fill
+            lum >= 100 -> band
+            else -> p // dunkler Rahmen bleibt
+        }
+    }
+    out.setPixels(px, 0, w, 0, 0, w, h)
+    return out
+}
+
 private fun regionAnchorOf(regions: List<Int>): Map<Int, Int> {
     val anchors = HashMap<Int, Int>()
     for (i in regions.indices) {
