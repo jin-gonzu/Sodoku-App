@@ -42,7 +42,7 @@ enum class MurdokuObject(
 ) {
     // flexibel groß (1 oder mehr Zellen)
     TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table, false, 1, 6),
-    CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair_grey, true, 1, 1),
+    CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair, true, 1, 1),
     // immer 2 Zellen, horizontal oder vertikal je nach Platz
     BED(R.string.murdoku_obj_bed, R.drawable.murdoku_obj_bed, true, 2, 2),
     PLANT(R.string.murdoku_obj_plant, R.drawable.murdoku_obj_plant, false, 1, 1),
