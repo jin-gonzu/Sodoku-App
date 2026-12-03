@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -247,7 +248,7 @@ fun MurdokuBoard(
             (g.cells.size > 1 && MurdokuObject.entries[g.type - 1].maxCells > 1)
     }
     val multiCells = remember(multiGroups) { multiGroups.flatMap { it.cells }.toSet() }
-    val multiBitmaps = remember(context, multiGroups) {
+    val multiBitmaps = remember(context, multiGroups, state.objectColors) {
         multiGroups.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }
             .map { it.type }.distinct().associateWith { type ->
             // Nur das Bett ist besonders: Es hat zwei Richtungs-Modelle.
@@ -266,13 +267,30 @@ fun MurdokuBoard(
                 val horizontalBmp = android.graphics.Bitmap.createBitmap(
                     verticalBmp, 0, 0, verticalBmp.width, verticalBmp.height, matrix, true
                 )
-                horizontalBmp.asImageBitmap() to verticalBmp.asImageBitmap()
+                val pair = state.objectColors[type]
+                if (pair != null) {
+                    recolorSprite(horizontalBmp, pair.first, pair.second).asImageBitmap() to
+                        recolorSprite(verticalBmp, pair.first, pair.second).asImageBitmap()
+                } else {
+                    horizontalBmp.asImageBitmap() to verticalBmp.asImageBitmap()
+                }
             } else {
                 val src = BitmapFactory.decodeResource(
                     context.resources, MurdokuObject.entries[type - 1].drawableRes
                 )
-                src.asImageBitmap() to src.asImageBitmap()
+                val tinted = state.objectColors[type]?.let { (c0, c1) -> recolorSprite(src, c0, c1) } ?: src
+                tinted.asImageBitmap() to tinted.asImageBitmap()
             }
+        }
+    }
+
+    // Ein-Zellen-Objekte: Bitmap mit Objekt-Farben (Luminanz -> Ebene 0/1), sonst Original.
+    val objectBmps = remember(context, state.objectColors) {
+        state.objectColors.mapValues { (type, pair) ->
+            val src = BitmapFactory.decodeResource(
+                context.resources, MurdokuObject.entries[type - 1].drawableRes
+            )
+            recolorSprite(src, pair.first, pair.second).asImageBitmap()
         }
     }
 
@@ -360,9 +378,7 @@ fun MurdokuBoard(
                 drawImage(
                     bmp,
                     dstOffset = IntOffset((x0 + w * inset).toInt(), (y0 + h * inset).toInt()),
-                    dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt()),
-                    colorFilter = state.objectColors[g.type]?.first
-                        ?.let { ColorFilter.tint(Color(it.toInt() or 0xFF000000.toInt()), BlendMode.SrcIn) }
+                    dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt())
                 )
             }
         }
@@ -397,7 +413,7 @@ fun MurdokuBoard(
                             markedForSelected = state.isMarked(i, state.selectedPerson),
                             hasAnyMark = state.marks.getOrElse(i) { 0 } != 0,
                             suppressObjectSprite = i in multiCells,
-                            objectTint = state.objectColors[state.objectAt(i)]?.first,
+                            objectBmp = objectBmps[state.objectAt(i)],
                             regionLabel = regionAnchors.entries.firstOrNull { it.value == i }?.key
                                 ?.takeIf { it in regionLabels.indices }?.let { regionLabels[it] },
                             onSelect = onSelect,
@@ -450,6 +466,38 @@ fun MurdokuBoard(
 }
 
 /** Anker-Zelle (kleinster Index) jedes Gebiets – dort wird der Gebietsname angezeigt. */
+/**
+ * Färbt ein Objekt-Sprite per Luminanz um: helle Pixel → Ebene 0 (c0),
+ * dunkle Pixel → Ebene 1 (c1), Alpha bleibt erhalten.
+ */
+private fun recolorSprite(src: android.graphics.Bitmap, c0: Long, c1: Long): android.graphics.Bitmap {
+    fun rgb(c: Long) = android.graphics.Color.rgb(
+        ((c shr 16) and 0xFF).toInt(), ((c shr 8) and 0xFF).toInt(), (c and 0xFF).toInt()
+    )
+    val light = rgb(c0)
+    val dark = rgb(c1)
+    val out = src.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+    val w = out.width
+    val h = out.height
+    val px = IntArray(w * h)
+    out.getPixels(px, 0, w, 0, 0, w, h)
+    for (i in px.indices) {
+        val p = px[i]
+        val a = (p ushr 24) and 0xFF
+        if (a == 0) continue
+        val lum = (((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF)) / 3
+        val t = lum / 255f
+        px[i] = android.graphics.Color.argb(
+            a,
+            ((android.graphics.Color.red(dark) + (android.graphics.Color.red(light) - android.graphics.Color.red(dark)) * t)).toInt(),
+            ((android.graphics.Color.green(dark) + (android.graphics.Color.green(light) - android.graphics.Color.green(dark)) * t)).toInt(),
+            ((android.graphics.Color.blue(dark) + (android.graphics.Color.blue(light) - android.graphics.Color.blue(dark)) * t)).toInt()
+        )
+    }
+    out.setPixels(px, 0, w, 0, 0, w, h)
+    return out
+}
+
 /**
  * Färbt eine Teppich-Kachel um: Weiß (Innenfläche) → Ebene 1, mittleres Grau
  * (Innenrahmen/Band) → Ebene 0, dunkler Außenrahmen (#555050) bleibt erhalten.
@@ -513,7 +561,7 @@ private fun MurdokuCell(
     markedForSelected: Boolean,
     hasAnyMark: Boolean,
     suppressObjectSprite: Boolean,
-    objectTint: Long?,
+    objectBmp: androidx.compose.ui.graphics.ImageBitmap?,
     regionLabel: String?,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -555,12 +603,11 @@ private fun MurdokuCell(
         // die Zelle selbst zeichnet dann kein Ein-Zellen-Sprite mehr.
         if (objectType != 0 && !suppressObjectSprite) {
             Image(
-                painter = painterResource(MurdokuObject.entries[objectType - 1].drawableRes),
+                painter = objectBmp?.let { BitmapPainter(it) }
+                    ?: painterResource(MurdokuObject.entries[objectType - 1].drawableRes),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(0.88f),
-                contentScale = ContentScale.Fit,
-                colorFilter = objectTint
-                    ?.let { ColorFilter.tint(Color(it.toInt() or 0xFF000000.toInt()), BlendMode.SrcIn) }
+                contentScale = ContentScale.Fit
             )
         }
         // dezentes Gebiets-Label in der Anker-Zelle des Gebiets
