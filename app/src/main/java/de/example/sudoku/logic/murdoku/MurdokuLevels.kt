@@ -23,6 +23,8 @@ data class BundledMurdokuLevel(
     val objects: List<Int>,
     /** Zellen mit begehbarem Objekt. */
     val walkable: List<Int>,
+    /** Frame-Variante pro Zelle (carpet_objects_frame), -1 = keine; siehe Mapping im Board. */
+    val carpetFrames: List<Int> = emptyList(),
     /** Index pro Person (person-1) in R.array.murdoku_names. */
     val names: List<Int>,
     val solution: List<Int>,

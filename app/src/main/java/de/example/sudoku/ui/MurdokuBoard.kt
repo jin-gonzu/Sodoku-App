@@ -54,6 +54,15 @@ import de.example.sudoku.model.personLabel
 /**
  * Boden-Texturen – eines pro Raum, theme-unabhängig immer gleich gezeichnet.
  */
+/** Frame-ID (carpet_objects_frame) zu Teppich-Kachel. Unbekannt/-1 -> Basis-Kachel. */
+private val carpetFrameTiles = mapOf(
+    0 to R.drawable.murdoku_obj_carpet_0,
+    1 to R.drawable.murdoku_obj_carpet_1,
+    7 to R.drawable.murdoku_obj_carpet_7,
+    13 to R.drawable.murdoku_obj_carpet_13,
+    43 to R.drawable.murdoku_obj_carpet_43
+)
+
 private val regionTextures = listOf(
     R.drawable.murdoku_tex_woodentile,
     R.drawable.murdoku_tex_brick_large,
@@ -209,6 +218,11 @@ fun MurdokuBoard(
     if (n == 0) return
 
     val context = LocalContext.current
+    val carpetBmps = remember(context) {
+        carpetFrameTiles.mapValues {
+            BitmapFactory.decodeResource(context.resources, it.value).asImageBitmap()
+        }
+    }
     val carpetBmp = remember(context) {
         BitmapFactory.decodeResource(context.resources, R.drawable.murdoku_obj_carpet).asImageBitmap()
     }
@@ -310,10 +324,12 @@ fun MurdokuBoard(
             for (g in multiGroups) {
                 if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
                 for (i in g.cells) {
+                    val frame = state.carpetFrames.getOrNull(i) ?: -1
+                    val bmp = carpetBmps[frame] ?: carpetBmp
                     val cx = (i % n) * cell
                     val cy = (i / n) * cell
                     drawImage(
-                        carpetBmp,
+                        bmp,
                         dstOffset = IntOffset(cx.toInt(), cy.toInt()),
                         dstSize = IntSize(cell.toInt(), cell.toInt())
                     )

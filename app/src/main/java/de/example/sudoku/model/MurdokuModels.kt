@@ -156,6 +156,7 @@ data class MurdokuState(
     val objects: List<Int> = emptyList(),
     /** Zellen mit Objekt, die trotzdem betreten werden dürfen. */
     val walkable: List<Int> = emptyList(),
+    val carpetFrames: List<Int> = emptyList(),
     val solution: List<Int> = emptyList(),
     val values: List<Int> = emptyList(),
     /** Bitmaske pro Feld: Bit p-1 gesetzt = Person p darf dort nicht stehen (✕-Markierung). */

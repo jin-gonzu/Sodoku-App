@@ -94,12 +94,14 @@ object MurdokuLevelJson {
         // --- Layout (transponiert: Keys sind _{spalte}_{zeile}) ---
         val regions = IntArray(cells)
         val objects = IntArray(cells)
+        val carpetFrames = IntArray(cells) { -1 }
         for (c in 0 until size) {
             for (r in 0 until size) {
                 val i = r * size + c
                 regions[i] = grid.int("room_code_${c}_$r")
                 val objId = grid.int("room_objects_${c}_$r")
                 val carpetId = grid.int("carpet_objects_${c}_$r")
+                carpetFrames[i] = grid.intOrNull("carpet_objects_frame_${c}_$r") ?: -1
                 objects[i] = when {
                     objId != 0 -> spriteToType(objId)
                     carpetId != 0 -> MurdokuObject.CARPET.ordinal + 1
@@ -199,6 +201,7 @@ object MurdokuLevelJson {
             clues = clues,
             objects = objects.toList(),
             walkable = walkable,
+            carpetFrames = carpetFrames.toList(),
             names = emptyList(), // JSON-Level führen Eigennamen in personNames
             personNames = charNames,
             roomNames = roomNames,

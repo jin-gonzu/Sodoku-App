@@ -137,6 +137,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
             clues = level.clues,
             objects = level.objects,
             walkable = level.walkable,
+            carpetFrames = level.carpetFrames,
             solution = level.solution,
             values = level.givens,
             marks = List(level.size * level.size) { 0 },
