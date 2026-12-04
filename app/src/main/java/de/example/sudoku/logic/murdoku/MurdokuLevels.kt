@@ -40,6 +40,8 @@ data class BundledMurdokuLevel(
     val regionFillColors: List<Long> = emptyList(),
     /** Rand-/Linienfarbe pro Raum als 0xRRGGBB, leer = Standard. */
     val regionEdgeColors: List<Long> = emptyList(),
+    /** Textur-Musterfarbe pro Raum (room_texture_color, 0xRRGGBB), -1 = keine; leer = Standard. */
+    val regionTextureColors: List<Long> = emptyList(),
     /** Objekt-Farben aus der JSON: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap()
 )
@@ -69,6 +71,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
     regionFloorTypes = regionFloorTypes,
     regionFillColors = regionFillColors,
     regionEdgeColors = regionEdgeColors,
+    regionTextureColors = regionTextureColors,
     objectColors = objectColors,
     personNames = personNames,
     roomNames = roomNames,

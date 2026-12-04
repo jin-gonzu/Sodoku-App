@@ -169,8 +169,8 @@ internal val regionTextures = listOf(
  * [regionTextures]. Die IDs stammen aus dem Original-Katalog und stimmen nicht mit der
  * List-Reihenfolge überein (z. B. ist floor_type 10 das Gras). Unbekannte IDs fallen auf
  * 0 (Holz) zurück – nie auf die ID selbst (die wäre ein beliebiger Index).
- * Die Zuordnung der übrigen IDs (6, 9, 16, 18) ist nach Raumnamen semantisch erschlossen
- * (Driveway, Bathroom, Kitchen/Waiting Area, Garage) und gegen murdoku.com zu prüfen.
+ * Die Zuordnung der übrigen IDs (6, 9, 16) ist nach Raumnamen semantisch erschlossen
+ * (Driveway, Bathroom, Kitchen/Waiting Area); 18 = bigwood ist gegen Car Repair verifiziert.
  */
 private val floorTypeToTextureIndex = mapOf(
     0 to regionTextures.indexOf(R.drawable.texture_floor_woodentile),
@@ -179,7 +179,7 @@ private val floorTypeToTextureIndex = mapOf(
     9 to regionTextures.indexOf(R.drawable.texture_floor_minitiles),   // Bathroom (kleine Fliesen)
     10 to regionTextures.indexOf(R.drawable.texture_floor_grass),
     16 to regionTextures.indexOf(R.drawable.texture_floor_smalltiles), // Kitchen / Waiting Area
-    18 to regionTextures.indexOf(R.drawable.texture_floor_rocks)        // Garage (Beton/Stein)
+    18 to regionTextures.indexOf(R.drawable.texture_floor_bigwood)      // Car Repair: room_texture_0 = 18 -> bigwood
 )
 
 internal fun textureIndexForFloorType(floorType: Int): Int =

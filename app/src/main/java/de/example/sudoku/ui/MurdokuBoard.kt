@@ -218,11 +218,12 @@ fun MurdokuBoard(
                     ?.takeIf { it >= 0 }
                     ?: (region % textureBitmaps.size)
                 val texIndex = textureIndexForFloorType(rawFloorType).mod(textureBitmaps.size)
-                // Zweifarbige Maske: deckende (helle) Maskenanteile nehmen die
-                // Flächenfarbe (room_color_0) an, transparente/dunkle Anteile
-                // zeigen die Randfarbe (room_color_1) als Basis – immer genau 2 Farben.
-                // room_color_1 faerbt die deckenden Maskenanteile, room_color_0 die Basis
-                val customFill = state.regionEdgeColors.getOrNull(region)?.takeIf { it >= 0 }
+                // Zweifarbige Maske: deckende (helle) Maskenanteile nehmen die Textur-Musterfarbe
+                // (room_texture_color) an, transparente/dunkle Anteile zeigen die Basisfarbe
+                // (room_color_0) – immer genau 2 Farben. room_color_0/room_color_1 sind oft identisch,
+                // daher hat room_texture_color Vorrang; ohne diese faerbt room_color_1 die Maske.
+                val customFill = state.regionTextureColors.getOrNull(region)?.takeIf { it >= 0 }
+                    ?: state.regionEdgeColors.getOrNull(region)?.takeIf { it >= 0 }
                 val fill = customFill?.let { // Alpha aus room_color_sat respektieren; 0 (alte Daten/reines RGB) = voll deckend
                     Color(if (it ushr 24 != 0L) it.toInt() else it.toInt() or 0xFF000000.toInt()) }
                     ?: regionTints[region % regionTints.size]

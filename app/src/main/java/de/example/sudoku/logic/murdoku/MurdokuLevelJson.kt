@@ -158,6 +158,9 @@ object MurdokuLevelJson {
                 applySaturationFactor(bgrToRgb(raw), grid.floatOrNull("room_color_sat_0_$id") ?: 255f)
             }
         }
+        // Textur-Musterfarbe pro Raum (hex #RRGGBB): room_color_0_{i}/room_color_1_{i} sind dagegen
+        // oft identisch – ohne room_texture_color wäre die Bodentextur unsichtbar (Car Repair).
+        val textureColors = regionIds.associateWith { id -> grid.hexColorOrNull("room_texture_color_$id") }
 
         // Objekt-Farben, zwei Varianten:
         //   neu: obj_color_0_{spriteId} / obj_color_1_{spriteId} als BGR-Zahl im OBJECT-Block
@@ -252,6 +255,7 @@ object MurdokuLevelJson {
             regionFloorTypes = List(maxRegion + 1) { floorTypes[it] ?: 0 },
             regionFillColors = List(maxRegion + 1) { fillColors[it] ?: -1L },
             regionEdgeColors = List(maxRegion + 1) { edgeColors[it] ?: -1L },
+            regionTextureColors = List(maxRegion + 1) { textureColors[it] ?: -1L },
             objectColors = objectColors.toMap()
         )
     }

@@ -89,15 +89,26 @@ class MurdokuLevelsTest {
     }
 
     @Test
+    fun `room_texture_color wird als Textur-Musterfarbe geparst (Car Repair Garage = #814d99)`() {
+        val carRepair = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        // room_color_0_0 == room_color_1_0 -> ohne room_texture_color waere die Textur unsichtbar
+        assertEquals(carRepair.regionFillColors[0], carRepair.regionEdgeColors[0])
+        assertEquals(0x814D99L, carRepair.regionTextureColors[0])
+        assertEquals(0x957EADL, carRepair.regionTextureColors[1])
+    }
+
+    @Test
     fun `floor_type-IDs der gebündelten Level sind alle auf Texturen gemappt`() {
-        // 0=Holz, 1=Quadratfliesen, 6=Kalkstein, 9=Minifliesen, 10=Gras, 16=Smalltiles, 18=Felsen
+        // 0=Holz, 1=Quadratfliesen, 6=Kalkstein, 9=Minifliesen, 10=Gras, 16=Smalltiles, 18=Bigwood (Car Repair)
         assertEquals(regionTextures.indexOf(R.drawable.texture_floor_woodentile), textureIndexForFloorType(0))
         assertEquals(regionTextures.indexOf(R.drawable.texture_floor_squaretile), textureIndexForFloorType(1))
         assertEquals(regionTextures.indexOf(R.drawable.texture_floor_limestone), textureIndexForFloorType(6))
         assertEquals(regionTextures.indexOf(R.drawable.texture_floor_minitiles), textureIndexForFloorType(9))
         assertEquals(regionTextures.indexOf(R.drawable.texture_floor_grass), textureIndexForFloorType(10))
         assertEquals(regionTextures.indexOf(R.drawable.texture_floor_smalltiles), textureIndexForFloorType(16))
-        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_rocks), textureIndexForFloorType(18))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_bigwood), textureIndexForFloorType(18))
         // Unbekannte ID -> Holz (0), nie ein beliebiger Index
         assertEquals(0, textureIndexForFloorType(99))
     }
