@@ -686,10 +686,10 @@ fun MurdokuBoard(
                     for (c in 0 until n) {
                         val i = r * n + c
                         val person = state.values[i]
-                        val given = state.givens[i] != 0
+                        val given = state.givens.getOrElse(i) { 0 } != 0
                         val isVictim = i == state.victimCell
                         val wrong = !given && person != 0 &&
-                            (i in state.conflicts || (showErrors && person != state.solution[i]))
+                            (i in state.conflicts || (showErrors && person != state.solution.getOrElse(i) { 0 }))
 
                         val dbg = debugStep >= 0
                         val showSingleObject = !dbg || i in visibleSingleCells

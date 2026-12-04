@@ -1,6 +1,7 @@
 package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.model.MurdokuObject
+import de.example.sudoku.ui.murdokuDebugState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +64,17 @@ class MurdokuLevelsTest {
         assertTrue(old.objects.any { it != 0 })
         assertEquals(6, old.personNames.size)
         assertTrue(old.roomNames.any { it.isNotBlank() })
+    }
+
+    @Test
+    fun `Debug-State aus JSON-Level ist vollstaendig indexierbar (kein Absturz beim Oeffnen)`() {
+        val old = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        val state = murdokuDebugState(old)
+        for (i in 0 until state.cellCount) {
+            state.givens[i]; state.solution[i]; state.values[i]; state.regions[i]; state.objects[i]
+        }
     }
 
     @Test
