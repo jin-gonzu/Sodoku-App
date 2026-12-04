@@ -1,7 +1,13 @@
 package de.example.sudoku.logic.murdoku
 
+import de.example.sudoku.R
 import de.example.sudoku.model.MurdokuObject
+import de.example.sudoku.ui.ObjectLayer
 import de.example.sudoku.ui.murdokuDebugState
+import de.example.sudoku.ui.murdokuMultiGroups
+import de.example.sudoku.ui.murdokuObjectLayers
+import de.example.sudoku.ui.regionTextures
+import de.example.sudoku.ui.textureIndexForFloorType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,6 +73,89 @@ class MurdokuLevelsTest {
     }
 
     @Test
+    fun `altes Format liest room_texture statt floor_type als Boden-Textur`() {
+        val carRepair = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        // Garage=18, Waiting Area=16, Reception/Storage=0
+        assertEquals(listOf(18, 16, 0, 0), carRepair.regionFloorTypes)
+
+        val freezingRain = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/puzzle-freezing-rain-medium.json").readText()
+        )
+        // Im 9x9-Grid kommen die Raum-Codes 0,1,3,4,5,6 vor (Driveway=2 nicht):
+        // Basement=0, Bedroom=0, Yard=10, Living Room=1, Restroom=0, Kitchen=0
+        assertEquals(listOf(0, 0, 0, 10, 1, 0, 0), freezingRain.regionFloorTypes)
+    }
+
+    @Test
+    fun `floor_type-IDs der gebündelten Level sind alle auf Texturen gemappt`() {
+        // 0=Holz, 1=Quadratfliesen, 6=Kalkstein, 9=Minifliesen, 10=Gras, 16=Smalltiles, 18=Felsen
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_woodentile), textureIndexForFloorType(0))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_squaretile), textureIndexForFloorType(1))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_limestone), textureIndexForFloorType(6))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_minitiles), textureIndexForFloorType(9))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_grass), textureIndexForFloorType(10))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_smalltiles), textureIndexForFloorType(16))
+        assertEquals(regionTextures.indexOf(R.drawable.texture_floor_rocks), textureIndexForFloorType(18))
+        // Unbekannte ID -> Holz (0), nie ein beliebiger Index
+        assertEquals(0, textureIndexForFloorType(99))
+    }
+
+    @Test
+    fun `Car Repair - Auto (Sprite 22) ist 2 Zellen, Oelspur (Sprite 138) einzellig, kein Box-Fallback`() {
+        // Verifiziert an den Hinweisen: Person 0 „in a car“ steht auf (row 5, col 4) –
+        // das ist die rechte Auto-Hälfte; Person 1 „on an oil slick“ auf (row 4, col 3).
+        val carRepair = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        val car = MurdokuObject.CAR.ordinal + 1
+        val oil = MurdokuObject.OIL.ordinal + 1
+        val box = MurdokuObject.BOX.ordinal + 1
+        // Autos: Anker (row 4, col 1) + (row 5, col 3), jeweils + rechte Nachbarzelle.
+        assertEquals(car, carRepair.objects[4 * 6 + 1])
+        assertEquals(car, carRepair.objects[4 * 6 + 2])
+        assertEquals(car, carRepair.objects[5 * 6 + 3])
+        assertEquals(car, carRepair.objects[5 * 6 + 4])
+        // Ölspuren: (row 4, col 3) und (row 5, col 1), einzeln.
+        assertEquals(oil, carRepair.objects[4 * 6 + 3])
+        assertEquals(oil, carRepair.objects[5 * 6 + 1])
+        // Alle Sprite-IDs des Levels (1,2,3,4,13,22,138) haben ein Mapping -> kein BOX-Fallback.
+        assertTrue(carRepair.objects.none { it == box })
+    }
+
+    @Test
+    fun `benachbarte Regale bleiben Ein-Zellen-Objekte (kein Stretch ueber 2 Zellen)`() {
+        // Car Repair: Sprite 13 an (row 3, col 3) und (row 3, col 4) – zwei Regale nebeneinander.
+        val old = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        val state = old.toState()
+        val shelf = MurdokuObject.SHELF.ordinal + 1
+        assertEquals(shelf, state.objects[3 * old.size + 3])
+        assertEquals(shelf, state.objects[3 * old.size + 4])
+        // Kein Mehrzellen-Gruppe fürs Regal -> beide Zellen werden einzeln gezeichnet.
+        assertTrue(murdokuMultiGroups(state).none { it.type == shelf })
+        val layers = murdokuObjectLayers(state)
+        assertTrue(layers.any { it is ObjectLayer.Single && it.cell == 3 * old.size + 3 })
+        assertTrue(layers.any { it is ObjectLayer.Single && it.cell == 3 * old.size + 4 })
+    }
+
+    @Test
+    fun `altes JSON-Format wird transponiert gelesen (Keys sind _{zeile}_{spalte})`() {
+        // Verifiziert am Hinweistext: „einziger Stuhl an der Reception, in R1 C2“.
+        val old = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        // Stuhl (Sprite 2) an R1 C2 -> 0-basiert (row 0, col 1) -> Index 1.
+        assertEquals(MurdokuObject.CHAIR.ordinal + 1, old.objects[1])
+        // Reception (Raum 2) liegt nach der Transponierung oben links.
+        assertEquals(2, old.regions[0])
+        // Garagen-Zelle unten rechts: Raum 0 an (row 5, col 5) -> Index 35.
+        assertEquals(0, old.regions[35])
+    }
+
+    @Test
     fun `Debug-State aus JSON-Level ist vollstaendig indexierbar (kein Absturz beim Oeffnen)`() {
         val old = MurdokuLevelJson.parse(
             File("src/main/assets/levels/car-repair-easy.json").readText()
@@ -87,5 +176,68 @@ class MurdokuLevelsTest {
         assertEquals(0x908C86L, level.regionEdgeColors[0])
         // Front Yard Textur-Farbe: sat_0_1 = 90.695876, room_color_1_1 = 11583098 (BGR) -> 0xA6BEB9
         assertEquals(0xA6BEB9L, level.regionEdgeColors[1])
+    }
+
+    @Test
+    fun `Regal-Farben sind vertauscht - hell (weiß im Sprite) nimmt color_1, Hintergrund color_0`() {
+        // netflix-and-kill, Sprite 13: obj_color_0_13 = 9486545 (BGR) -> 0xD1C090 (Holzton,
+        // Hintergrund), obj_color_1_13 = 13628156 (BGR) -> 0xFCF2CF (hell, Basis-Sprite).
+        val netflix = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
+        )
+        val shelf = netflix.objectColors[MurdokuObject.SHELF.ordinal + 1]
+        assertTrue("Regal-Farben fehlen", shelf != null)
+        assertEquals(0xFCF2CFL, shelf!!.first)
+        assertEquals(0xD1C090L, shelf.second)
+    }
+
+    @Test
+    fun `TV und Regal werden in Netflix-and-Kill nicht mehr als Box-Platzhalter gemappt`() {
+        // Sprite 3 = TV an (r4,c5) – verifiziert ueber Hinweistext „beside the TV: R4 C6“.
+        // Sprite 13 = Regal an (r5,c2) – verifiziert ueber „beside a shelf: R6 C4“.
+        val netflix = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
+        )
+        val tv = MurdokuObject.TV.ordinal + 1
+        val shelf = MurdokuObject.SHELF.ordinal + 1
+        val box = MurdokuObject.BOX.ordinal + 1
+        assertEquals(tv, netflix.objects[4 * netflix.size + 5])
+        assertEquals(shelf, netflix.objects[5 * netflix.size + 2])
+        // Alle Sprite-IDs des Levels (1,2,3,4,6,13) haben ein Mapping -> kein BOX-Fallback.
+        assertTrue(netflix.objects.none { it == box })
+    }
+
+    @Test
+    fun `Bett-Anker wird auf genau eine Nachbarzelle gespreizt (kein Weiterspreizen)`() {
+        // netflix-and-kill-easy.json: Sprite 6 (Bett) nur an Ankerzelle (0,0) –
+        // rechte Nachbarzelle (0,1) ist frei, danach kommen weitere Objekte.
+        val netflix = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
+        )
+        val bed = MurdokuObject.BED.ordinal + 1
+        val bedCells = netflix.objects.withIndex().filter { it.value == bed }.map { it.index }
+        assertEquals(listOf(0, 1), bedCells)
+
+        // puzzle-24h-delivery-easy.json: Anker bei (3,0) -> Zellen 3 und 4.
+        val bedCells24 = level.objects.withIndex().filter { it.value == bed }.map { it.index }
+        assertEquals(listOf(3, 4), bedCells24)
+    }
+
+    @Test
+    fun `toState baut spielbaren Zustand aus dem Level - Titel, Clues und Brett uebernommen`() {
+        val state = level.toState()
+        assertEquals(level.title, state.levelTitle)
+        assertEquals(level.size, state.size)
+        assertEquals(level.size * level.size, state.values.size)
+        assertEquals(level.regions, state.regions)
+        assertEquals(level.objects, state.objects)
+        assertEquals(level.clueTexts, state.customClueTexts)
+        assertEquals(level.solutionHints, state.solutionHints)
+        assertEquals(level.personNames, state.personNames)
+        assertEquals(level.roomNames, state.roomNames)
+        assertEquals(false, state.isLoading)
+        // Brett startet leer (JSON enthaelt keine Vorgaben/Lösung)
+        assertTrue(state.values.all { it == 0 })
+        assertTrue(state.givens.all { it == 0 })
     }
 }

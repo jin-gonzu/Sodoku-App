@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
-import de.example.sudoku.model.MurdokuMessage
+import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
 
@@ -157,28 +157,4 @@ fun MurdokuDebugScreen(
 }
 
 /** Baut den anzuzeigenden Zustand aus einem Level – rein visuell, ohne Spiellogik. */
-internal fun murdokuDebugState(level: BundledMurdokuLevel): MurdokuState = MurdokuState(
-    size = level.size,
-    regions = level.regions,
-    regionNames = level.regionNames,
-    objects = level.objects,
-    carpetFrames = level.carpetFrames,
-    givens = List(level.size * level.size) { 0 },
-    solution = List(level.size * level.size) { 0 },
-    values = List(level.size * level.size) { 0 },
-    marks = List(level.size * level.size) { 0 },
-    notes = List(level.size * level.size) { 0 },
-    names = level.names,
-    isLoading = false,
-    message = MurdokuMessage.LevelLoaded(level.title),
-    levelTitle = level.title,
-    customClueTexts = level.clueTexts,
-    solutionHints = level.solutionHints,
-    regionFloorTypes = level.regionFloorTypes,
-    regionFillColors = level.regionFillColors,
-    regionEdgeColors = level.regionEdgeColors,
-    objectColors = level.objectColors,
-    personNames = level.personNames,
-    roomNames = level.roomNames,
-    roomLabelPositions = level.roomLabelPositions
-)
+internal fun murdokuDebugState(level: BundledMurdokuLevel): MurdokuState = level.toState()

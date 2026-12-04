@@ -8,8 +8,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.data.SavedMurdokuGame
-import de.example.sudoku.logic.murdoku.MurdokuGenerator
+import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.MurdokuMessage
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Nur das Brett samt Auswahl, Markierungen und Opfer – Zeit und Fehler sind bewusst NICHT Teil des Undo. */
 private class MurdokuSnapshot(
@@ -93,6 +93,22 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
 
     fun newGame(difficulty: Difficulty) = startNewGame(difficulty)
 
+    /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
+    fun loadLevel(level: BundledMurdokuLevel) {
+        generationJob?.cancel()
+        val previous = _state.value
+        // Ein angefangener, aber abgebrochener Fall beendet die Serie.
+        if (!previous.isLoading && !previous.finished && previous.size > 0 && previous.values != previous.givens) {
+            updateStats(statKey(GameMode.MURDOKU, previous.difficulty)) { it.copy(streak = 0) }
+        }
+        undoStack.clear()
+        _elapsed.value = 0
+        val state = level.toState()
+        updateStats(statKey(GameMode.MURDOKU, state.difficulty)) { it.copy(played = it.played + 1) }
+        _state.value = state
+        save()
+    }
+
     private fun startNewGame(difficulty: Difficulty) {
         generationJob?.cancel()
         val previous = _state.value
@@ -103,32 +119,8 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.update { it.copy(isLoading = true, message = MurdokuMessage.Generating, activeHint = null) }
 
         generationJob = viewModelScope.launch {
-            val g = withContext(Dispatchers.Default) { MurdokuGenerator.generate(difficulty) }
-            undoStack.clear()
-            _elapsed.value = 0
-            updateStats(statKey(GameMode.MURDOKU, difficulty)) { it.copy(played = it.played + 1) }
-            _state.value = MurdokuState(
-                difficulty = difficulty,
-                size = g.size,
-                regions = g.regions,
-                regionNames = g.regionNames,
-                victimCell = g.victimCell,
-                victimPerson = g.victimPerson,
-                givens = g.givens,
-                clues = g.clues,
-                objects = g.objects,
-                walkable = g.walkable,
-                solution = g.solution,
-                values = g.givens,
-                marks = List(g.size * g.size) { 0 },
-                notes = List(g.size * g.size) { 0 },
-                names = g.names,
-                selectedCell = g.victimCell,
-                selectedPerson = (1..g.size).first { it != g.victimPerson },
-                isLoading = false,
-                message = MurdokuMessage.NewGame(difficulty)
-            )
-            save()
+            // TODO: Neuer Murdoku-Generator wird hier ein neues Rätsel erzeugen.
+            _state.update { it.copy(isLoading = false, message = MurdokuMessage.NewGame(difficulty)) }
         }
     }
 

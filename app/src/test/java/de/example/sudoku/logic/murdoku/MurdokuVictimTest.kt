@@ -85,10 +85,10 @@ class MurdokuVictimTest {
     }
 
     @Test
-    fun `personLabel ohne gesetztes Opfer - fortlaufende Buchstaben, O bleibt reserviert`() {
+    fun `personLabel ohne gesetztes Opfer - fortlaufende Buchstaben, V bleibt reserviert`() {
         assertEquals("A", personLabel(1, -1))
         assertEquals("E", personLabel(5, -1))
         assertEquals("N", personLabel(14, -1))
-        assertEquals("P", personLabel(15, -1))
+        assertEquals("O", personLabel(15, -1))
     }
 }

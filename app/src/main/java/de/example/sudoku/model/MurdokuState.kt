@@ -7,16 +7,16 @@ import de.example.sudoku.logic.murdoku.MurdokuRules
 /**
  * Murdoku: Personen-IDs laufen von 1 bis size. Eine davon ist das Opfer
  * ([MurdokuState.victimPerson]), die übrigen sind Verdächtige.
- * Anzeige als Buchstabe: Das Opfer ist immer "O", die Verdächtigen bekommen
- * fortlaufend A, B, C, ... (das "O" wird ausgelassen).
+ * Anzeige als Buchstabe: Das Opfer ist immer "V", die Verdächtigen bekommen
+ * fortlaufend A, B, C, ... (das "V" wird ausgelassen).
  */
 fun personLabel(person: Int, victimPerson: Int): String {
-    if (person == victimPerson) return "O"
+    if (person == victimPerson) return "V"
     var idx = person - 1
-    // victimPerson < 1 = Opfer noch nicht gesetzt: niemand wird übersprungen, „O“ bleibt reserviert.
+    // victimPerson < 1 = Opfer noch nicht gesetzt: niemand wird übersprungen, „V“ bleibt reserviert.
     if (victimPerson >= 1 && person > victimPerson) idx--
     var letter = 'A' + idx
-    if (letter >= 'O') letter += 1
+    if (letter >= 'V') letter += 1
     return letter.toString()
 }
 
@@ -49,6 +49,8 @@ data class MurdokuState(
     /** Zellen mit Objekt, die trotzdem betreten werden dürfen. */
     val walkable: List<Int> = emptyList(),
     val carpetFrames: List<Int> = emptyList(),
+    /** Frame-Variante pro Objekt-Zelle (room_objects_frame), -1 = keine; wählt die Kachel des Tisches. */
+    val objectFrames: List<Int> = emptyList(),
     val solution: List<Int> = emptyList(),
     val values: List<Int> = emptyList(),
     /** Bitmaske pro Feld: Bit p-1 gesetzt = Person p darf dort nicht stehen (✕-Markierung). */

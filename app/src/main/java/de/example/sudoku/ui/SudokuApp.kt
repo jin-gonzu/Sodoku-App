@@ -60,7 +60,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalSudokuColors.current
     val context = LocalContext.current
-    // Murdoku-Level (Layout/Optik) per JSON-Import aus den Assets – nur für die Debug-Ansichten.
+    // Murdoku-Level (Layout/Optik) per JSON-Import aus den Assets – Startziel der Level-Liste und Debug-Ansichten.
     val murdokuLevels = remember { MurdokuLevelJson.loadFromAssets(context) }
 
     // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
@@ -173,9 +173,13 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     MurdokuLevelSelect(
                         levels = murdokuLevels,
                         onLevelClick = { level ->
-                            // JSON-Level sind reine Layout-/Optik-Daten: Brett in der Debug-Ansicht öffnen.
-                            murdokuDebugLevel = murdokuLevels.indexOf(level)
-                            currentScreen = AppScreen.MURDOKU_DEBUG
+                            // Level aus der Liste starten: als neuen Murdoku-Fall laden und ins Spiel wechseln.
+                            gameKind = GameKind.MURDOKU
+                            vm.setLastKind(GameKind.MURDOKU.name)
+                            murdokuVm.loadLevel(level)
+                            noteMode = false
+                            murdokuTool = MurdokuTool.PLACE
+                            currentScreen = AppScreen.GAME
                         },
                         onGenerateClick = {
                             gameKind = GameKind.MURDOKU

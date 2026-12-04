@@ -56,19 +56,32 @@ fun MurdokuBoard(
     if (n == 0) return
 
     val context = LocalContext.current
+    // Teppich-Kacheln: Frame-ID (1..49) = Index in carpetTileDrawables; Index 0 -> null (keine Kachel).
     val carpetBmps = remember(context, state.objectColors) {
         val pair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
-        carpetFrameTiles.mapValues {
-            val bmp = BitmapFactory.decodeResource(context.resources, it.value)
-            (pair?.let { (_, c1) -> recolorSprite(bmp, c1) } ?: bmp).asImageBitmap()
+        carpetTileDrawables.map { res ->
+            if (res == 0) null
+            else {
+                val bmp = BitmapFactory.decodeResource(context.resources, res)
+                (pair?.let { (_, c1) -> recolorSprite(bmp, c1) } ?: bmp).asImageBitmap()
+            }
         }
     }
+    // Tisch-Kacheln: Frame-ID (1..49) = Index in tableTileDrawables; plus Fallback (einfacher Tisch).
     val tableBmps = remember(context, state.objectColors) {
         val color = state.objectColors[MurdokuObject.TABLE.ordinal + 1]?.first
-        tableTileDrawables.associateWith { res ->
-            val bmp = BitmapFactory.decodeResource(context.resources, res)
-            (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
+        tableTileDrawables.map { res ->
+            if (res == 0) null
+            else {
+                val bmp = BitmapFactory.decodeResource(context.resources, res)
+                (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
+            }
         }
+    }
+    val tableFallbackBmp = remember(context, state.objectColors) {
+        val bmp = BitmapFactory.decodeResource(context.resources, tableFallbackDrawable)
+        val color = state.objectColors[MurdokuObject.TABLE.ordinal + 1]?.first
+        (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
     }
     val textureBitmaps = remember(context) {
         regionTextures.map { BitmapFactory.decodeResource(context.resources, it).asImageBitmap() }
@@ -99,20 +112,18 @@ fun MurdokuBoard(
     val multiBitmaps = remember(context, multiGroups, state.objectColors) {
         multiGroups.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }
             .map { it.type }.distinct().associateWith { type ->
-            // Nur das Bett ist besonders: Es hat zwei Richtungs-Modelle.
-            // murdoku_obj_bed.png ist horizontal (Kopfende links); die vertikale
-            // Variante (Kopfende oben) entsteht durch Drehung um 90°.
+            // Nur das Bett ist besonders: Es hat zwei Richtungs-Modelle als eigene PNGs.
+            // obj_bed.png ist horizontal (Kopfende links), obj_bed_top.png vertikal (Kopfende oben).
             if (type == MurdokuObject.BED.ordinal + 1) {
                 val horizontalBmp = BitmapFactory.decodeResource(
-                    context.resources, R.drawable.murdoku_obj_bed
+                    context.resources, R.drawable.obj_bed
                 )
-                val matrix = android.graphics.Matrix().apply { postRotate(90f) }
-                val verticalBmp = android.graphics.Bitmap.createBitmap(
-                    horizontalBmp, 0, 0, horizontalBmp.width, horizontalBmp.height, matrix, true
+                val verticalBmp = BitmapFactory.decodeResource(
+                    context.resources, R.drawable.obj_bed_top
                 )
                 val pair = state.objectColors[type]
                 if (pair != null) {
-                    // Löcher bleiben transparent, damit der Hintergrund (bed_background) darunter durchscheint.
+                    // Löcher bleiben transparent, damit die zweite Ebene (obj_bed_02) darunter durchscheint.
                     recolorSprite(horizontalBmp, pair.first).asImageBitmap() to
                         recolorSprite(verticalBmp, pair.first).asImageBitmap()
                 } else {
@@ -128,22 +139,19 @@ fun MurdokuBoard(
         }
     }
 
-    // Bett-Hintergrund (murdoku_obj_bed_background.png): liegt im Original UNTER dem Bett-Sprite
-    // und wird mit der sekundären Objektfarbe (dunkle Ebene) eingefärbt, ohne JSON-Farbe original.
+    // Bett-Hintergrund (zweite Ebene obj_bed_02.png / obj_bed_top_02.png): liegt im Original UNTER
+    // dem Bett-Sprite und wird mit der sekundären Objektfarbe (dunkle Ebene) eingefärbt, ohne JSON-Farbe original.
     val bedBackgroundBmps = remember(context, state.objectColors) {
-        val base = BitmapFactory.decodeResource(context.resources, R.drawable.murdoku_obj_bed_background)
+        val base = BitmapFactory.decodeResource(context.resources, R.drawable.obj_bed_02)
+        val top = BitmapFactory.decodeResource(context.resources, R.drawable.obj_bed_top_02)
         val color = state.objectColors[MurdokuObject.BED.ordinal + 1]?.second
-        val matrix = android.graphics.Matrix().apply { postRotate(90f) }
-        val vertical = android.graphics.Bitmap.createBitmap(
-            base, 0, 0, base.width, base.height, matrix, true
-        )
         (if (color != null) recolorSprite(base, color) else base).asImageBitmap() to
-            (if (color != null) recolorSprite(vertical, color) else vertical).asImageBitmap()
+            (if (color != null) recolorSprite(top, color) else top).asImageBitmap()
     }
 
-    // Hintergründe der Ein-Zellen-Objekte (murdoku_obj_plant_background/shrub_background/chair_background.png): liegen im
-    // Original UNTER dem Basis-Sprite und werden mit der sekundären Objektfarbe eingefärbt (wie
-    // bed_background beim Bett), ohne JSON-Farbe original.
+    // Zweite Ebene der Ein-Zellen-Objekte (obj_plant_02/obj_shrub_02/obj_chair_02/...): liegt im
+    // Original UNTER dem Basis-Sprite und wird mit der sekundären Objektfarbe eingefärbt (wie
+    // obj_bed_02 beim Bett), ohne JSON-Farbe original.
     val objectBackgroundBmps = remember(context, state.objectColors) {
         singleObjectBackgrounds.mapValues { (type, res) ->
             val bmp = BitmapFactory.decodeResource(context.resources, res)
@@ -180,9 +188,9 @@ fun MurdokuBoard(
         }
         marked
     }
-    // X als PNG (murdoku_obj_x.png), Pop-Animation pro X: beim Erscheinen federt die Größe 0 -> 1 auf.
+    // X als PNG (obj_x.png), Pop-Animation pro X: beim Erscheinen federt die Größe 0 -> 1 auf.
     val xBmp = remember(context) {
-        BitmapFactory.decodeResource(context.resources, R.drawable.murdoku_obj_x).asImageBitmap()
+        BitmapFactory.decodeResource(context.resources, R.drawable.obj_x).asImageBitmap()
     }
     // Pop-Animation der X-Ebene: bei jeder Änderung der X-Menge 0 -> 1 federn.
     val xPop = remember { Animatable(0f) }
@@ -235,14 +243,15 @@ fun MurdokuBoard(
                 )
             }
 
-            // Teppiche: immer als PNG-Kachel (murdoku_obj_carpet_x), pro Zelle eine Kachel.
-            // Unbekannter Frame -> keine Kachel (kein Fallback auf eine andere Kachel).
+            // Teppiche: pro Zelle eine Kachel (obj_carpet_tile01..49), Frame = Index.
+            // Bei mehreren Teppich-Zellen zeichnet jede Zelle ihre Kante/Ecke -> durchgehender Teppich.
+            // Unbekannter Frame (-1) -> keine Kachel (kein Fallback auf eine andere Kachel).
             for (g in multiGroups) {
                 if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
                 if (g !in visibleMultiGroups) continue
                 for (i in g.cells) {
                     val frame = state.carpetFrames.getOrNull(i) ?: -1
-                    val bmp = carpetBmps[frame] ?: continue
+                    val bmp = carpetBmps.getOrNull(frame) ?: continue
                     val cx = (i % n) * cell
                     val cy = (i / n) * cell
                     drawImage(
@@ -316,7 +325,7 @@ fun MurdokuBoard(
         // Modell „nach unten".
         Canvas(Modifier.fillMaxSize()) {
             val cell = size.width / n
-            // X-Marken (PNG murdoku_obj_x.png) in Zeile/Spalte einer platzierten Person.
+            // X-Marken (PNG obj_x.png) in Zeile/Spalte einer platzierten Person.
             // Hier nur die Zellen NICHT begehbarer Mehrzellen-Objekte (z. B. Tisch), damit
             // das X UNTER dem Objektsprite liegt; alle anderen X zeichnen die Zellen selbst
             // (Ebene 4) ÜBER begehbaren Objekten (Bett, Stuhl) bzw. leerem Boden.
@@ -335,13 +344,14 @@ fun MurdokuBoard(
                     )
                 }
             }
-            // Tische: pro Zelle die passende Kachel (kein Stretch über die Gruppe).
-            // Genau 2 verbundene Zellen -> vertikal/horizontal, sonst table_single.
+            // Tische: pro Zelle die Kachel zu ihrem room_objects_frame (obj_table_tile01..49),
+            // kein Stretch über die Gruppe. Zellen ohne gültigen Frame -> einfacher Tisch (Fallback).
             for (g in multiGroups) {
                 if (g.type != MurdokuObject.TABLE.ordinal + 1) continue
                 if (g !in visibleMultiGroups) continue
                 for (i in g.cells) {
-                    val bmp = tableBmps[tableTileFor(i, g, n)] ?: continue
+                    val frame = state.objectFrames.getOrNull(i) ?: -1
+                    val bmp = tableBmps.getOrNull(frame) ?: tableFallbackBmp
                     val cx = (i % n) * cell
                     val cy = (i / n) * cell
                     drawImage(

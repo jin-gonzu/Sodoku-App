@@ -7,88 +7,183 @@ import de.example.sudoku.model.MurdokuObject
 /**
  * Boden-Texturen – eines pro Raum, theme-unabhängig immer gleich gezeichnet.
  */
-/** Frame-ID (carpet_objects_frame) zu Teppich-Kachel (nur murdoku_obj_carpet_x). Unbekannt/-1 -> keine Kachel, kein Fallback. */
-internal val carpetFrameTiles = mapOf(
-    0 to R.drawable.murdoku_obj_carpet_0,
-    1 to R.drawable.murdoku_obj_carpet_1,
-    7 to R.drawable.murdoku_obj_carpet_7,
-    13 to R.drawable.murdoku_obj_carpet_13,
-    43 to R.drawable.murdoku_obj_carpet_43
+/**
+ * Teppich-Kacheln: Frame-ID (carpet_objects_frame) ist zugleich der Index in diese Liste
+ * (Frame 1 -> obj_carpet_tile01 ... Frame 49 -> obj_carpet_tile49). Index 0 ist unbenutzt,
+ * -1/unbekannt -> keine Kachel, kein Fallback.
+ * Pro Zelle wird eine Kachel gezeichnet: Bei mehreren nebeneinanderliegenden Teppich-Zellen
+ * (2, 3, 6 ...) zeichnet jede Zelle anhand ihres Frames die passende Kante/Ecke/Innenfläche,
+ * sodass ein durchgehender Teppich entsteht.
+ */
+internal val carpetTileDrawables = listOf(
+    0, // Frame 0 existiert nicht
+    R.drawable.obj_carpet_tile01,
+    R.drawable.obj_carpet_tile02,
+    R.drawable.obj_carpet_tile03,
+    R.drawable.obj_carpet_tile04,
+    R.drawable.obj_carpet_tile05,
+    R.drawable.obj_carpet_tile06,
+    R.drawable.obj_carpet_tile07,
+    R.drawable.obj_carpet_tile08,
+    R.drawable.obj_carpet_tile09,
+    R.drawable.obj_carpet_tile10,
+    R.drawable.obj_carpet_tile11,
+    R.drawable.obj_carpet_tile12,
+    R.drawable.obj_carpet_tile13,
+    R.drawable.obj_carpet_tile14,
+    R.drawable.obj_carpet_tile15,
+    R.drawable.obj_carpet_tile16,
+    R.drawable.obj_carpet_tile17,
+    R.drawable.obj_carpet_tile18,
+    R.drawable.obj_carpet_tile19,
+    R.drawable.obj_carpet_tile20,
+    R.drawable.obj_carpet_tile21,
+    R.drawable.obj_carpet_tile22,
+    R.drawable.obj_carpet_tile23,
+    R.drawable.obj_carpet_tile24,
+    R.drawable.obj_carpet_tile25,
+    R.drawable.obj_carpet_tile26,
+    R.drawable.obj_carpet_tile27,
+    R.drawable.obj_carpet_tile28,
+    R.drawable.obj_carpet_tile29,
+    R.drawable.obj_carpet_tile30,
+    R.drawable.obj_carpet_tile31,
+    R.drawable.obj_carpet_tile32,
+    R.drawable.obj_carpet_tile33,
+    R.drawable.obj_carpet_tile34,
+    R.drawable.obj_carpet_tile35,
+    R.drawable.obj_carpet_tile36,
+    R.drawable.obj_carpet_tile37,
+    R.drawable.obj_carpet_tile38,
+    R.drawable.obj_carpet_tile39,
+    R.drawable.obj_carpet_tile40,
+    R.drawable.obj_carpet_tile41,
+    R.drawable.obj_carpet_tile42,
+    R.drawable.obj_carpet_tile43,
+    R.drawable.obj_carpet_tile44,
+    R.drawable.obj_carpet_tile45,
+    R.drawable.obj_carpet_tile46,
+    R.drawable.obj_carpet_tile47,
+    R.drawable.obj_carpet_tile48,
+    R.drawable.obj_carpet_tile49
 )
 
 /**
- * Tisch-Kacheln: einzeln, vertikal (oben/unten), horizontal (links/rechts).
- * Bei genau 2 verbundenen Tisch-Zellen wird pro Zelle die passende Kachel gewählt,
- * sonst überall murdoku_obj_table_single.
+ * Tisch-Kacheln: Frame-ID (room_objects_frame) ist zugleich der Index in diese Liste
+ * (Frame 1 -> obj_table_tile01 ... Frame 49 -> obj_table_tile49). Index 0 ist unbenutzt.
+ * Pro Zelle wird eine Kachel gezeichnet – bei einer Tisch-Gruppe aus mehreren Zellen
+ * (2, 3, 6 ...) zeichnet jede Zelle anhand ihres Frames die passende Kante/Ecke.
  */
 internal val tableTileDrawables = listOf(
-    R.drawable.murdoku_obj_table_single,
-    R.drawable.murdoku_obj_table_vertical_top,
-    R.drawable.murdoku_obj_table_vertical_bottom,
-    R.drawable.murdoku_obj_table_horizontal_left,
-    R.drawable.murdoku_obj_table_horizontal_right
+    0, // Frame 0 existiert nicht
+    R.drawable.obj_table_tile01,
+    R.drawable.obj_table_tile02,
+    R.drawable.obj_table_tile03,
+    R.drawable.obj_table_tile04,
+    R.drawable.obj_table_tile05,
+    R.drawable.obj_table_tile06,
+    R.drawable.obj_table_tile07,
+    R.drawable.obj_table_tile08,
+    R.drawable.obj_table_tile09,
+    R.drawable.obj_table_tile10,
+    R.drawable.obj_table_tile11,
+    R.drawable.obj_table_tile12,
+    R.drawable.obj_table_tile13,
+    R.drawable.obj_table_tile14,
+    R.drawable.obj_table_tile15,
+    R.drawable.obj_table_tile16,
+    R.drawable.obj_table_tile17,
+    R.drawable.obj_table_tile18,
+    R.drawable.obj_table_tile19,
+    R.drawable.obj_table_tile20,
+    R.drawable.obj_table_tile21,
+    R.drawable.obj_table_tile22,
+    R.drawable.obj_table_tile23,
+    R.drawable.obj_table_tile24,
+    R.drawable.obj_table_tile25,
+    R.drawable.obj_table_tile26,
+    R.drawable.obj_table_tile27,
+    R.drawable.obj_table_tile28,
+    R.drawable.obj_table_tile29,
+    R.drawable.obj_table_tile30,
+    R.drawable.obj_table_tile31,
+    R.drawable.obj_table_tile32,
+    R.drawable.obj_table_tile33,
+    R.drawable.obj_table_tile34,
+    R.drawable.obj_table_tile35,
+    R.drawable.obj_table_tile36,
+    R.drawable.obj_table_tile37,
+    R.drawable.obj_table_tile38,
+    R.drawable.obj_table_tile39,
+    R.drawable.obj_table_tile40,
+    R.drawable.obj_table_tile41,
+    R.drawable.obj_table_tile42,
+    R.drawable.obj_table_tile43,
+    R.drawable.obj_table_tile44,
+    R.drawable.obj_table_tile45,
+    R.drawable.obj_table_tile46,
+    R.drawable.obj_table_tile47,
+    R.drawable.obj_table_tile48,
+    R.drawable.obj_table_tile49
 )
 
-/** Tisch-Kachel für eine Zelle: bei genau 2-Tisch-Gruppe vertikal/horizontal passend, sonst einzeln. */
-internal fun tableTileFor(cell: Int, group: ObjectGroup, n: Int): Int {
-    val cells = group.cells
-    if (cells.size != 2) return R.drawable.murdoku_obj_table_single
-    val other = if (cells[0] == cell) cells[1] else cells[0]
-    return when {
-        cell % n == other % n -> // gleiche Spalte -> vertikal; größere Zellnr. = weiter unten
-            if (cell > other) R.drawable.murdoku_obj_table_vertical_bottom
-            else R.drawable.murdoku_obj_table_vertical_top
-        cell / n == other / n -> // gleiche Zeile -> horizontal; größere Zellnr. = weiter rechts
-            if (cell > other) R.drawable.murdoku_obj_table_horizontal_right
-            else R.drawable.murdoku_obj_table_horizontal_left
-        else -> R.drawable.murdoku_obj_table_single
-    }
-}
+/** Fallback für Tisch-Zellen ohne gültigen Frame (z. B. generierte Spiele ohne JSON): einfacher Tisch. */
+internal val tableFallbackDrawable = R.drawable.obj_table
 
 /**
- * Hintergrund-Sprites (murdoku_obj_*_background.png) der Objekte – Objekttyp (ordinal+1) → Drawable.
- * Wie bed_background beim Bett liegen sie im Original UNTER dem Basis-Sprite und werden mit der
- * sekundären Objektfarbe (Ebene 1) eingefärbt; das Basis-Sprite darüber mit der hellen Ebene 0.
+ * Zweite Sprite-Ebene (obj_*_02.png) der Objekte – Objekttyp (ordinal+1) → Drawable.
+ * Wie obj_bed_02 beim Bett liegen sie im Original UNTER dem Basis-Sprite (obj_*.png) und werden
+ * mit der sekundären Objektfarbe (Ebene 1) eingefärbt; das Basis-Sprite darüber mit der hellen Ebene 0.
  */
 internal val singleObjectBackgrounds = mapOf(
-    MurdokuObject.PLANT.ordinal + 1 to R.drawable.murdoku_obj_plant_background,
-    MurdokuObject.SHRUB.ordinal + 1 to R.drawable.murdoku_obj_shrub_background,
-    MurdokuObject.CHAIR.ordinal + 1 to R.drawable.murdoku_obj_chair_background
+    MurdokuObject.PLANT.ordinal + 1 to R.drawable.obj_plant_02,
+    MurdokuObject.SHRUB.ordinal + 1 to R.drawable.obj_shrub_02,
+    MurdokuObject.CHAIR.ordinal + 1 to R.drawable.obj_chair_02,
+    MurdokuObject.TV.ordinal + 1 to R.drawable.obj_tv_02,
+    MurdokuObject.SHELF.ordinal + 1 to R.drawable.obj_shelf_02,
+    MurdokuObject.OIL.ordinal + 1 to R.drawable.obj_puddle_02
 )
 
-/** Alle Boden-Texturen der Räume. */
+/** Alle Boden-Texturen der Räume (texture_floor_*.png). */
 internal val regionTextures = listOf(
-    R.drawable.murdoku_tex_woodentile,
-    R.drawable.murdoku_tex_brick_large,
-    R.drawable.murdoku_tex_squaretile,
-    R.drawable.murdoku_tex_diamond,
-    R.drawable.murdoku_tex_limestone,
-    R.drawable.murdoku_tex_minitiles,
-    R.drawable.murdoku_tex_grass,
-    R.drawable.murdoku_tex_sand,
-    R.drawable.murdoku_tex_rocks,
-    R.drawable.murdoku_tex_water,
-    R.drawable.murdoku_tex_bigwood,
-    R.drawable.murdoku_tex_bigdiamond,
-    R.drawable.murdoku_tex_smalltiles,
-    R.drawable.murdoku_tex_rich,
-    R.drawable.murdoku_tex_grass_tall,
-    R.drawable.murdoku_tex_woodentile_scrap
+    R.drawable.texture_floor_woodentile,
+    R.drawable.texture_floor_brick_large,
+    R.drawable.texture_floor_squaretile,
+    R.drawable.texture_floor_diamond,
+    R.drawable.texture_floor_limestone,
+    R.drawable.texture_floor_minitiles,
+    R.drawable.texture_floor_grass,
+    R.drawable.texture_floor_sand,
+    R.drawable.texture_floor_rocks,
+    R.drawable.texture_floor_water,
+    R.drawable.texture_floor_bigwood,
+    R.drawable.texture_floor_bigdiamond,
+    R.drawable.texture_floor_smalltiles,
+    R.drawable.texture_floor_rich,
+    R.drawable.texture_floor_grass_tall,
+    R.drawable.texture_floor_woodentile_scrap
 )
 
 /**
- * murdoku-Bodentextur-IDs (floor_type in der Level-JSON) → Index in [regionTextures].
- * Die IDs stammen aus dem Original-Katalog und stimmen nicht mit der List-Reihenfolge
- * überein (z. B. ist floor_type 10 das Gras). Unbekannte IDs fallen auf die ID selbst zurück.
+ * murdoku-Bodentextur-IDs (floor_type bzw. room_texture in der Level-JSON) → Index in
+ * [regionTextures]. Die IDs stammen aus dem Original-Katalog und stimmen nicht mit der
+ * List-Reihenfolge überein (z. B. ist floor_type 10 das Gras). Unbekannte IDs fallen auf
+ * 0 (Holz) zurück – nie auf die ID selbst (die wäre ein beliebiger Index).
+ * Die Zuordnung der übrigen IDs (6, 9, 16, 18) ist nach Raumnamen semantisch erschlossen
+ * (Driveway, Bathroom, Kitchen/Waiting Area, Garage) und gegen murdoku.com zu prüfen.
  */
 private val floorTypeToTextureIndex = mapOf(
-    0 to regionTextures.indexOf(R.drawable.murdoku_tex_woodentile),
-    1 to regionTextures.indexOf(R.drawable.murdoku_tex_squaretile),
-    10 to regionTextures.indexOf(R.drawable.murdoku_tex_grass)
+    0 to regionTextures.indexOf(R.drawable.texture_floor_woodentile),
+    1 to regionTextures.indexOf(R.drawable.texture_floor_squaretile),
+    6 to regionTextures.indexOf(R.drawable.texture_floor_limestone),   // Driveway (gepflastert)
+    9 to regionTextures.indexOf(R.drawable.texture_floor_minitiles),   // Bathroom (kleine Fliesen)
+    10 to regionTextures.indexOf(R.drawable.texture_floor_grass),
+    16 to regionTextures.indexOf(R.drawable.texture_floor_smalltiles), // Kitchen / Waiting Area
+    18 to regionTextures.indexOf(R.drawable.texture_floor_rocks)        // Garage (Beton/Stein)
 )
 
 internal fun textureIndexForFloorType(floorType: Int): Int =
-    floorTypeToTextureIndex[floorType] ?: floorType
+    floorTypeToTextureIndex[floorType] ?: 0
 
 /**
  * Feste Raum-Tönung – unabhängig vom App-Theme. Per Multiply-Blend auf die

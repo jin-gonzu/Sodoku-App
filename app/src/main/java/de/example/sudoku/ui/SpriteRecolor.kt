@@ -5,8 +5,8 @@ package de.example.sudoku.ui
  * Sprite-Weiß (242) ergibt exakt die volle Objektfarbe (deckend), dunklere Grautöne
  * ergeben dunklere Varianten derselben Farbe. Sehr dunkle Pixel (Luminanz < 60,
  * Outlines) und farbige Pixel bleiben original. Transparente Pixel (Alpha <= 40)
- * bleiben transparent – darunterliegende Ebenen (z. B. der Hintergrund
- * murdoku_obj_bed_background.png) scheinen durch.
+ * bleiben transparent – darunterliegende Ebenen (z. B. die zweite Ebene
+ * obj_bed_02.png) scheinen durch.
  */
 internal fun recolorSprite(
     src: android.graphics.Bitmap,

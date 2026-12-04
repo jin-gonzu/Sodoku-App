@@ -1,9 +1,12 @@
 package de.example.sudoku.logic.murdoku
 
+import de.example.sudoku.model.MurdokuMessage
+import de.example.sudoku.model.MurdokuState
+
 /**
  * Ein Murdoku-Level, per JSON-Import geladen (1:1-Schema von murdoku.com, siehe [MurdokuLevelJson]).
  * Enthält nur Layout und Optik – die Spiellogik (Vorgaben, Clues, Lösung, Opfer)
- * wird nicht aus der JSON gelesen, sondern per [MurdokuGenerator] erzeugt.
+ * wird nicht aus der JSON gelesen, sondern per Murdoku-Generator erzeugt.
  * Alle Listen sind zeilen-major (Index = Zeile * size + Spalte), Personen laufen 1..size.
  */
 data class BundledMurdokuLevel(
@@ -16,6 +19,8 @@ data class BundledMurdokuLevel(
     val objects: List<Int>,
     /** Frame-Variante pro Zelle (carpet_objects_frame), -1 = keine; siehe Mapping im Board. */
     val carpetFrames: List<Int> = emptyList(),
+    /** Frame-Variante pro Objekt-Zelle (room_objects_frame), -1 = keine; wählt die Kachel des Tisches. */
+    val objectFrames: List<Int> = emptyList(),
     /** Index pro Person (person-1) in R.array.murdoku_names. */
     val names: List<Int>,
     /** Original-Clues als Freitext pro Person (Index person-1), 1:1 von der Quelle übernommen. */
@@ -37,4 +42,35 @@ data class BundledMurdokuLevel(
     val regionEdgeColors: List<Long> = emptyList(),
     /** Objekt-Farben aus der JSON: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap()
+)
+
+/**
+ * Baut den Spielzustand aus einem gebündelten Level: Layout und Optik 1:1 übernommen,
+ * Brett leer (die JSON enthält keine Vorgaben/Lösung – die Spiellogik wird separat erzeugt).
+ */
+fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
+    size = size,
+    regions = regions,
+    regionNames = regionNames,
+    objects = objects,
+    carpetFrames = carpetFrames,
+    objectFrames = objectFrames,
+    givens = List(size * size) { 0 },
+    solution = List(size * size) { 0 },
+    values = List(size * size) { 0 },
+    marks = List(size * size) { 0 },
+    notes = List(size * size) { 0 },
+    names = names,
+    isLoading = false,
+    message = MurdokuMessage.LevelLoaded(title),
+    levelTitle = title,
+    customClueTexts = clueTexts,
+    solutionHints = solutionHints,
+    regionFloorTypes = regionFloorTypes,
+    regionFillColors = regionFillColors,
+    regionEdgeColors = regionEdgeColors,
+    objectColors = objectColors,
+    personNames = personNames,
+    roomNames = roomNames,
+    roomLabelPositions = roomLabelPositions
 )

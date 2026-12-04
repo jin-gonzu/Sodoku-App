@@ -41,14 +41,22 @@ object MurdokuLevelJson {
     }
 
 
-    /** murdoku-Sprite-ID → unser Objekttyp (ordinal + 1). Aus dem 1:1-Abgleich mit „24-Hour Delivery“. */
+    /**
+     * murdoku-Sprite-ID → unser Objekttyp (ordinal + 1). Aus dem 1:1-Abgleich mit
+     * „24-Hour Delivery“; 3 (TV) und 13 (Regal) per Hinweistext-Abgleich in
+     * „Netflix and Kill“ verifiziert („beside the TV: R4 C6“, „beside a shelf: R6 C4“).
+     */
     private val SPRITE_IDS: Map<Int, MurdokuObject> = mapOf(
         1 to MurdokuObject.PLANT,
         2 to MurdokuObject.CHAIR,
+        3 to MurdokuObject.TV,
         4 to MurdokuObject.TABLE,
         6 to MurdokuObject.BED,
+        13 to MurdokuObject.SHELF,
+        22 to MurdokuObject.CAR,
         37 to MurdokuObject.SHRUB,
-        42 to MurdokuObject.BOX
+        42 to MurdokuObject.BOX,
+        138 to MurdokuObject.OIL
     )
 
     /** Teppich-ID in der carpet_objects-Ebene. */
@@ -81,22 +89,29 @@ object MurdokuLevelJson {
         val props = root.section("PROPERTIES")
         val chars = root.section("CHARACTERS")
         // Zwei JSON-Varianten: neu mit GRID-Block, alt mit allen Grid-Keys im CHARACTERS-Block.
+        // Achtung: Die Key-Reihenfolge ist je Format verschieden – neu _{spalte}_{zeile},
+        // alt _{zeile}_{spalte} (verifiziert an Car Repair: Stuhl laut Hinweis in R1 C2).
+        val oldFormat = root.sectionOrNull("GRID") == null
         val grid = root.sectionOrNull("GRID") ?: chars
 
         val size = grid.intOrNull("grid_w") ?: props.int("grid_w").also { require(it > 0) { "grid_w ungültig" } }
         val cells = size * size
 
-        // --- Layout (transponiert: Keys sind _{spalte}_{zeile}) ---
+        // --- Layout (neu: Keys _{spalte}_{zeile}; altes Format wird transponiert) ---
         val regions = IntArray(cells)
         val objects = IntArray(cells)
         val carpetFrames = IntArray(cells) { -1 }
+        val objectFrames = IntArray(cells) { -1 }
         for (c in 0 until size) {
             for (r in 0 until size) {
                 val i = r * size + c
-                regions[i] = grid.int("room_code_${c}_$r")
-                val objId = grid.intOrNull("room_objects_${c}_$r") ?: 0
-                val carpetId = grid.intOrNull("carpet_objects_${c}_$r") ?: 0
-                carpetFrames[i] = grid.intOrNull("carpet_objects_frame_${c}_$r") ?: -1
+                val k1 = if (oldFormat) r else c
+                val k2 = if (oldFormat) c else r
+                regions[i] = grid.int("room_code_${k1}_$k2")
+                val objId = grid.intOrNull("room_objects_${k1}_$k2") ?: 0
+                val carpetId = grid.intOrNull("carpet_objects_${k1}_$k2") ?: 0
+                carpetFrames[i] = grid.intOrNull("carpet_objects_frame_${k1}_$k2") ?: -1
+                objectFrames[i] = grid.intOrNull("room_objects_frame_${k1}_$k2") ?: -1
                 objects[i] = when {
                     objId != 0 -> spriteToType(objId)
                     carpetId != 0 -> MurdokuObject.CARPET.ordinal + 1
@@ -105,17 +120,33 @@ object MurdokuLevelJson {
             }
         }
 
-        // Sprite 6 = horizontales Bett: Ankerzelle + rechte Nachbarzelle derselben Zeile.
+        // 2-Zellen-Objekte mit Anker-Sprite (Bett = Sprite 6, Auto = Sprite 22): immer genau
+        // 2 Zellen – Ankerzelle + eine Nachbarzelle, horizontal nach rechts, hilfsweise vertikal
+        // nach unten. Die belegte zweite Zelle darf nicht selbst zum Anker werden, sonst spreizt
+        // das Objekt über alle freien Zellen der Zeile.
+        val twoCellTypes = setOf(MurdokuObject.BED.ordinal + 1, MurdokuObject.CAR.ordinal + 1)
+        val covered = BooleanArray(cells)
         for (i in objects.indices) {
-            if (objects[i] == MurdokuObject.BED.ordinal + 1 && i % size < size - 1 && objects[i + 1] == 0) {
-                objects[i + 1] = MurdokuObject.BED.ordinal + 1
+            if (objects[i] !in twoCellTypes || covered[i]) continue
+            val r = i / size
+            val c = i % size
+            val second = when {
+                c < size - 1 && objects[i + 1] == 0 -> i + 1
+                r < size - 1 && objects[i + size] == 0 -> i + size
+                else -> -1
+            }
+            if (second >= 0) {
+                objects[second] = objects[i]
+                covered[i] = true
+                covered[second] = true
             }
         }
 
         // --- Optik pro Raum ---
         val regionIds = regions.distinct()
         val maxRegion = maxRegionIndex(regions)
-        val floorTypes = regionIds.associateWith { grid.intOrNull("floor_type_$it") ?: 0 }
+        // Neue Variante: floor_type_{i} im GRID-Block; alte Variante: room_texture_{i} in CHARACTERS.
+        val floorTypes = regionIds.associateWith { grid.intOrNull("floor_type_$it") ?: grid.intOrNull("room_texture_$it") ?: 0 }
         // sat ist gekreuzt zugewiesen: sat_1 -> color_0 (Basis), sat_0 -> color_1 (Textur)
         val fillColors = regionIds.associateWith { id ->
             grid.longOrNull("room_color_0_$id")?.let { raw ->
@@ -147,12 +178,13 @@ object MurdokuLevelJson {
                     else -> spriteToType(sid)
                 }
                 val c0 = objSection.longOrNull("obj_color_0_$sid")?.let(::bgrToRgb)
-                    ?: objSection.hexColorOrNull("obj_color_base_$sid") ?: continue
+                    ?: objSection.hexColorOrNull("obj_color_base_$sid")
+                    ?: objSection.hexColorOrNull("obj_color_overlay_$sid") ?: continue
                 val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb)
                     ?: objSection.hexColorOrNull("obj_color_overlay_$sid") ?: c0
-                // Bett, Stuhl, Pflanze und Strauch: Ebenen vertauscht – hell (Kissen/Blätter,
-                // weiß im Sprite) nimmt c1, dunkel (Rahmen/Schattierung) nimmt c0.
-                objectColors[type] = if (type == MurdokuObject.BED.ordinal + 1 || type == MurdokuObject.CHAIR.ordinal + 1 || type == MurdokuObject.PLANT.ordinal + 1 || type == MurdokuObject.SHRUB.ordinal + 1) c1 to c0 else c0 to c1
+                // Bett, Auto, Stuhl, Pflanze, Strauch und Regal: Ebenen vertauscht – hell (Kissen/
+                // Autokarosserie/Blätter/Regalboden, weiß im Sprite) nimmt c1, dunkel nimmt c0.
+                objectColors[type] = if (type == MurdokuObject.BED.ordinal + 1 || type == MurdokuObject.CAR.ordinal + 1 || type == MurdokuObject.CHAIR.ordinal + 1 || type == MurdokuObject.PLANT.ordinal + 1 || type == MurdokuObject.SHRUB.ordinal + 1 || type == MurdokuObject.SHELF.ordinal + 1) c1 to c0 else c0 to c1
             }
         }
         val roomNames = (0..maxRegion).map { i ->
@@ -210,6 +242,7 @@ object MurdokuLevelJson {
             regionNames = List(maxRegionIndex(regions) + 1) { 0 },
             objects = objects.toList(),
             carpetFrames = carpetFrames.toList(),
+            objectFrames = objectFrames.toList(),
             names = emptyList(), // JSON-Level führen Eigennamen in personNames
             personNames = charNames,
             roomNames = roomNames,

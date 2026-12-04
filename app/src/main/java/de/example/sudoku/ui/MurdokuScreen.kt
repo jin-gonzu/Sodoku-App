@@ -226,27 +226,10 @@ fun MurdokuContent(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-            // Meldung
-            Text(
-                s.message.asString(s.victimPerson),
-                color = if (s.message.isError) Color(0xFFB5473C) else Color(0xFF444442),
-                fontSize = 13.sp
-            )
-            Spacer(Modifier.height(12.dp))
-
             // Originale Lösungsschritte (z. B. player hints von murdoku.com), aufklappbar
-            if (s.solutionHints.isNotEmpty()) {
-                OutlinedButton(
-                    onClick = { showSolutionHints = !showSolutionHints },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        stringResource(if (showSolutionHints) R.string.murdoku_solution_hints_hide else R.string.murdoku_solution_hints_show),
-                        fontSize = 13.sp
-                    )
-                }
-                if (showSolutionHints) {
-                    Spacer(Modifier.height(6.dp))
+            // (der Umschalt-Button mit „?“ sitzt unten in der Aktionsleiste neben PRÜFEN)
+            if (s.solutionHints.isNotEmpty() && showSolutionHints) {
+                Spacer(Modifier.height(6.dp))
                     Card(Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Color(0xFFDDDDD8))) {
                         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                             Text(
@@ -260,8 +243,7 @@ fun MurdokuContent(
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
-                }
+                Spacer(Modifier.height(12.dp))
             }
 
         // Opfer-Karte
@@ -273,7 +255,7 @@ fun MurdokuContent(
                 color = Color(0xFF1F1F1F)
             )
             Spacer(Modifier.height(4.dp))
-            // Opfer-Person ist bekannt (Karte mit „O“); ob sie schon positioniert ist,
+            // Opfer-Person ist bekannt (Karte mit „V“); ob sie schon positioniert ist,
             // zeigt der Brett-Zustand. Klick wählt das Opfer zum Platzieren aus.
             if (s.victimPerson in 1..s.size) {
                 SuspectCard(
@@ -290,20 +272,10 @@ fun MurdokuContent(
                         onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus
                     }
                 )
-            } else {
-                SuspectCard(
-                    label = "?",
-                    name = stringResource(R.string.murdoku_victim_unknown),
-                    isVictim = true,
-                    isSelected = false,
-                    isPlaced = false,
-                    clueTexts = listOf(stringResource(R.string.murdoku_victim_unknown_hint)),
-                    onClick = {}
-                )
             }
             Spacer(Modifier.height(8.dp))
-            // Verdächtigen-Karten: Name, Buchstabe, Hinweise, Status; Klick wählt die Person aus
-            s.suspects.forEach { person ->
+            // Verdächtigen-Karten: alphabetisch nach Name sortiert; Klick wählt die Person aus
+            s.suspects.sortedBy { nameOf(it) }.forEach { person ->
                 val placed = s.values.contains(person)
                 SuspectCard(
                     label = personLabel(person, s.victimPerson),
@@ -344,7 +316,7 @@ fun MurdokuContent(
                     onClick = { onToolChange(if (tool == MurdokuTool.MARK) MurdokuTool.PLACE else MurdokuTool.MARK) }
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.murdoku_obj_x),
+                        painter = painterResource(R.drawable.obj_x),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp)
                     )
@@ -357,7 +329,7 @@ fun MurdokuContent(
                     onClick = { onToolChange(if (tool == MurdokuTool.ERASE) MurdokuTool.PLACE else MurdokuTool.ERASE) }
                 ) {
                     Image(
-                        painter = painterResource(R.drawable.murdoku_obj_eraser),
+                        painter = painterResource(R.drawable.obj_eraser),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp)
                     )
@@ -381,6 +353,18 @@ fun MurdokuContent(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(stringResource(R.string.btn_check), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                if (s.solutionHints.isNotEmpty()) {
+                    MurdokuActionButton(
+                        container = if (showSolutionHints) Color(0xFF9E9E9E) else Color(0xFFE0E0E0),
+                        contentColor = Color(0xFF1F1F1F),
+                        enabled = actionEnabled,
+                        contentDescription = stringResource(if (showSolutionHints) R.string.murdoku_solution_hints_hide else R.string.murdoku_solution_hints_show),
+                        onClick = { runOther { showSolutionHints = !showSolutionHints } }
+                    ) {
+                        // Fragezeichen als Text – das neue PNG-Set enthält kein obj_question.
+                        Text("?", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
     }

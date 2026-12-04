@@ -89,9 +89,9 @@ internal fun murdokuMultiGroups(state: MurdokuState): List<ObjectGroup> {
 /** Eine Objekt-Ebene in Zeichenreihenfolge: Teppiche, Mehrzellen-Objekte, Ein-Zellen-Objekte (+ deren Hintergründe). */
 internal sealed interface ObjectLayer {
     data class Multi(val group: ObjectGroup) : ObjectLayer
-    /** Bett-Hintergrund (murdoku_obj_bed_background.png) – liegt im Original unter dem Bett-Sprite. */
+    /** Bett-Hintergrund (obj_bed_02.png / obj_bed_top_02.png) – liegt im Original unter dem Bett-Sprite. */
     data class BedBackground(val group: ObjectGroup) : ObjectLayer
-    /** Hintergrund eines Ein-Zellen-Objekts (murdoku_obj_*_background.png) – liegt unter dem Basis-Sprite. */
+    /** Zweite Ebene eines Ein-Zellen-Objekts (obj_*_02.png) – liegt unter dem Basis-Sprite. */
     data class Background(val cell: Int) : ObjectLayer
     data class Single(val cell: Int) : ObjectLayer
 
@@ -123,13 +123,13 @@ internal fun murdokuObjectLayers(state: MurdokuState): List<ObjectLayer> {
     val n = state.size
     val singles = (0 until n * n).filter { state.objects.getOrElse(it) { 0 } != 0 && it !in multiCells }
     val carpets = multi.filter { it.type == MurdokuObject.CARPET.ordinal + 1 }.map { ObjectLayer.Multi(it) }
-    // Das Bett hat zwei Ebenen: zuerst der Hintergrund (bed_background), dann das Basis-Sprite darüber.
+    // Das Bett hat zwei Ebenen: zuerst obj_bed_02/obj_bed_top_02, dann das Basis-Sprite darüber.
     val others = multi.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }.flatMap { g ->
         if (g.type == MurdokuObject.BED.ordinal + 1) listOf(ObjectLayer.BedBackground(g), ObjectLayer.Multi(g))
         else listOf(ObjectLayer.Multi(g))
     }
-    // Ein-Zellen-Objekte mit Hintergrund-Sprite (plant_background/shrub_background/chair_background) haben ebenfalls
-    // zwei Ebenen: zuerst der Hintergrund, dann das Basis-Sprite darüber – wie beim Bett.
+    // Ein-Zellen-Objekte mit zweiter Ebene (obj_plant_02/obj_shrub_02/obj_chair_02/...) haben ebenfalls
+    // zwei Ebenen: zuerst die _02-Ebene, dann das Basis-Sprite darüber – wie beim Bett.
     return carpets + others + singles.flatMap { cell ->
         val type = state.objects.getOrElse(cell) { 0 }
         if (type in singleObjectBackgrounds) listOf(ObjectLayer.Background(cell), ObjectLayer.Single(cell))

@@ -122,8 +122,6 @@
     <string name="murdoku_win_culprit">Der Täter ist %1$s (%2$s) – allein mit dem Opfer in: %3$s.</string>
     <string name="murdoku_suspects_title">Verdächtige</string>
     <string name="murdoku_victim_card">Opfer: %1$s (%2$s)</string>
-    <string name="murdoku_victim_unknown">Opfer noch unbekannt</string>
-    <string name="murdoku_victim_unknown_hint">Halte ein Feld gedrückt, um die Person auf diesem Feld als Opfer zu markieren.</string>
     <string name="murdoku_status_placed">platziert</string>
     <string name="murdoku_clue_in_row">%1$s steht in Zeile %2$d.</string>
     <string name="murdoku_clue_in_col">%1$s steht in Spalte %2$d.</string>
@@ -179,6 +177,8 @@
     <string name="murdoku_obj_crate">Kiste</string>
     <string name="murdoku_obj_box">Box</string>
     <string name="murdoku_obj_carpet">Teppich</string>
+    <string name="murdoku_obj_car">Auto</string>
+    <string name="murdoku_obj_oil">Ölspur</string>
     <string name="murdoku_cd_cell_person">Zeile %1$d, Spalte %2$d, Person %3$s</string>
     <string name="murdoku_cd_cell_victim">Zeile %1$d, Spalte %2$d, das Opfer</string>
     <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>

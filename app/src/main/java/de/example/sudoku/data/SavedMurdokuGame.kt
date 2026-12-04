@@ -49,6 +49,7 @@ data class SavedMurdokuGame(
     val regionFillColors: List<Long> = emptyList(),
     val regionEdgeColors: List<Long> = emptyList(),
     val carpetFrames: List<Int> = emptyList(),
+    val objectFrames: List<Int> = emptyList(),
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
     val personNames: List<String> = emptyList(),
     val roomNames: List<String> = emptyList(),
@@ -108,6 +109,7 @@ data class SavedMurdokuGame(
             regionFillColors = regionFillColors,
             regionEdgeColors = regionEdgeColors,
             carpetFrames = carpetFrames,
+            objectFrames = objectFrames,
             objectColors = objectColors,
             personNames = personNames,
             roomNames = roomNames,
@@ -145,6 +147,7 @@ data class SavedMurdokuGame(
             regionFillColors = s.regionFillColors,
             regionEdgeColors = s.regionEdgeColors,
             carpetFrames = s.carpetFrames,
+            objectFrames = s.objectFrames,
             objectColors = s.objectColors,
             personNames = s.personNames,
             roomNames = s.roomNames

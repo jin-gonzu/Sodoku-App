@@ -76,7 +76,7 @@ internal fun MurdokuCell(
     noteMask: Int,
     suppressObjectSprite: Boolean,
     objectBmp: androidx.compose.ui.graphics.ImageBitmap?,
-    /** Hintergrund (murdoku_obj_*_background.png, mit sekundärer Objektfarbe gefärbt) unter dem Objekt-Sprite, sonst null. */
+    /** Zweite Ebene (obj_*_02.png, mit sekundärer Objektfarbe gefärbt) unter dem Objekt-Sprite, sonst null. */
     objectBackgroundBmp: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** X-Markierung zeichnen (Zelle in Zeile/Spalte einer platzierten Person). */
     showX: Boolean = false,
@@ -136,7 +136,7 @@ internal fun MurdokuCell(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Hintergrund-Sprite (murdoku_obj_*_background.png) zeichnet die Zelle UNTER dem Objekt-Sprite
+        // Zweite Ebene (obj_*_02.png) zeichnet die Zelle UNTER dem Objekt-Sprite
         // (gleiches Ziel-Rechteck, da gleiche Seitenverhältnisse), mit sekundärer Objektfarbe gefärbt.
         if (objectBackgroundBmp != null) {
             Image(
@@ -173,7 +173,7 @@ internal fun MurdokuCell(
         }
         if (person != 0 || isVictim) {
             // Nur der Buchstabe: transparenter Hintergrund, schwarze Kontur,
-            // Füllfarbe = Avatar-/Kartenfarbe des Suspects (Opfer „O“ in Rot).
+            // Füllfarbe = Avatar-/Kartenfarbe des Suspects (Opfer „V“ in Rot).
             val label = personLabel(if (person != 0) person else victimPerson, victimPerson)
             val letterColor = personAvatarColor(label, isVictim)
             val fontSp = (30 - size).coerceIn(11, 24).sp
