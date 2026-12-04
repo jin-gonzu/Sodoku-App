@@ -5,6 +5,7 @@ import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
+import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.Serializable
 
 /** Serialisierbarer Murdoku-Spielstand (eigenes Spiel, eigene Schlüssel). */
@@ -90,7 +91,8 @@ data class SavedMurdokuGame(
             givens = givens,
             clues = clues,
             objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
-            walkable = walkable,
+            // Alte Spielstände haben walkable leer persistiert – aus den Objekten neu ableiten.
+            walkable = walkable.ifEmpty { walkableCellsOf(objects) },
             solution = solution,
             values = values,
             marks = if (marks.isEmpty()) List(cells) { 0 } else marks,

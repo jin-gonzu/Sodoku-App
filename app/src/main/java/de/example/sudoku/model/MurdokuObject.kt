@@ -50,5 +50,8 @@ enum class MurdokuObject(
     // Auto: immer 2 Zellen horizontal (Anker + rechte Nachbarzelle, wie das Bett), begehbar.
     CAR(R.string.murdoku_obj_car, R.drawable.obj_car, true, 2, 2),
     // Ölspur: einzellig, begehbar (Person steht „on an oil slick“); Sprite im neuen PNG-Set: obj_puddle.
-    OIL(R.string.murdoku_obj_oil, R.drawable.obj_puddle, true, 1, 1)
+    OIL(R.string.murdoku_obj_oil, R.drawable.obj_puddle, true, 1, 1),
+    // Baum: einzellig, nicht begehbar; Sprite-ID 10 im offiziellen Katalog (obj_tree).
+    // hinten angefügt, damit die Ordinal-Werte bestehender Spielstände stabil bleiben
+    TREE(R.string.murdoku_obj_tree, R.drawable.obj_tree, false, 1, 1)
 }

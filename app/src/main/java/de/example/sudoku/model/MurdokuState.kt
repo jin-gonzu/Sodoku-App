@@ -91,6 +91,7 @@ data class MurdokuState(
     /** Objekt-Farben: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap()
 ) {
+
     val cellCount: Int get() = size * size
 
     /** Verdächtige = alle Personen außer dem Opfer (Opfer noch ungesetzt: alle). */
@@ -162,3 +163,7 @@ data class MurdokuState(
             givens.getOrElse(index) { 0 } == 0 && !isBlocked(index) &&
             values.getOrElse(index) { 0 } == 0
 }
+
+/** Zellen mit begehbarem Objekt (Bett, Stuhl, Teppich, Auto, Ölspur) – dort darf eine Person stehen. */
+fun walkableCellsOf(objects: List<Int>): List<Int> =
+    objects.withIndex().filter { (_, o) -> o != 0 && MurdokuObject.entries[o - 1].walkable }.map { it.index }

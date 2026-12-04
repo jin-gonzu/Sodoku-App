@@ -14,6 +14,10 @@
     <string name="cd_home">Startseite</string>
     <string name="murdoku_levels_title">Murdoku – Level wählen</string>
     <string name="murdoku_level_generate">Eigenes Level generieren</string>
+    <string name="murdoku_diff_all">Alle</string>
+    <string name="murdoku_diff_very_easy">Sehr leicht</string>
+    <string name="murdoku_diff_expert">Experte</string>
+    <string name="murdoku_diff_uncategorized">Sonstige</string>
     <string name="label_level_murdoku">Level: %1$s · %2$s · %3$dx%3$d</string>
     <string name="murdoku_solution_hints_show">Lösungsschritte anzeigen</string>
     <string name="murdoku_solution_hints_hide">Lösungsschritte ausblenden</string>
@@ -179,6 +183,7 @@
     <string name="murdoku_obj_carpet">Teppich</string>
     <string name="murdoku_obj_car">Auto</string>
     <string name="murdoku_obj_oil">Ölspur</string>
+    <string name="murdoku_obj_tree">Baum</string>
     <string name="murdoku_cd_cell_person">Zeile %1$d, Spalte %2$d, Person %3$s</string>
     <string name="murdoku_cd_cell_victim">Zeile %1$d, Spalte %2$d, das Opfer</string>
     <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>

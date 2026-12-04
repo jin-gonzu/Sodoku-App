@@ -42,9 +42,10 @@ object MurdokuLevelJson {
 
 
     /**
-     * murdoku-Sprite-ID → unser Objekttyp (ordinal + 1). Aus dem 1:1-Abgleich mit
-     * „24-Hour Delivery“; 3 (TV) und 13 (Regal) per Hinweistext-Abgleich in
-     * „Netflix and Kill“ verifiziert („beside the TV: R4 C6“, „beside a shelf: R6 C4“).
+     * murdoku-Sprite-ID → unser Objekttyp (ordinal + 1). Abgeglichen mit dem offiziellen
+     * Asset-Katalog (asset-library/objects.json: 7 = Bett obj_bed_top, 10 = Baum obj_tree,
+     * 21/22 = Auto obj_car/obj_car_reverse, 34 = Pfütze obj_puddle); 3 (TV) und 13 (Regal)
+     * zusätzlich per Hinweistext in „Netflix and Kill“ verifiziert.
      */
     private val SPRITE_IDS: Map<Int, MurdokuObject> = mapOf(
         1 to MurdokuObject.PLANT,
@@ -52,8 +53,12 @@ object MurdokuLevelJson {
         3 to MurdokuObject.TV,
         4 to MurdokuObject.TABLE,
         6 to MurdokuObject.BED,
+        7 to MurdokuObject.BED,   // Bett andere Ausrichtung (obj_bed_top)
+        10 to MurdokuObject.TREE,
         13 to MurdokuObject.SHELF,
-        22 to MurdokuObject.CAR,
+        21 to MurdokuObject.CAR,  // Auto (obj_car)
+        22 to MurdokuObject.CAR,  // Auto gedreht (obj_car_reverse)
+        34 to MurdokuObject.OIL,  // Pfütze (obj_puddle, wie 138)
         37 to MurdokuObject.SHRUB,
         42 to MurdokuObject.BOX,
         138 to MurdokuObject.OIL
@@ -65,19 +70,32 @@ object MurdokuLevelJson {
     class LevelFormatException(message: String) : Exception(message)
 
     /**
-     * Lädt alle Level-JSONs aus den Assets (Verzeichnis „levels“, Dateien mit
-     * Endung „.json“), nach Dateiname sortiert. Ungültige Dateien werden übersprungen.
+     * Lädt alle Level-JSONs aus den Assets (Verzeichnis „levels“ inkl. Unterordnern –
+     * pro Unterordner eine Schwierigkeitsstufe, z. B. „levels/easy/…json“).
+     * Sortiert nach Schwierigkeit (siehe [BundledMurdokuLevel.DIFFICULTY_ORDER]), dann Titel.
+     * Ungültige Dateien werden übersprungen.
      */
     fun loadFromAssets(context: android.content.Context): List<BundledMurdokuLevel> {
-        val names = context.assets.list("levels")
-            ?.filter { it.endsWith(".json") }
-            ?.sorted()
-            .orEmpty()
-        return names.mapNotNull { name ->
-            runCatching {
-                parse(context.assets.open("levels/$name").bufferedReader().use { it.readText() })
-            }.getOrNull()
+        fun collect(path: String, difficulty: String): List<Pair<String, String>> {
+            val entries = context.assets.list(path).orEmpty()
+            return entries.flatMap { name ->
+                val child = "$path/$name"
+                // Erst auf .json prüfen: list() liefert für Dateien je nach Android-Version
+                // ein leeres Array statt null – sonst landet jede Datei in der Rekursion.
+                if (name.endsWith(".json")) listOf(child to difficulty)
+                else if (context.assets.list(child) != null) collect(child, name) // Unterordner = Schwierigkeit
+                else emptyList()
+            }
         }
+        val order = BundledMurdokuLevel.DIFFICULTY_ORDER
+        return collect("levels", BundledMurdokuLevel.UNCATEGORIZED)
+            .mapNotNull { (path, difficulty) ->
+                runCatching {
+                    parse(context.assets.open(path).bufferedReader().use { it.readText() })
+                        .copy(difficulty = difficulty)
+                }.getOrNull()
+            }
+            .sortedWith(compareBy({ order.indexOf(it.difficulty).let { i -> if (i < 0) order.size else i } }, { it.title }))
     }
 
     /**

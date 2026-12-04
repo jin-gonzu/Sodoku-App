@@ -1,17 +1,25 @@
 package de.example.sudoku.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +93,14 @@ fun MurdokuLevelSelect(
     generateEnabled: Boolean = false
 ) {
     val colors = LocalSudokuColors.current
+    // Schwierigkeits-Filter: null = alle Level. Vorhandene Stufen in fester Reihenfolge.
+    var selectedDifficulty by remember { mutableStateOf<String?>(null) }
+    val difficulties = remember(levels) {
+        BundledMurdokuLevel.DIFFICULTY_ORDER.filter { d -> levels.any { it.difficulty == d } }
+    }
+    val visibleLevels = remember(levels, selectedDifficulty) {
+        levels.filter { selectedDifficulty == null || it.difficulty == selectedDifficulty }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.murdoku_levels_title),
@@ -92,7 +108,21 @@ fun MurdokuLevelSelect(
             fontWeight = FontWeight.SemiBold,
             color = colors.title
         )
-        levels.forEach { level ->
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            DifficultyChip(label = stringResource(R.string.murdoku_diff_all), selected = selectedDifficulty == null) {
+                selectedDifficulty = null
+            }
+            difficulties.forEach { d ->
+                DifficultyChip(
+                    label = stringResource(difficultyLabelRes(d)),
+                    selected = selectedDifficulty == d
+                ) { selectedDifficulty = if (selectedDifficulty == d) null else d }
+            }
+        }
+        visibleLevels.forEach { level ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -101,7 +131,11 @@ fun MurdokuLevelSelect(
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
-                    Text("${level.size}×${level.size}", fontSize = 13.sp, color = colors.info)
+                    Text(
+                        "${level.size}×${level.size} · ${stringResource(difficultyLabelRes(level.difficulty))}",
+                        fontSize = 13.sp,
+                        color = colors.info
+                    )
                 }
             }
         }
@@ -115,4 +149,20 @@ fun MurdokuLevelSelect(
             Text("Objekt-Debug")
         }
     }
+}
+
+/** Schwierigkeits-Label pro Asset-Unterordner. */
+@androidx.annotation.StringRes
+private fun difficultyLabelRes(difficulty: String): Int = when (difficulty) {
+    "very-easy" -> R.string.murdoku_diff_very_easy
+    "easy" -> R.string.diff_easy
+    "medium" -> R.string.diff_medium
+    "hard" -> R.string.diff_hard
+    "expert" -> R.string.murdoku_diff_expert
+    else -> R.string.murdoku_diff_uncategorized
+}
+
+@Composable
+private fun DifficultyChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(selected = selected, onClick = onClick, label = { Text(label, fontSize = 13.sp) })
 }

@@ -36,6 +36,22 @@ class MurdokuLevelsTest {
     }
 
     @Test
+    fun `toState leitet begehbare Zellen aus den Objekten ab - Bett Stuhl Teppich begehbar, Tisch Pflanze TV blockiert`() {
+        val state = level.toState()
+        val expected = level.objects.withIndex()
+            .filter { (_, o) -> o != 0 && MurdokuObject.entries[o - 1].walkable }
+            .map { it.index }
+        assertEquals(expected, state.walkable)
+        for (i in level.objects.indices) {
+            val o = level.objects[i]
+            if (o == 0) continue
+            // begehbare Objekte (Bett, Stuhl, Teppich, ...) blockieren nicht,
+            // nicht-begehbare (Tisch, Pflanze, TV, ...) schon
+            assertEquals("Zelle $i (Objekt $o)", !MurdokuObject.entries[o - 1].walkable, state.isBlocked(i))
+        }
+    }
+
+    @Test
     fun `Objekt-Farben aus der JSON werden geparst (BGR nach RGB)`() {
         val carpet = level.objectColors[MurdokuObject.CARPET.ordinal + 1]
         assertTrue("Teppich-Farben fehlen", carpet != null)
@@ -58,10 +74,30 @@ class MurdokuLevelsTest {
     }
 
     @Test
+    fun `Freezing Rain - Sprite-IDs 7 10 34 fallen nicht auf BOX zurueck`() {
+        // offizieller Katalog: 7 = Bett (obj_bed_top), 10 = Baum, 34 = Pfütze (Ölspur)
+        val freezing = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/medium/puzzle-freezing-rain-medium.json").readText()
+        )
+        val bed = MurdokuObject.BED.ordinal + 1
+        val tree = MurdokuObject.TREE.ordinal + 1
+        val oil = MurdokuObject.OIL.ordinal + 1
+        val box = MurdokuObject.BOX.ordinal + 1
+        assertEquals(bed, freezing.objects[0 * 9 + 5])   // R1 C6
+        assertEquals(bed, freezing.objects[1 * 9 + 8])   // R2 C9
+        assertEquals(tree, freezing.objects[0 * 9 + 0])  // R1 C1
+        assertEquals(tree, freezing.objects[1 * 9 + 3])  // R2 C4
+        for (i in listOf(0 * 9 + 3, 1 * 9 + 2, 5 * 9 + 0, 6 * 9 + 1, 7 * 9 + 0)) {
+            assertEquals("Zelle $i", oil, freezing.objects[i])
+        }
+        assertTrue("keine BOX-Fallbacks erwartet", freezing.objects.none { it == box })
+    }
+
+    @Test
     fun `altes JSON-Format (Grid-Keys in CHARACTERS statt GRID) wird geparst`() {
         // car-repair-easy.json: PROPERTIES + CHARACTERS, alle Grid-Keys liegen in CHARACTERS.
         val old = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         assertEquals("Car Repair", old.title)
         assertEquals(6, old.size)
@@ -75,13 +111,13 @@ class MurdokuLevelsTest {
     @Test
     fun `altes Format liest room_texture statt floor_type als Boden-Textur`() {
         val carRepair = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         // Garage=18, Waiting Area=16, Reception/Storage=0
         assertEquals(listOf(18, 16, 0, 0), carRepair.regionFloorTypes)
 
         val freezingRain = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/puzzle-freezing-rain-medium.json").readText()
+            File("src/main/assets/levels/medium/puzzle-freezing-rain-medium.json").readText()
         )
         // Im 9x9-Grid kommen die Raum-Codes 0,1,3,4,5,6 vor (Driveway=2 nicht):
         // Basement=0, Bedroom=0, Yard=10, Living Room=1, Restroom=0, Kitchen=0
@@ -91,7 +127,7 @@ class MurdokuLevelsTest {
     @Test
     fun `room_texture_color wird als Textur-Musterfarbe geparst (Car Repair Garage = #814d99)`() {
         val carRepair = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         // room_color_0_0 == room_color_1_0 -> ohne room_texture_color waere die Textur unsichtbar
         assertEquals(carRepair.regionFillColors[0], carRepair.regionEdgeColors[0])
@@ -118,7 +154,7 @@ class MurdokuLevelsTest {
         // Verifiziert an den Hinweisen: Person 0 „in a car“ steht auf (row 5, col 4) –
         // das ist die rechte Auto-Hälfte; Person 1 „on an oil slick“ auf (row 4, col 3).
         val carRepair = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         val car = MurdokuObject.CAR.ordinal + 1
         val oil = MurdokuObject.OIL.ordinal + 1
@@ -139,7 +175,7 @@ class MurdokuLevelsTest {
     fun `benachbarte Regale bleiben Ein-Zellen-Objekte (kein Stretch ueber 2 Zellen)`() {
         // Car Repair: Sprite 13 an (row 3, col 3) und (row 3, col 4) – zwei Regale nebeneinander.
         val old = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         val state = old.toState()
         val shelf = MurdokuObject.SHELF.ordinal + 1
@@ -156,7 +192,7 @@ class MurdokuLevelsTest {
     fun `altes JSON-Format wird transponiert gelesen (Keys sind _{zeile}_{spalte})`() {
         // Verifiziert am Hinweistext: „einziger Stuhl an der Reception, in R1 C2“.
         val old = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         // Stuhl (Sprite 2) an R1 C2 -> 0-basiert (row 0, col 1) -> Index 1.
         assertEquals(MurdokuObject.CHAIR.ordinal + 1, old.objects[1])
@@ -169,7 +205,7 @@ class MurdokuLevelsTest {
     @Test
     fun `Debug-State aus JSON-Level ist vollstaendig indexierbar (kein Absturz beim Oeffnen)`() {
         val old = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/car-repair-easy.json").readText()
+            File("src/main/assets/levels/easy/car-repair-easy.json").readText()
         )
         val state = murdokuDebugState(old)
         for (i in 0 until state.cellCount) {
@@ -194,7 +230,7 @@ class MurdokuLevelsTest {
         // netflix-and-kill, Sprite 13: obj_color_0_13 = 9486545 (BGR) -> 0xD1C090 (Holzton,
         // Basis-Sprite), obj_color_1_13 = 13628156 (BGR) -> 0xFCF2CF (hell, _02-Overlay).
         val netflix = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
+            File("src/main/assets/levels/easy/netflix-and-kill-easy.json").readText()
         )
         val shelf = netflix.objectColors[MurdokuObject.SHELF.ordinal + 1]
         assertTrue("Regal-Farben fehlen", shelf != null)
@@ -207,7 +243,7 @@ class MurdokuLevelsTest {
         // Sprite 3 = TV an (r4,c5) – verifiziert ueber Hinweistext „beside the TV: R4 C6“.
         // Sprite 13 = Regal an (r5,c2) – verifiziert ueber „beside a shelf: R6 C4“.
         val netflix = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
+            File("src/main/assets/levels/easy/netflix-and-kill-easy.json").readText()
         )
         val tv = MurdokuObject.TV.ordinal + 1
         val shelf = MurdokuObject.SHELF.ordinal + 1
@@ -223,7 +259,7 @@ class MurdokuLevelsTest {
         // netflix-and-kill-easy.json: Sprite 6 (Bett) nur an Ankerzelle (0,0) –
         // rechte Nachbarzelle (0,1) ist frei, danach kommen weitere Objekte.
         val netflix = MurdokuLevelJson.parse(
-            File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
+            File("src/main/assets/levels/easy/netflix-and-kill-easy.json").readText()
         )
         val bed = MurdokuObject.BED.ordinal + 1
         val bedCells = netflix.objects.withIndex().filter { it.value == bed }.map { it.index }

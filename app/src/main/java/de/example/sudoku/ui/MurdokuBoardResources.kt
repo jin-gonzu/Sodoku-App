@@ -152,7 +152,8 @@ internal val singleObjectBackgrounds = mapOf(
     MurdokuObject.CRATE.ordinal + 1 to R.drawable.obj_crate_02,
     // BOX nutzt als Basis-Sprite obj_crate – daher auch dessen _02-Ebene.
     MurdokuObject.BOX.ordinal + 1 to R.drawable.obj_crate_02,
-    MurdokuObject.OIL.ordinal + 1 to R.drawable.obj_puddle_02
+    MurdokuObject.OIL.ordinal + 1 to R.drawable.obj_puddle_02,
+    MurdokuObject.TREE.ordinal + 1 to R.drawable.obj_tree_02
 )
 
 /**

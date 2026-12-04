@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuState
+import de.example.sudoku.model.walkableCellsOf
 
 /**
  * Ein Murdoku-Level, per JSON-Import geladen (1:1-Schema von murdoku.com, siehe [MurdokuLevelJson]).
@@ -43,8 +44,16 @@ data class BundledMurdokuLevel(
     /** Textur-Musterfarbe pro Raum (room_texture_color, 0xRRGGBB), -1 = keine; leer = Standard. */
     val regionTextureColors: List<Long> = emptyList(),
     /** Objekt-Farben aus der JSON: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
-    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap()
-)
+    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
+    /** Schwierigkeit aus dem Asset-Unterordner (very-easy/easy/medium/hard/expert/uncategorized). */
+    val difficulty: String = UNCATEGORIZED
+) {
+    companion object {
+        const val UNCATEGORIZED = "uncategorized"
+        /** Reihenfolge der Schwierigkeitsstufen für Sortierung und Auswahl. */
+        val DIFFICULTY_ORDER = listOf("very-easy", "easy", "medium", "hard", "expert", UNCATEGORIZED)
+    }
+}
 
 /**
  * Baut den Spielzustand aus einem gebündelten Level: Layout und Optik 1:1 übernommen,
@@ -55,6 +64,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
     regions = regions,
     regionNames = regionNames,
     objects = objects,
+    walkable = walkableCellsOf(objects),
     carpetFrames = carpetFrames,
     objectFrames = objectFrames,
     givens = List(size * size) { 0 },
