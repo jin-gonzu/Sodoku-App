@@ -44,17 +44,17 @@ class MurdokuLevelsTest {
     }
 
     @Test
-    fun `Bett, Pflanze und Strauch haben die Ebenen vertauscht - hell (weiß im Sprite) nimmt color_1`() {
+    fun `Pflanze und Strauch - Ebene 0 = color_0 (Basis-Sprite), Ebene 1 = color_1 (_02-Overlay)`() {
         // Pflanze (Sprite-ID 1): obj_color_0_1 = 6398460 (BGR) -> 0xFCA161, obj_color_1_1 = 10604409 -> 0x79CFA1
         val plant = level.objectColors[MurdokuObject.PLANT.ordinal + 1]
         assertTrue("Pflanzen-Farben fehlen", plant != null)
-        assertEquals(0x79CFA1L, plant!!.first)  // Ebene 0 (weiß im Sprite) = color_1
-        assertEquals(0xFCA161L, plant.second)     // Ebene 1 (dunkel/Löcher) = color_0
+        assertEquals(0xFCA161L, plant!!.first)  // Ebene 0 (Basis-Sprite) = color_0
+        assertEquals(0x79CFA1L, plant.second)     // Ebene 1 (_02-Overlay darüber) = color_1
         // Strauch (Sprite-ID 37): obj_color_0_37 = 5556034 (BGR) -> 0x42C754, obj_color_1_37 = 11460239 -> 0x8FDEAE
         val shrub = level.objectColors[MurdokuObject.SHRUB.ordinal + 1]
         assertTrue("Strauch-Farben fehlen", shrub != null)
-        assertEquals(0x8FDEAEL, shrub!!.first)
-        assertEquals(0x42C754L, shrub.second)
+        assertEquals(0x42C754L, shrub!!.first)
+        assertEquals(0x8FDEAEL, shrub.second)
     }
 
     @Test
@@ -190,16 +190,16 @@ class MurdokuLevelsTest {
     }
 
     @Test
-    fun `Regal-Farben sind vertauscht - hell (weiß im Sprite) nimmt color_1, Hintergrund color_0`() {
+    fun `Regal-Farben - Ebene 0 = color_0 (Basis-Sprite), Ebene 1 = color_1 (_02-Overlay)`() {
         // netflix-and-kill, Sprite 13: obj_color_0_13 = 9486545 (BGR) -> 0xD1C090 (Holzton,
-        // Hintergrund), obj_color_1_13 = 13628156 (BGR) -> 0xFCF2CF (hell, Basis-Sprite).
+        // Basis-Sprite), obj_color_1_13 = 13628156 (BGR) -> 0xFCF2CF (hell, _02-Overlay).
         val netflix = MurdokuLevelJson.parse(
             File("src/main/assets/levels/netflix-and-kill-easy.json").readText()
         )
         val shelf = netflix.objectColors[MurdokuObject.SHELF.ordinal + 1]
         assertTrue("Regal-Farben fehlen", shelf != null)
-        assertEquals(0xFCF2CFL, shelf!!.first)
-        assertEquals(0xD1C090L, shelf.second)
+        assertEquals(0xD1C090L, shelf!!.first)
+        assertEquals(0xFCF2CFL, shelf.second)
     }
 
     @Test

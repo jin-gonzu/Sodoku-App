@@ -8,15 +8,14 @@ import de.example.sudoku.model.MurdokuObject
  * Boden-Texturen – eines pro Raum, theme-unabhängig immer gleich gezeichnet.
  */
 /**
- * Teppich-Kacheln: Frame-ID (carpet_objects_frame) ist zugleich der Index in diese Liste
- * (Frame 1 -> obj_carpet_tile01 ... Frame 49 -> obj_carpet_tile49). Index 0 ist unbenutzt,
- * -1/unbekannt -> keine Kachel, kein Fallback.
+ * Teppich-Kacheln: Die Frame-IDs (carpet_objects_frame) sind 0-basiert (0..48), die Kachel-Dateien
+ * 1-basiert – Frame N ist Index N in dieser Liste (Frame 0 -> obj_carpet_tile01 ... Frame 48 ->
+ * obj_carpet_tile49). -1/unbekannt -> keine Kachel, kein Fallback.
  * Pro Zelle wird eine Kachel gezeichnet: Bei mehreren nebeneinanderliegenden Teppich-Zellen
  * (2, 3, 6 ...) zeichnet jede Zelle anhand ihres Frames die passende Kante/Ecke/Innenfläche,
  * sodass ein durchgehender Teppich entsteht.
  */
 internal val carpetTileDrawables = listOf(
-    0, // Frame 0 existiert nicht
     R.drawable.obj_carpet_tile01,
     R.drawable.obj_carpet_tile02,
     R.drawable.obj_carpet_tile03,
@@ -69,13 +68,13 @@ internal val carpetTileDrawables = listOf(
 )
 
 /**
- * Tisch-Kacheln: Frame-ID (room_objects_frame) ist zugleich der Index in diese Liste
- * (Frame 1 -> obj_table_tile01 ... Frame 49 -> obj_table_tile49). Index 0 ist unbenutzt.
+ * Tisch-Kacheln: Die Frame-IDs (room_objects_frame) sind 0-basiert (0..48), die Kachel-Dateien
+ * 1-basiert – Frame N ist Index N in dieser Liste (Frame 0 -> obj_table_tile01 ... Frame 48 ->
+ * obj_table_tile49).
  * Pro Zelle wird eine Kachel gezeichnet – bei einer Tisch-Gruppe aus mehreren Zellen
  * (2, 3, 6 ...) zeichnet jede Zelle anhand ihres Frames die passende Kante/Ecke.
  */
 internal val tableTileDrawables = listOf(
-    0, // Frame 0 existiert nicht
     R.drawable.obj_table_tile01,
     R.drawable.obj_table_tile02,
     R.drawable.obj_table_tile03,
@@ -131,17 +130,40 @@ internal val tableTileDrawables = listOf(
 internal val tableFallbackDrawable = R.drawable.obj_table
 
 /**
- * Zweite Sprite-Ebene (obj_*_02.png) der Objekte – Objekttyp (ordinal+1) → Drawable.
- * Wie obj_bed_02 beim Bett liegen sie im Original UNTER dem Basis-Sprite (obj_*.png) und werden
- * mit der sekundären Objektfarbe (Ebene 1) eingefärbt; das Basis-Sprite darüber mit der hellen Ebene 0.
+ * Zweite Sprite-Ebene (obj_*_02.png, früher *_background.png) der Ein-Zellen-Objekte –
+ * Objekttyp (ordinal+1) → Drawable. Jedes Basissprite mit _02-Gegenstück ist vertreten.
+ * Wie obj_bed_02 beim Bett werden sie im Original NACH dem Basis-Sprite (obj_*.png) darüber gemalt
+ * und mit der zweiten Objektfarbe (Ebene 1, obj_color_1/overlay) eingefärbt; das Basis-Sprite mit Ebene 0.
  */
 internal val singleObjectBackgrounds = mapOf(
     MurdokuObject.PLANT.ordinal + 1 to R.drawable.obj_plant_02,
     MurdokuObject.SHRUB.ordinal + 1 to R.drawable.obj_shrub_02,
     MurdokuObject.CHAIR.ordinal + 1 to R.drawable.obj_chair_02,
     MurdokuObject.TV.ordinal + 1 to R.drawable.obj_tv_02,
+    MurdokuObject.LAMPOST.ordinal + 1 to R.drawable.obj_lamppost_02,
+    MurdokuObject.LOCKER.ordinal + 1 to R.drawable.obj_locker_02,
     MurdokuObject.SHELF.ordinal + 1 to R.drawable.obj_shelf_02,
+    MurdokuObject.PIANO.ordinal + 1 to R.drawable.obj_piano_02,
+    MurdokuObject.SAFE.ordinal + 1 to R.drawable.obj_safe_02,
+    MurdokuObject.PAINTING.ordinal + 1 to R.drawable.obj_painting_02,
+    MurdokuObject.CLOCK.ordinal + 1 to R.drawable.obj_grandfatherclock_02,
+    MurdokuObject.FLOWERS.ordinal + 1 to R.drawable.obj_flowers_02,
+    MurdokuObject.BARREL.ordinal + 1 to R.drawable.obj_barrel_02,
+    MurdokuObject.CRATE.ordinal + 1 to R.drawable.obj_crate_02,
+    // BOX nutzt als Basis-Sprite obj_crate – daher auch dessen _02-Ebene.
+    MurdokuObject.BOX.ordinal + 1 to R.drawable.obj_crate_02,
     MurdokuObject.OIL.ordinal + 1 to R.drawable.obj_puddle_02
+)
+
+/**
+ * Zweite Sprite-Ebene (obj_*_02.png) der Mehrzellen-Objekte – Objekttyp (ordinal+1) →
+ * (horizontal, vertikal), analog zum Basissprite. Wird NACH dem Basis-Sprite darüber gemalt und mit
+ * der zweiten Objektfarbe (Ebene 1, obj_color_1/overlay) eingefärbt; das Basis-Sprite mit Ebene 0.
+ * Teppich und Tisch scheiden aus: sie werden pro Zelle als Frame-Kacheln gezeichnet.
+ */
+internal val multiObjectBackgrounds = mapOf(
+    MurdokuObject.BED.ordinal + 1 to (R.drawable.obj_bed_02 to R.drawable.obj_bed_top_02),
+    MurdokuObject.CAR.ordinal + 1 to (R.drawable.obj_car_02 to R.drawable.obj_car_reverse_02)
 )
 
 /** Alle Boden-Texturen der Räume (texture_floor_*.png). */

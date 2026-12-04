@@ -185,9 +185,9 @@ object MurdokuLevelJson {
                     ?: objSection.hexColorOrNull("obj_color_overlay_$sid") ?: continue
                 val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb)
                     ?: objSection.hexColorOrNull("obj_color_overlay_$sid") ?: c0
-                // Bett, Auto, Stuhl, Pflanze, Strauch und Regal: Ebenen vertauscht – hell (Kissen/
-                // Autokarosserie/Blätter/Regalboden, weiß im Sprite) nimmt c1, dunkel nimmt c0.
-                objectColors[type] = if (type == MurdokuObject.BED.ordinal + 1 || type == MurdokuObject.CAR.ordinal + 1 || type == MurdokuObject.CHAIR.ordinal + 1 || type == MurdokuObject.PLANT.ordinal + 1 || type == MurdokuObject.SHRUB.ordinal + 1 || type == MurdokuObject.SHELF.ordinal + 1) c1 to c0 else c0 to c1
+                // Ebene 0 (first) = Basis-Sprite (obj_color_0/base), Ebene 1 (second) = _02-Overlay
+                // (obj_color_1/overlay), das im Board NACH dem Basis-Sprite darüber gemalt wird.
+                objectColors[type] = c0 to c1
             }
         }
         val roomNames = (0..maxRegion).map { i ->

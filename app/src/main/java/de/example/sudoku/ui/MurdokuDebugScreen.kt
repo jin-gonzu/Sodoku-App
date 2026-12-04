@@ -74,8 +74,8 @@ fun MurdokuDebugScreen(
             val l = layers[step - 2]
             val name = when (l) {
                 is ObjectLayer.Multi -> stringResource(MurdokuObject.entries[l.group.type - 1].labelRes)
-                is ObjectLayer.BedBackground -> stringResource(MurdokuObject.entries[l.group.type - 1].labelRes) + " (bed_background-Hintergrund)"
-                is ObjectLayer.Background -> stringResource(MurdokuObject.entries[state.objectAt(l.cell) - 1].labelRes) + " (Hintergrund)"
+                is ObjectLayer.MultiBackground -> stringResource(MurdokuObject.entries[l.group.type - 1].labelRes) + " (_02-Ebene)"
+                is ObjectLayer.Background -> stringResource(MurdokuObject.entries[state.objectAt(l.cell) - 1].labelRes) + " (_02-Ebene)"
                 is ObjectLayer.Single -> stringResource(MurdokuObject.entries[state.objectAt(l.cell) - 1].labelRes)
             }
             "Schritt $step: + Objekt $visibleObjects/${layers.size} – $name"

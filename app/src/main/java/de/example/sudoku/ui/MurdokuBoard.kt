@@ -56,7 +56,7 @@ fun MurdokuBoard(
     if (n == 0) return
 
     val context = LocalContext.current
-    // Teppich-Kacheln: Frame-ID (1..49) = Index in carpetTileDrawables; Index 0 -> null (keine Kachel).
+    // Teppich-Kacheln: Frame-ID (0..48) = Index in carpetTileDrawables; -1/unbekannt -> null (keine Kachel).
     val carpetBmps = remember(context, state.objectColors) {
         val pair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
         carpetTileDrawables.map { res ->
@@ -67,7 +67,7 @@ fun MurdokuBoard(
             }
         }
     }
-    // Tisch-Kacheln: Frame-ID (1..49) = Index in tableTileDrawables; plus Fallback (einfacher Tisch).
+    // Tisch-Kacheln: Frame-ID (0..48) = Index in tableTileDrawables; plus Fallback (einfacher Tisch).
     val tableBmps = remember(context, state.objectColors) {
         val color = state.objectColors[MurdokuObject.TABLE.ordinal + 1]?.first
         tableTileDrawables.map { res ->
@@ -103,8 +103,8 @@ fun MurdokuBoard(
     val visibleSingleCells = remember(layers, visibleObjectCount) {
         layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.Single>().map { it.cell }.toSet()
     }
-    val visibleBedBackgrounds = remember(layers, visibleObjectCount) {
-        layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.BedBackground>().map { it.group }.toSet()
+    val visibleMultiBackgrounds = remember(layers, visibleObjectCount) {
+        layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.MultiBackground>().map { it.group }.toSet()
     }
     val visibleBackgrounds = remember(layers, visibleObjectCount) {
         layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.Background>().map { it.cell }.toSet()
@@ -123,7 +123,7 @@ fun MurdokuBoard(
                 )
                 val pair = state.objectColors[type]
                 if (pair != null) {
-                    // Löcher bleiben transparent, damit die zweite Ebene (obj_bed_02) darunter durchscheint.
+                    // Löcher bleiben transparent, damit das Basis-Sprite durch die _02-Ebene durchscheint.
                     recolorSprite(horizontalBmp, pair.first).asImageBitmap() to
                         recolorSprite(verticalBmp, pair.first).asImageBitmap()
                 } else {
@@ -139,19 +139,22 @@ fun MurdokuBoard(
         }
     }
 
-    // Bett-Hintergrund (zweite Ebene obj_bed_02.png / obj_bed_top_02.png): liegt im Original UNTER
-    // dem Bett-Sprite und wird mit der sekundären Objektfarbe (dunkle Ebene) eingefärbt, ohne JSON-Farbe original.
-    val bedBackgroundBmps = remember(context, state.objectColors) {
-        val base = BitmapFactory.decodeResource(context.resources, R.drawable.obj_bed_02)
-        val top = BitmapFactory.decodeResource(context.resources, R.drawable.obj_bed_top_02)
-        val color = state.objectColors[MurdokuObject.BED.ordinal + 1]?.second
-        (if (color != null) recolorSprite(base, color) else base).asImageBitmap() to
-            (if (color != null) recolorSprite(top, color) else top).asImageBitmap()
+    // Zweite Ebene der Mehrzellen-Objekte (obj_bed_02/obj_bed_top_02, obj_car_02/obj_car_reverse_02):
+    // wird im Original NACH dem Basis-Sprite darüber gemalt und mit der zweiten Objektfarbe
+    // (Ebene 1, overlay) eingefärbt, ohne JSON-Farbe original. Pro Typ (horizontal, vertikal) wie das Basis-Sprite.
+    val multiBackgroundBmps = remember(context, state.objectColors) {
+        multiObjectBackgrounds.mapValues { (type, resPair) ->
+            val color = state.objectColors[type]?.second
+            val base = BitmapFactory.decodeResource(context.resources, resPair.first)
+            val top = BitmapFactory.decodeResource(context.resources, resPair.second)
+            (if (color != null) recolorSprite(base, color) else base).asImageBitmap() to
+                (if (color != null) recolorSprite(top, color) else top).asImageBitmap()
+        }
     }
 
-    // Zweite Ebene der Ein-Zellen-Objekte (obj_plant_02/obj_shrub_02/obj_chair_02/...): liegt im
-    // Original UNTER dem Basis-Sprite und wird mit der sekundären Objektfarbe eingefärbt (wie
-    // obj_bed_02 beim Bett), ohne JSON-Farbe original.
+    // Zweite Ebene der Ein-Zellen-Objekte (obj_plant_02/obj_shrub_02/obj_chair_02/...): wird im
+    // Original NACH dem Basis-Sprite darüber gemalt und mit der zweiten Objektfarbe (Ebene 1) eingefärbt
+    // (wie obj_bed_02 beim Bett), ohne JSON-Farbe original.
     val objectBackgroundBmps = remember(context, state.objectColors) {
         singleObjectBackgrounds.mapValues { (type, res) ->
             val bmp = BitmapFactory.decodeResource(context.resources, res)
@@ -366,8 +369,8 @@ fun MurdokuBoard(
                 if (g.type == MurdokuObject.CARPET.ordinal + 1) continue
                 if (g.type == MurdokuObject.TABLE.ordinal + 1) continue
                 val showBase = g in visibleMultiGroups
-                val showBedBg = g.type == MurdokuObject.BED.ordinal + 1 && g in visibleBedBackgrounds
-                if (!showBase && !showBedBg) continue
+                val showBg = g.type in multiObjectBackgrounds && g in visibleMultiBackgrounds
+                if (!showBase && !showBg) continue
                 val bmps = if (showBase) multiBitmaps[g.type] else null
                 val rowRange = g.rows(n)
                 val colRange = g.cols(n)
@@ -379,15 +382,18 @@ fun MurdokuBoard(
                 val inset = 0.05f
                 val dstOffset = IntOffset((x0 + w * inset).toInt(), (y0 + h * inset).toInt())
                 val dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt())
-                // Bett: zuerst der Hintergrund (bed_background) – mit dunkler Objektfarbe gefärbt.
-                if (showBedBg) {
-                    val bg = if (vertical) bedBackgroundBmps.second else bedBackgroundBmps.first
-                    drawImage(bg, dstOffset = dstOffset, dstSize = dstSize)
-                }
-                // Basis-Sprite darüber (gefärbt).
+                // Zuerst das Basis-Sprite (gefärbt).
                 if (showBase && bmps != null) {
                     val bmp = if (vertical) bmps.second else bmps.first
                     drawImage(bmp, dstOffset = dstOffset, dstSize = dstSize)
+                }
+                // Danach die _02-Ebene darüber – mit dunkler Objektfarbe gefärbt.
+                if (showBg) {
+                    val bgPair = multiBackgroundBmps[g.type]
+                    if (bgPair != null) {
+                        val bg = if (vertical) bgPair.second else bgPair.first
+                        drawImage(bg, dstOffset = dstOffset, dstSize = dstSize)
+                    }
                 }
             }
         }

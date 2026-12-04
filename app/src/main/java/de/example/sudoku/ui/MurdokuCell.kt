@@ -76,7 +76,7 @@ internal fun MurdokuCell(
     noteMask: Int,
     suppressObjectSprite: Boolean,
     objectBmp: androidx.compose.ui.graphics.ImageBitmap?,
-    /** Zweite Ebene (obj_*_02.png, mit sekundärer Objektfarbe gefärbt) unter dem Objekt-Sprite, sonst null. */
+    /** Zweite Ebene (obj_*_02.png, mit zweiter Objektfarbe/Ebene 1 gefärbt) über dem Objekt-Sprite, sonst null. */
     objectBackgroundBmp: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** X-Markierung zeichnen (Zelle in Zeile/Spalte einer platzierten Person). */
     showX: Boolean = false,
@@ -136,16 +136,6 @@ internal fun MurdokuCell(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Zweite Ebene (obj_*_02.png) zeichnet die Zelle UNTER dem Objekt-Sprite
-        // (gleiches Ziel-Rechteck, da gleiche Seitenverhältnisse), mit sekundärer Objektfarbe gefärbt.
-        if (objectBackgroundBmp != null) {
-            Image(
-                painter = BitmapPainter(objectBackgroundBmp),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(0.88f),
-                contentScale = ContentScale.Fit
-            )
-        }
         // X-Schicht: unter nicht begehbaren Objekten (z. B. Tisch), über begehbaren
         // (Stuhl, Bett) und leerem Boden – Bett/Tisch-Sprites liegen in Ebene 3 darunter.
         val objWalkable = objectType != 0 && MurdokuObject.entries[objectType - 1].walkable
@@ -158,6 +148,16 @@ internal fun MurdokuCell(
             Image(
                 painter = objectBmp?.let { BitmapPainter(it) }
                     ?: painterResource(MurdokuObject.entries[objectType - 1].drawableRes),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.88f),
+                contentScale = ContentScale.Fit
+            )
+        }
+        // Zweite Ebene (obj_*_02.png) malt die Zelle NACH dem Objekt-Sprite darüber
+        // (gleiches Ziel-Rechteck, da gleiche Seitenverhältnisse), mit zweiter Objektfarbe (Ebene 1) gefärbt.
+        if (objectBackgroundBmp != null) {
+            Image(
+                painter = BitmapPainter(objectBackgroundBmp),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(0.88f),
                 contentScale = ContentScale.Fit

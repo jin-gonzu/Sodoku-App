@@ -89,16 +89,16 @@ internal fun murdokuMultiGroups(state: MurdokuState): List<ObjectGroup> {
 /** Eine Objekt-Ebene in Zeichenreihenfolge: Teppiche, Mehrzellen-Objekte, Ein-Zellen-Objekte (+ deren Hintergründe). */
 internal sealed interface ObjectLayer {
     data class Multi(val group: ObjectGroup) : ObjectLayer
-    /** Bett-Hintergrund (obj_bed_02.png / obj_bed_top_02.png) – liegt im Original unter dem Bett-Sprite. */
-    data class BedBackground(val group: ObjectGroup) : ObjectLayer
-    /** Zweite Ebene eines Ein-Zellen-Objekts (obj_*_02.png) – liegt unter dem Basis-Sprite. */
+    /** Zweite Ebene (obj_*_02.png) eines Mehrzellen-Objekts (Bett: obj_bed_02/obj_bed_top_02, Auto: obj_car_02/obj_car_reverse_02) – wird NACH dem Basis-Sprite darüber gemalt. */
+    data class MultiBackground(val group: ObjectGroup) : ObjectLayer
+    /** Zweite Ebene eines Ein-Zellen-Objekts (obj_*_02.png) – wird NACH dem Basis-Sprite darüber gemalt. */
     data class Background(val cell: Int) : ObjectLayer
     data class Single(val cell: Int) : ObjectLayer
 
     /** Bounding-Box als Anteil des Boards: [x0, y0, x1, y1] in 0..1. */
     fun bounds(size: Int): FloatArray = when (this) {
         is Multi -> group.bounds(size)
-        is BedBackground -> group.bounds(size)
+        is MultiBackground -> group.bounds(size)
         is Single -> {
             val r = cell / size; val c = cell % size
             floatArrayOf(
@@ -123,16 +123,17 @@ internal fun murdokuObjectLayers(state: MurdokuState): List<ObjectLayer> {
     val n = state.size
     val singles = (0 until n * n).filter { state.objects.getOrElse(it) { 0 } != 0 && it !in multiCells }
     val carpets = multi.filter { it.type == MurdokuObject.CARPET.ordinal + 1 }.map { ObjectLayer.Multi(it) }
-    // Das Bett hat zwei Ebenen: zuerst obj_bed_02/obj_bed_top_02, dann das Basis-Sprite darüber.
+    // Mehrzellen-Objekte mit zweiter Ebene (Bett, Auto) haben zwei Ebenen: zuerst das
+    // Basis-Sprite, dann die obj_*_02-Ebene darüber.
     val others = multi.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }.flatMap { g ->
-        if (g.type == MurdokuObject.BED.ordinal + 1) listOf(ObjectLayer.BedBackground(g), ObjectLayer.Multi(g))
+        if (g.type in multiObjectBackgrounds) listOf(ObjectLayer.Multi(g), ObjectLayer.MultiBackground(g))
         else listOf(ObjectLayer.Multi(g))
     }
     // Ein-Zellen-Objekte mit zweiter Ebene (obj_plant_02/obj_shrub_02/obj_chair_02/...) haben ebenfalls
-    // zwei Ebenen: zuerst die _02-Ebene, dann das Basis-Sprite darüber – wie beim Bett.
+    // zwei Ebenen: zuerst das Basis-Sprite, dann die _02-Ebene darüber – wie beim Bett.
     return carpets + others + singles.flatMap { cell ->
         val type = state.objects.getOrElse(cell) { 0 }
-        if (type in singleObjectBackgrounds) listOf(ObjectLayer.Background(cell), ObjectLayer.Single(cell))
+        if (type in singleObjectBackgrounds) listOf(ObjectLayer.Single(cell), ObjectLayer.Background(cell))
         else listOf(ObjectLayer.Single(cell))
     }
 }
