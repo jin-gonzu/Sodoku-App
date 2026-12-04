@@ -56,7 +56,7 @@ import de.example.sudoku.update.UpdateManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
-private enum class AppScreen { HOME, GAME, MURDOKU_LEVELS, STATS, SETTINGS }
+private enum class AppScreen { HOME, GAME, MURDOKU_LEVELS, STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG }
 
 /** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
 private enum class GameKind { SUDOKU, MURDOKU }
@@ -69,7 +69,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalSudokuColors.current
     val context = LocalContext.current
-    // Murdoku-Level werden vollständig per JSON-Import aus den Assets geladen.
+    // Murdoku-Level (Layout/Optik) per JSON-Import aus den Assets – nur für die Debug-Ansichten.
     val murdokuLevels = remember { MurdokuLevelJson.loadFromAssets(context) }
 
     // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
@@ -77,7 +77,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var gameKind by rememberSaveable { mutableStateOf(GameKind.SUDOKU) }
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
-    var murdokuMarkMode by rememberSaveable { mutableStateOf(false) }
+    var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
@@ -179,19 +179,24 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                 }
                 AppScreen.MURDOKU_LEVELS -> {
                     MurdokuLevelSelect(
-                        levels = murdokuLevels,
-                        onLevelClick = { level ->
-                            gameKind = GameKind.MURDOKU
-                            vm.setLastKind(GameKind.MURDOKU.name)
-                            murdokuVm.loadLevel(level)
-                            noteMode = false
-                            murdokuMarkMode = false
-                            currentScreen = AppScreen.GAME
-                        },
                         onGenerateClick = {
                             gameKind = GameKind.MURDOKU
                             showNewGameDialog = true
-                        }
+                        },
+                        onDebugClick = { currentScreen = AppScreen.MURDOKU_DEBUG },
+                        onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG }
+                    )
+                }
+                AppScreen.MURDOKU_DEBUG -> {
+                    MurdokuDebugScreen(
+                        levels = murdokuLevels,
+                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                    )
+                }
+                AppScreen.MURDOKU_OBJECT_DEBUG -> {
+                    MurdokuObjectDebugScreen(
+                        levels = murdokuLevels,
+                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
                 AppScreen.GAME -> {
@@ -199,9 +204,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         MurdokuContent(
                             vm = murdokuVm,
                             showErrors = settings.showErrors,
-                            markMode = murdokuMarkMode,
-                            onMarkModeChange = { murdokuMarkMode = it },
-                            onNewGameClick = { showNewGameDialog = true },
+                            tool = murdokuTool,
+                            onToolChange = { murdokuTool = it },
                             onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                         )
                     } else {
@@ -255,7 +259,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     vm.setLastKind(GameKind.SUDOKU.name)
                 }
                 noteMode = false
-                murdokuMarkMode = false
+                murdokuTool = MurdokuTool.PLACE
                 showNewGameDialog = false
                 currentScreen = AppScreen.GAME
             },

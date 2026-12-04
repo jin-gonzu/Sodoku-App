@@ -16,7 +16,8 @@ import kotlinx.serialization.Serializable
 fun personLabel(person: Int, victimPerson: Int): String {
     if (person == victimPerson) return "O"
     var idx = person - 1
-    if (person > victimPerson) idx--
+    // victimPerson < 1 = Opfer noch nicht gesetzt: niemand wird übersprungen, „O“ bleibt reserviert.
+    if (victimPerson >= 1 && person > victimPerson) idx--
     var letter = 'A' + idx
     if (letter >= 'O') letter += 1
     return letter.toString()
@@ -41,7 +42,7 @@ enum class MurdokuObject(
     val maxCells: Int = 1
 ) {
     // flexibel groß (1 oder mehr Zellen)
-    TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table, false, 1, 6),
+    TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table_single, false, 1, 6),
     CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair, true, 1, 1),
     // immer 2 Zellen, horizontal oder vertikal je nach Platz
     BED(R.string.murdoku_obj_bed, R.drawable.murdoku_obj_bed, true, 2, 2),
@@ -60,8 +61,9 @@ enum class MurdokuObject(
     CRATE(R.string.murdoku_obj_crate, R.drawable.murdoku_obj_crate, false, 1, 1),
     // hinten angefügt, damit die Ordinal-Werte (ordinal+1) bestehender Spielstände stabil bleiben
     BOX(R.string.murdoku_obj_box, R.drawable.murdoku_obj_crate, false, 1, 1),
-    // flexibel groß (1 oder mehr Zellen, z. B. als zusammenhängender Teppich)
-    CARPET(R.string.murdoku_obj_carpet, R.drawable.murdoku_tex_rich, true, 1, 9)
+    // flexibel groß (1 oder mehr Zellen, z. B. als zusammenhängender Teppich);
+    // Sprite immer eine Teppich-Kachel (murdoku_obj_carpet_x), nie ein Fallback
+    CARPET(R.string.murdoku_obj_carpet, R.drawable.murdoku_obj_carpet_0, true, 1, 9)
 }
 
 /**
@@ -117,14 +119,17 @@ sealed interface MurdokuMessage {
     data object Generating : MurdokuMessage
     data class NewGame(val difficulty: Difficulty) : MurdokuMessage
     data class LevelLoaded(val title: String) : MurdokuMessage
+    data class VictimSet(val person: Int) : MurdokuMessage
     data object Resumed : MurdokuMessage
     data class Placed(val person: Int) : MurdokuMessage
     data class Moved(val person: Int) : MurdokuMessage
     data object Removed : MurdokuMessage
     data class Marked(val person: Int) : MurdokuMessage
     data class Unmarked(val person: Int) : MurdokuMessage
+    /** Notiz: kleiner Buchstabe der Person auf einem Feld (kurzer Tap). */
+    data class NoteSet(val person: Int) : MurdokuMessage
+    data class NoteRemoved(val person: Int) : MurdokuMessage
     data object CheckOk : MurdokuMessage
-    data object NoHint : MurdokuMessage
     data object ResetDone : MurdokuMessage
     data object UndoDone : MurdokuMessage
     data object NothingToUndo : MurdokuMessage
@@ -139,7 +144,8 @@ sealed interface MurdokuMessage {
 /**
  * Spielstand eines Murdoku-Rätsels. Das Brett hat [size] x [size] Felder;
  * [values] hält pro Feld eine Person (1..size) oder 0.
- * [marks] hält pro Feld eine Bitmaske (Bit p-1 = Person p ist dort ausgeschlossen).
+ * [marks] hält pro Feld eine Bitmaske (Bit p-1 = Person p ist dort ausgeschlossen, ✕).
+ * [notes] hält pro Feld eine Bitmaske (Bit p-1 = Notiz: kleiner Buchstabe der Person p).
  * [names] / [regionNames] sind Indizes in R.array.murdoku_names bzw. R.array.murdoku_area_names.
  * [walkable] enthält die Zellen mit begehbarem Objekt.
  */
@@ -148,8 +154,15 @@ data class MurdokuState(
     val size: Int = 0,
     val regions: List<Int> = emptyList(),
     val regionNames: List<Int> = emptyList(),
+    /**
+     * Opfer-Zelle/-Person. Die Person ist stets bekannt; victimCell = -1 bedeutet
+     * „noch nicht positioniert“ (bei Levels mit versteckter Opfer-Karte,
+     * [victimHidden]): der User platziert das Opfer im Spiel selbst.
+     */
     val victimCell: Int = -1,
     val victimPerson: Int = -1,
+    /** true, wenn das Opfer nicht initial positioniert ist, sondern vom User platziert wird. */
+    val victimHidden: Boolean = false,
     val givens: List<Int> = emptyList(),
     val clues: List<MurdokuClue> = emptyList(),
     /** Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1). Nicht-begehbare Objekt-Felder sind blockiert. */
@@ -161,6 +174,8 @@ data class MurdokuState(
     val values: List<Int> = emptyList(),
     /** Bitmaske pro Feld: Bit p-1 gesetzt = Person p darf dort nicht stehen (✕-Markierung). */
     val marks: List<Int> = emptyList(),
+    /** Bitmaske pro Feld: Bit p-1 gesetzt = Notiz (kleiner Buchstabe) für Person p auf dem Feld. */
+    val notes: List<Int> = emptyList(),
     /** Index pro Person (person-1) in R.array.murdoku_names. */
     val names: List<Int> = emptyList(),
     val selectedCell: Int = -1,
@@ -184,6 +199,8 @@ data class MurdokuState(
     val personNames: List<String> = emptyList(),
     /** Eigene Raum-Namen (Index = Raum-ID), z. B. aus JSON-Leveln; leer = Ressourcen-Namen. */
     val roomNames: List<String> = emptyList(),
+    /** Label-Position pro Raum (Index = Raum-ID) als Anteil des Boards (0..1), aus JSON-xpos/ypos normiert. */
+    val roomLabelPositions: Map<Int, Pair<Float, Float>> = emptyMap(),
     /** Flächenfarbe pro Raum als 0xRRGGBB, leer = Standard-Tönung. */
     val regionFillColors: List<Long> = emptyList(),
     /** Rand-/Linienfarbe pro Raum als 0xRRGGBB, leer = Standard. */
@@ -193,8 +210,11 @@ data class MurdokuState(
 ) {
     val cellCount: Int get() = size * size
 
-    /** Verdächtige = alle Personen außer dem Opfer. */
+    /** Verdächtige = alle Personen außer dem Opfer (Opfer noch ungesetzt: alle). */
     val suspects: List<Int> get() = (1..size).filter { it != victimPerson }
+
+    /** true, sobald Opfer-Zelle und -Person gesetzt sind. */
+    val victimSet: Boolean get() = victimCell >= 0 && victimPerson in 1..size
 
     val walkableSet: Set<Int> get() = walkable.toSet()
 
@@ -225,9 +245,12 @@ data class MurdokuState(
         MurdokuRules.culprit(values.toIntArray(), size, regions.toIntArray(), victimCell)
     }
 
-    /** Gelöst = alle platziert, keine Konflikte und alle Clues erfüllt (eindeutige Lösung). */
+    /**
+     * Gelöst = alle platziert, keine Konflikte und alle Clues erfüllt (eindeutige Lösung).
+     * Bei Levels mit versteckter Opfer-Karte ([victimHidden]) zusätzlich: Opfer gesetzt.
+     */
     val finished: Boolean by lazy(LazyThreadSafetyMode.NONE) {
-        !isLoading && allPlaced && conflicts.isEmpty() && cluesHold
+        !isLoading && allPlaced && conflicts.isEmpty() && cluesHold && (!victimHidden || victimSet)
     }
 
     val cluesHold: Boolean by lazy(LazyThreadSafetyMode.NONE) {
@@ -242,6 +265,9 @@ data class MurdokuState(
 
     fun isMarked(index: Int, person: Int): Boolean =
         (marks.getOrElse(index) { 0 } shr (person - 1)) and 1 == 1
+
+    fun isNoted(index: Int, person: Int): Boolean =
+        (notes.getOrElse(index) { 0 } shr (person - 1)) and 1 == 1
 
     fun canEdit(index: Int): Boolean =
         !isLoading && !finished && index in 0 until cellCount &&

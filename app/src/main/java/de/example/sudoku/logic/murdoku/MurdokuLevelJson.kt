@@ -1,33 +1,27 @@
 package de.example.sudoku.logic.murdoku
 
-import de.example.sudoku.model.Difficulty
-import de.example.sudoku.model.MurdokuClue
-import de.example.sudoku.model.MurdokuClueType
 import de.example.sudoku.model.MurdokuObject
+import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * JSON-Level-Format: 1:1 das Schema der murdoku.com-Level-JSON
- * (PROPERTIES / CHARACTERS / OBJECT / GRID mit indizierten Flach-Keys),
- * ergänzt um den Abschnitt "SODOKU" mit der Spiellogik, die murdoku.com
- * nicht maschinenlesbar exportiert:
- *   - victimPerson / victimCell
- *   - structured clues (unser MurdokuClue-Modell)
- *   - solution (zeilen-major) und givens
- *   - walkable (Zellen mit begehbarem Objekt)
- *   - difficulty
+ * (PROPERTIES / CHARACTERS / OBJECT / GRID mit indizierten Flach-Keys).
  *
  * Layout und Optik werden vollständig aus dem murdoku-Teil gelesen:
  *   - room_code_{c}_{r}          → regions (transponiert: erst Spalte, dann Zeile)
  *   - room_objects_{c}_{r}       → Objekt pro Zelle (Sprite-ID, siehe SPRITE_IDS)
  *   - carpet_objects_{c}_{r}      → Teppich-Ebene (wird zu CARPET)
- *   - room_color_0_{i} / _1_{i}   → Flächen-/Randfarbe pro Raum
+ *   - room_color_0_{i} / _1_{i}   → zwei Farben pro Raum (BGR); im Board ist color_0
+ *     die Basis, color_1 die Textur-Tönung (deckende Maskenanteile).
+ *   - room_color_sat_0/1_{i}       → Sättigungsfaktor 0–255, gekreuzt wie die Farben:
+ *     sat_1 wirkt auf color_0 (Basis, im Level überall 255 = unverändert),
+ *     sat_0 wirkt auf color_1 (Textur-Tönung). Faktor sat/255 auf S (HSV).
  *   - floor_type_{i}             → Boden-Textur pro Raum
  *   - room_name_{i}              → Raumnamen (als Freitext, Anzeige später)
  *   - title_en_                  → Level-Titel
@@ -77,16 +71,14 @@ object MurdokuLevelJson {
     }
 
     /**
-     * Parst eine Level-JSON (murdoku-Schema + "SODOKU"-Abschnitt) in ein
-     * [BundledMurdokuLevel]. Wirft [LevelFormatException] bei ungültigen Daten.
+     * Parst eine Level-JSON (murdoku.com-Schema) in ein [BundledMurdokuLevel].
+     * Wirft [LevelFormatException] bei ungültigen Daten.
      */
     fun parse(json: String): BundledMurdokuLevel {
         val root = jsonParser.parseToJsonElement(json).jsonObject
         val props = root.section("PROPERTIES")
         val grid = root.section("GRID")
         val chars = root.section("CHARACTERS")
-        val sodoku = root.sectionOrNull("SODOKU")
-            ?: throw LevelFormatException("Abschnitt \"SODOKU\" fehlt – Logik (Clues, Lösung, Opfer) ist erforderlich")
 
         val size = grid.intOrNull("grid_w") ?: props.int("grid_w").also { require(it > 0) { "grid_w ungültig" } }
         val cells = size * size
@@ -110,12 +102,28 @@ object MurdokuLevelJson {
             }
         }
 
+        // Sprite 6 = horizontales Bett: Ankerzelle + rechte Nachbarzelle derselben Zeile.
+        for (i in objects.indices) {
+            if (objects[i] == MurdokuObject.BED.ordinal + 1 && i % size < size - 1 && objects[i + 1] == 0) {
+                objects[i + 1] = MurdokuObject.BED.ordinal + 1
+            }
+        }
+
         // --- Optik pro Raum ---
         val regionIds = regions.distinct()
         val maxRegion = maxRegionIndex(regions)
         val floorTypes = regionIds.associateWith { grid.intOrNull("floor_type_$it") ?: 0 }
-        val fillColors = regionIds.associateWith { grid.longOrNull("room_color_0_$it")?.let(::bgrToRgb) }
-        val edgeColors = regionIds.associateWith { grid.longOrNull("room_color_1_$it")?.let(::bgrToRgb) }
+        // sat ist gekreuzt zugewiesen: sat_1 -> color_0 (Basis), sat_0 -> color_1 (Textur)
+        val fillColors = regionIds.associateWith { id ->
+            grid.longOrNull("room_color_0_$id")?.let { raw ->
+                applySaturationFactor(bgrToRgb(raw), grid.floatOrNull("room_color_sat_1_$id") ?: 255f)
+            }
+        }
+        val edgeColors = regionIds.associateWith { id ->
+            grid.longOrNull("room_color_1_$id")?.let { raw ->
+                applySaturationFactor(bgrToRgb(raw), grid.floatOrNull("room_color_sat_0_$id") ?: 255f)
+            }
+        }
 
         // Objekt-Farben: obj_color_0_{spriteId} / obj_color_1_{spriteId} (BGR),
         // umgerechnet auf unseren Objekttyp (ordinal + 1) als (Ebene0, Ebene1).
@@ -131,12 +139,30 @@ object MurdokuLevelJson {
                 } ?: continue
                 val c0 = objSection.longOrNull(key)?.let(::bgrToRgb) ?: continue
                 val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb) ?: c0
-                // Sessel: Ebenen vertauscht (weiß im PNG ist transparent, dunkles Grau trägt die Form)
-                objectColors[type] = if (type == MurdokuObject.CHAIR.ordinal + 1) c1 to c0 else c0 to c1
+                // Bett, Stuhl, Pflanze und Strauch: Ebenen vertauscht – hell (Kissen/Blätter,
+                // weiß im Sprite) nimmt c1, dunkel (Rahmen/Schattierung) nimmt c0.
+                objectColors[type] = if (type == MurdokuObject.BED.ordinal + 1 || type == MurdokuObject.CHAIR.ordinal + 1 || type == MurdokuObject.PLANT.ordinal + 1 || type == MurdokuObject.SHRUB.ordinal + 1) c1 to c0 else c0 to c1
             }
         }
         val roomNames = (0..maxRegion).map { i ->
             grid.stringOrNull("room_name_$i")?.takeIf { it.isNotBlank() } ?: ""
+        }
+
+        // Label-Positionen der Raumnamen: Original-Koordinaten (room_name_xpos/ypos) relativ zum
+        // Grid (grid_rx/grid_ry, grid_w*cellsize x grid_h*cellsize) auf 0..1 normiert.
+        val cellsize = props.floatOrNull("cellsize") ?: 0f
+        val gridRx = props.floatOrNull("grid_rx") ?: 0f
+        val gridRy = props.floatOrNull("grid_ry") ?: 0f
+        val boardW = (grid.intOrNull("grid_w") ?: size) * cellsize
+        val boardH = (grid.intOrNull("grid_h") ?: size) * cellsize
+        val roomLabelPositions = mutableMapOf<Int, Pair<Float, Float>>()
+        if (boardW > 0f && boardH > 0f) {
+            for (i in 0..maxRegion) {
+                val xp = grid.floatOrNull("room_name_xpos_$i") ?: continue
+                val yp = grid.floatOrNull("room_name_ypos_$i") ?: continue
+                roomLabelPositions[i] =
+                    ((xp - gridRx) / boardW).coerceIn(0f, 1f) to ((yp - gridRy) / boardH).coerceIn(0f, 1f)
+            }
         }
 
         // --- Charaktere: Namen + Zitate (quote + subquote zusammen) ---
@@ -166,47 +192,17 @@ object MurdokuLevelJson {
         val title = grid.stringOrNull("title_en_")?.takeIf { it.isNotBlank() }
             ?: throw LevelFormatException("title_en_ fehlt")
 
-        // --- SODOKU-Logik-Abschnitt ---
-        val victimPerson = sodoku.int("victimPerson")
-        val victimCell = sodoku.int("victimCell")
-        val difficulty = sodoku.stringOrNull("difficulty")?.let { runCatching { Difficulty.valueOf(it) }.getOrNull() }
-            ?: Difficulty.EASY
-        val clues = (sodoku["clues"] as? JsonArray)?.map { el ->
-            val o = el.jsonObject
-            MurdokuClue(
-                suspect = o.int("suspect"),
-                type = o.string("type").let { t ->
-                    runCatching { MurdokuClueType.valueOf(t) }.getOrElse {
-                        throw LevelFormatException("Unbekannter Clue-Typ: $t")
-                    }
-                },
-                other = o.int("other"),
-                value = o.intOrNull("value") ?: 0,
-                value2 = o.intOrNull("value2") ?: -1
-            )
-        } ?: throw LevelFormatException("clues fehlen im SODOKU-Abschnitt")
-        val solution = sodoku.intArray("solution", cells)
-        val givens = sodoku.intArray("givens", cells)
-        val walkable = (sodoku["walkable"] as? JsonArray)?.map { it.jsonPrimitive.content.toInt() } ?: emptyList()
-
         return BundledMurdokuLevel(
-            id = sodoku.stringOrNull("id") ?: "json-level",
             title = title,
-            difficulty = difficulty,
             size = size,
             regions = regions.toList(),
             regionNames = List(maxRegionIndex(regions) + 1) { 0 },
-            victimCell = victimCell,
-            victimPerson = victimPerson,
-            givens = givens.toList(),
-            clues = clues,
             objects = objects.toList(),
-            walkable = walkable,
             carpetFrames = carpetFrames.toList(),
             names = emptyList(), // JSON-Level führen Eigennamen in personNames
             personNames = charNames,
             roomNames = roomNames,
-            solution = solution.toList(),
+            roomLabelPositions = roomLabelPositions.toMap(),
             clueTexts = clueTexts,
             solutionHints = solutionHints,
             regionFloorTypes = List(maxRegion + 1) { floorTypes[it] ?: 0 },
@@ -223,6 +219,43 @@ object MurdokuLevelJson {
     /** murdoku.com speichert Farben als 0xBBGGRR (BGR) – hier nach 0xRRGGBB drehen. */
     private fun bgrToRgb(v: Long): Long =
         ((v and 0xFF) shl 16) or (v and 0xFF00) or ((v shr 16) and 0xFF)
+
+    /**
+     * room_color_sat (0–255) als Sättigungsfaktor: RGB → HSV, S mit sat/255
+     * skalieren, zurück nach RGB. 255 = Farbe unverändert.
+     * Reines Kotlin (kein android.graphics.Color), damit Unit-Tests laufen.
+     */
+    private fun applySaturationFactor(rgb: Long, sat255: Float): Long {
+        val r = ((rgb shr 16) and 0xFF) / 255f
+        val g = ((rgb shr 8) and 0xFF) / 255f
+        val b = (rgb and 0xFF) / 255f
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val d = max - min
+        var h = when {
+            d == 0f -> 0f
+            max == r -> 60f * (((g - b) / d) % 6f)
+            max == g -> 60f * ((b - r) / d + 2f)
+            else -> 60f * ((r - g) / d + 4f)
+        }
+        if (h < 0f) h += 360f
+        val s = if (max == 0f) 0f else d / max
+        val v = max
+        val sNew = (s * sat255 / 255f).coerceIn(0f, 1f)
+        val c = v * sNew
+        val x = c * (1f - abs(h / 60f % 2f - 1f))
+        val m = v - c
+        val (r1, g1, b1) = when {
+            h < 60f -> Triple(c, x, 0f)
+            h < 120f -> Triple(x, c, 0f)
+            h < 180f -> Triple(0f, c, x)
+            h < 240f -> Triple(0f, x, c)
+            h < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+        fun ch(f: Float) = (f.coerceIn(0f, 1f) * 255f).roundToLong()
+        return (ch(r1 + m) shl 16) or (ch(g1 + m) shl 8) or ch(b1 + m)
+    }
 
     private fun spriteToType(id: Int): Int =
         SPRITE_IDS[id]?.let { it.ordinal + 1 }
@@ -248,18 +281,14 @@ object MurdokuLevelJson {
     private fun JsonObject.longOrNull(key: String): Long? =
         get(key)?.let { runCatching { it.jsonPrimitive.content.toDouble().toLong() }.getOrNull() }
 
+    private fun JsonObject.floatOrNull(key: String): Float? =
+        get(key)?.let { runCatching { it.jsonPrimitive.content.toFloat() }.getOrNull() }
+
     private fun JsonObject.string(key: String): String =
         stringOrNull(key) ?: throw LevelFormatException("Feld \"$key\" fehlt")
 
     private fun JsonObject.stringOrNull(key: String): String? =
         get(key)?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
-
-    private fun JsonObject.intArray(key: String, expected: Int): IntArray {
-        val arr = (get(key) as? JsonArray)?.map { it.jsonPrimitive.content.toInt() }
-            ?: throw LevelFormatException("Feld \"$key\" fehlt oder ist kein Array")
-        require(arr.size == expected) { "Feld \"$key\": ${arr.size} Werte, erwartet $expected" }
-        return arr.toIntArray()
-    }
 
     /** grid_w steht mal in GRID, mal in PROPERTIES. */
 }

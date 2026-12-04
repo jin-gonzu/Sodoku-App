@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import de.example.sudoku.BuildConfig
 import de.example.sudoku.ui.SudokuApp
 import de.example.sudoku.ui.SudokuTheme
 import de.example.sudoku.ui.UpdateDialogs
@@ -28,7 +29,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val updateState by updateManager.state.collectAsStateWithLifecycle()
-            LaunchedEffect(Unit) { updateManager.checkForUpdate() }
+            // Debug-Builds fragen nicht automatisch nach Updates (manueller Check in den Settings bleibt möglich).
+            LaunchedEffect(Unit) { if (!BuildConfig.DEBUG) updateManager.checkForUpdate() }
             SudokuTheme(theme = settings.theme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     SudokuApp(viewModel, murdokuViewModel, updateManager)

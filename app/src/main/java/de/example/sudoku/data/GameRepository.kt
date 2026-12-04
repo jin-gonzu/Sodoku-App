@@ -106,6 +106,8 @@ data class SavedMurdokuGame(
     val regions: List<Int>,
     val victimCell: Int,
     val victimPerson: Int,
+    /** true = Opfer-Karte versteckt; Opfer ist erst gesetzt, wenn victimCell/victimPerson >= 0. */
+    val victimHidden: Boolean = false,
     val givens: List<Int>,
     val clues: List<MurdokuClue>,
     /** Objekt pro Feld (0 = keins); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
@@ -116,6 +118,8 @@ data class SavedMurdokuGame(
     val values: List<Int>,
     /** ✕-Markierungen: Bitmaske pro Feld (Bit p-1 = Person p ausgeschlossen). */
     val marks: List<Int> = emptyList(),
+    /** Notizen: Bitmaske pro Feld (Bit p-1 = kleiner Buchstabe der Person p); leer = keine Notizen. */
+    val notes: List<Int> = emptyList(),
     /** Index pro Person (person-1) in R.array.murdoku_names. */
     val names: List<Int> = emptyList(),
     /** Index pro Region in R.array.murdoku_area_names. */
@@ -138,7 +142,8 @@ data class SavedMurdokuGame(
     val carpetFrames: List<Int> = emptyList(),
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
     val personNames: List<String> = emptyList(),
-    val roomNames: List<String> = emptyList()
+    val roomNames: List<String> = emptyList(),
+    val roomLabelPositions: Map<Int, Pair<Float, Float>> = emptyMap()
 ) {
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
     fun toState(): MurdokuState {
@@ -150,9 +155,14 @@ data class SavedMurdokuGame(
         require(regions.all { it >= 0 })
         require(walkable.all { it in 0 until cells })
         require(marks.isEmpty() || marks.size == cells)
-        require((givens + solution + values + marks).all { it >= 0 })
+        require(notes.isEmpty() || notes.size == cells)
+        require((givens + solution + values + marks + notes).all { it >= 0 })
         require((givens + solution + values).all { it in 0..size })
-        require(victimCell in 0 until cells && victimPerson in 1..size)
+        // Bei versteckter Opfer-Karte darf das Opfer noch ungesetzt sein (-1).
+        require(
+            if (victimHidden) victimCell in -1 until cells && victimPerson in -1..size
+            else victimCell in 0 until cells && victimPerson in 1..size
+        )
         require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
         require(names.isEmpty() || names.size == size)
         require(regionNames.isEmpty() || regionNames.all { it >= 0 })
@@ -165,6 +175,7 @@ data class SavedMurdokuGame(
             regionNames = regionNames,
             victimCell = victimCell,
             victimPerson = victimPerson,
+            victimHidden = victimHidden,
             givens = givens,
             clues = clues,
             objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
@@ -172,6 +183,7 @@ data class SavedMurdokuGame(
             solution = solution,
             values = values,
             marks = if (marks.isEmpty()) List(cells) { 0 } else marks,
+            notes = if (notes.isEmpty()) List(cells) { 0 } else notes,
             names = names,
             selectedCell = selectedCell,
             selectedPerson = selectedPerson,
@@ -189,7 +201,8 @@ data class SavedMurdokuGame(
             carpetFrames = carpetFrames,
             objectColors = objectColors,
             personNames = personNames,
-            roomNames = roomNames
+            roomNames = roomNames,
+            roomLabelPositions = roomLabelPositions
         )
     }
 
@@ -200,6 +213,7 @@ data class SavedMurdokuGame(
             regions = s.regions,
             victimCell = s.victimCell,
             victimPerson = s.victimPerson,
+            victimHidden = s.victimHidden,
             givens = s.givens,
             clues = s.clues,
             objects = s.objects,
@@ -207,6 +221,7 @@ data class SavedMurdokuGame(
             solution = s.solution,
             values = s.values,
             marks = s.marks,
+            notes = s.notes,
             names = s.names,
             regionNames = s.regionNames,
             selectedCell = s.selectedCell,

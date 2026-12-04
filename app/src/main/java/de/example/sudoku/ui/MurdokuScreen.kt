@@ -1,7 +1,9 @@
 package de.example.sudoku.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,10 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.R
-import de.example.sudoku.logic.murdoku.MurdokuHint
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 import de.example.sudoku.model.MurdokuObject
@@ -64,17 +63,25 @@ import de.example.sudoku.model.personLabel
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 
+/** Aktives Werkzeug der Murdoku-Aktionsleiste: Button wählen, dann Feld antippen. */
+enum class MurdokuTool {
+    /** Suspect gewählt: kurzer Tap = Notiz, LongPress = platzieren. */
+    PLACE,
+    /** X-Markierungen setzen (beliebig viele, bis anderer Button gedrückt wird). */
+    MARK,
+    /** Radierer: Feld antippen löscht Person + alle X-Markierungen + Notizen. */
+    ERASE
+}
+
 @Composable
 fun MurdokuContent(
     vm: MurdokuViewModel,
     showErrors: Boolean,
-    markMode: Boolean,
-    onMarkModeChange: (Boolean) -> Unit,
-    onNewGameClick: () -> Unit,
+    tool: MurdokuTool,
+    onToolChange: (MurdokuTool) -> Unit,
     onBack: () -> Unit = {}
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
-    val activeHint = s.activeHint
     val context = LocalContext.current
     val personNames = stringArrayResource(R.array.murdoku_names)
     val areaNames = stringArrayResource(R.array.murdoku_area_names)
@@ -108,7 +115,6 @@ fun MurdokuContent(
 
     var showSolutionHints by rememberSaveable { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
-    var showOverflow by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
         // Top-Bar im Original-Stil (murdoku.com): Zurück-Pfeil, Falltitel fett, Timer, Hilfe
@@ -196,8 +202,17 @@ fun MurdokuContent(
                 MurdokuBoard(
                     state = s,
                     showErrors = showErrors,
-                    onSelect = { if (markMode) vm.onCellTapMark(it) else vm.onCellTap(it) },
-                    activeHint = activeHint,
+                    // Werkzeug-Modell: Button wählen (X/Radierer/Suspect), dann Feld antippen.
+                    // X/Radierer wirken pro Tap auf das Feld; Suspect: kurzer Tap = Notiz, LongPress = platzieren.
+                    onSelect = {
+                        when (tool) {
+                            MurdokuTool.MARK -> vm.onCellTapMark(it)
+                            MurdokuTool.ERASE -> vm.clearCell(it)
+                            MurdokuTool.PLACE -> vm.onCellTap(it)
+                        }
+                    },
+                    // LongPress (Figur platzieren) nur im Platzier-Modus
+                    onLongSelect = if (tool == MurdokuTool.PLACE) vm::onCellLongPress else null,
                     regionLabels = regionLabels
                 )
                 if (s.isLoading) {
@@ -220,16 +235,12 @@ fun MurdokuContent(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
             ) {
-            // Meldung bzw. erklärender Hinweis
-            if (activeHint != null) {
-                MurdokuHintText(hint = activeHint, state = s, regionLabels = regionLabels)
-            } else {
-                Text(
-                    s.message.asString(s.victimPerson),
-                    color = if (s.message.isError) Color(0xFFB5473C) else Color(0xFF444442),
-                    fontSize = 13.sp
-                )
-            }
+            // Meldung
+            Text(
+                s.message.asString(s.victimPerson),
+                color = if (s.message.isError) Color(0xFFB5473C) else Color(0xFF444442),
+                fontSize = 13.sp
+            )
             Spacer(Modifier.height(12.dp))
 
             // Originale Lösungsschritte (z. B. player hints von murdoku.com), aufklappbar
@@ -271,17 +282,34 @@ fun MurdokuContent(
                 color = Color(0xFF1F1F1F)
             )
             Spacer(Modifier.height(4.dp))
-            SuspectCard(
-                label = personLabel(s.victimPerson, s.victimPerson),
-                name = nameOf(s.victimPerson),
-                isVictim = true,
-                isSelected = false,
-                isPlaced = true,
-                clueTexts = clueTextsOf(s.victimPerson).ifEmpty {
-                    listOf(stringResource(R.string.murdoku_victim_card, personLabel(s.victimPerson, s.victimPerson), nameOf(s.victimPerson)))
-                },
-                onClick = {}
-            )
+            // Opfer-Person ist bekannt (Karte mit „O“); ob sie schon positioniert ist,
+            // zeigt der Brett-Zustand. Klick wählt das Opfer zum Platzieren aus.
+            if (s.victimPerson in 1..s.size) {
+                SuspectCard(
+                    label = personLabel(s.victimPerson, s.victimPerson),
+                    name = nameOf(s.victimPerson),
+                    isVictim = true,
+                    isSelected = s.victimPerson == s.selectedPerson,
+                    isPlaced = s.values.contains(s.victimPerson),
+                    clueTexts = clueTextsOf(s.victimPerson).ifEmpty {
+                        listOf(stringResource(R.string.murdoku_victim_card, personLabel(s.victimPerson, s.victimPerson), nameOf(s.victimPerson)))
+                    },
+                    onClick = {
+                        vm.selectPerson(s.victimPerson)
+                        onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus
+                    }
+                )
+            } else {
+                SuspectCard(
+                    label = "?",
+                    name = stringResource(R.string.murdoku_victim_unknown),
+                    isVictim = true,
+                    isSelected = false,
+                    isPlaced = false,
+                    clueTexts = listOf(stringResource(R.string.murdoku_victim_unknown_hint)),
+                    onClick = {}
+                )
+            }
             Spacer(Modifier.height(8.dp))
             // Verdächtigen-Karten: Name, Buchstabe, Hinweise, Status; Klick wählt die Person aus
             s.suspects.forEach { person ->
@@ -293,7 +321,10 @@ fun MurdokuContent(
                     isSelected = person == s.selectedPerson,
                     isPlaced = placed,
                     clueTexts = clueTextsOf(person),
-                    onClick = { vm.selectPerson(person) }
+                    onClick = {
+                        vm.selectPerson(person)
+                        onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus
+                    }
                 )
                 Spacer(Modifier.height(6.dp))
             }
@@ -301,64 +332,56 @@ fun MurdokuContent(
             } // Ende scrollbarer Mittelteil
 
             // Aktionsleiste im Original-Stil (murdoku.com): ganz unten fixiert.
-            // ✕ gelb (Markiermodus), Stift blau (Löschen), ↺ grau (Undo),
+            // ✕ gelb (Markiermodus), Radierer blau (Löschen), ↺ grau (Undo),
             // ? grau (Hinweis), PRÜFEN; seltene Aktionen im ⋮-Menü.
             val actionEnabled = !s.isLoading && !s.finished
+            // Jede andere Aktion beendet den Markier-Modus (X-Button ist sticky)
+            fun runOther(block: () -> Unit) {
+                if (tool != MurdokuTool.PLACE) onToolChange(MurdokuTool.PLACE)
+                block()
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 MurdokuActionButton(
-                    container = if (markMode) Color(0xFFFFC107) else Color(0xFFFFE082),
+                    container = if (tool == MurdokuTool.MARK) Color(0xFFFFC107) else Color(0xFFFFE082),
                     contentColor = Color(0xFF1F1F1F),
                     enabled = actionEnabled,
-                    contentDescription = stringResource(if (markMode) R.string.btn_marks_on else R.string.btn_marks),
-                    onClick = { onMarkModeChange(!markMode) }
+                    contentDescription = stringResource(if (tool == MurdokuTool.MARK) R.string.btn_marks_on else R.string.btn_marks),
+                    onClick = { onToolChange(if (tool == MurdokuTool.MARK) MurdokuTool.PLACE else MurdokuTool.MARK) }
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFF1F1F1F))
+                    Image(
+                        painter = painterResource(R.drawable.murdoku_obj_x),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
                 MurdokuActionButton(
-                    container = Color(0xFF2196F3),
+                    container = if (tool == MurdokuTool.ERASE) Color(0xFF1976D2) else Color(0xFF2196F3),
                     contentColor = Color.White,
                     enabled = actionEnabled,
                     contentDescription = stringResource(R.string.btn_erase),
-                    onClick = vm::clearSelectedCell
+                    onClick = { onToolChange(if (tool == MurdokuTool.ERASE) MurdokuTool.PLACE else MurdokuTool.ERASE) }
                 ) {
-                    Icon(Icons.Default.Create, contentDescription = null, tint = Color.White)
+                    Image(
+                        painter = painterResource(R.drawable.murdoku_obj_eraser),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
                 MurdokuActionButton(
                     container = Color(0xFFBDBDBD),
                     contentColor = Color(0xFF1F1F1F),
                     enabled = s.undoDepth > 0 && actionEnabled,
                     contentDescription = stringResource(R.string.btn_undo),
-                    onClick = vm::undo
+                    onClick = { runOther(vm::undo) }
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF1F1F1F))
                 }
-                MurdokuActionButton(
-                    container = Color(0xFFBDBDBD),
-                    contentColor = Color(0xFF1F1F1F),
-                    enabled = actionEnabled,
-                    contentDescription = stringResource(R.string.btn_hint),
-                    onClick = vm::hint
-                ) {
-                    Text("?", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1F1F))
-                }
-                if (activeHint != null && activeHint.kind != MurdokuHint.Kind.CONTRADICTION && actionEnabled) {
-                    OutlinedButton(
-                        onClick = vm::applyHint,
-                        border = BorderStroke(1.dp, Color(0xFF1F1F1F)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFF1F1F1F)
-                        ),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(stringResource(R.string.btn_hint_apply), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
                 OutlinedButton(
-                    onClick = vm::check,
+                    onClick = { runOther(vm::check) },
                     enabled = actionEnabled,
                     border = BorderStroke(1.dp, Color(0xFF1F1F1F)),
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -368,48 +391,8 @@ fun MurdokuContent(
                 ) {
                     Text(stringResource(R.string.btn_check), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
-                Box {
-                    IconButton(
-                        onClick = { showOverflow = !showOverflow },
-                        enabled = actionEnabled || s.finished
-                    ) {
-                        Text("⋮", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1F1F1F))
-                    }
-                    DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.btn_reset)) },
-                            onClick = { showOverflow = false; vm.reset() },
-                            enabled = actionEnabled
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.btn_new_game)) },
-                            onClick = { showOverflow = false; onNewGameClick() }
-                        )
-                    }
-                }
             }
     }
-}
-
-/** Erklärender Hinweis-Text mit Bezug zur zugrunde liegenden Regel. */
-@Composable
-private fun MurdokuHintText(hint: MurdokuHint?, state: MurdokuState, regionLabels: List<String>) {
-    if (hint == null) return
-    val label = personLabel(hint.person, state.victimPerson)
-    val text = when (hint.kind) {
-        MurdokuHint.Kind.PLACE -> stringResource(
-            R.string.murdoku_hint_place, label, hint.cell / state.size + 1, hint.cell % state.size + 1
-        )
-        MurdokuHint.Kind.ELIMINATE -> stringResource(
-            R.string.murdoku_hint_eliminate,
-            label,
-            hint.cell / state.size + 1,
-            hint.cell % state.size + 1,
-            hint.clue?.asText(state.victimPerson, state.objects, regionLabels) ?: ""
-        )
-        MurdokuHint.Kind.CONTRADICTION -> stringResource(R.string.murdoku_hint_contradiction, label)
-    }
-    Text(text, color = Color(0xFF444442), fontSize = 13.sp)
 }
 
 /** Charakterkarte: Buchstabe, Name, Hinweise, Auswahl- und Platziert-Status. */
@@ -427,16 +410,7 @@ private fun SuspectCard(
     // daneben Name und Clue in einer hellen Sprechblasen-Karte.
     // Farben bewusst fest (nicht aus dem App-Theme) – Farbmodus ändert nichts.
     val ink = Color(0xFF1F1F1F)
-    val avatarColors = listOf(
-        Color(0xFF4C7FB0), // Blau
-        Color(0xFF5E9C76), // Grün
-        Color(0xFFC05A5A), // Ziegelrot
-        Color(0xFF8A6FB0), // Lila
-        Color(0xFFB08D57), // Ocker
-        Color(0xFF5A9BA8)  // Petrol
-    )
-    val avatarColor = if (isVictim) Color(0xFF8A2E24)
-    else avatarColors[((label.firstOrNull()?.code ?: 0) - 'A'.code).coerceIn(0, avatarColors.size - 1)]
+    val avatarColor = personAvatarColor(label, isVictim)
 
     Card(
         modifier = Modifier.fillMaxWidth(),

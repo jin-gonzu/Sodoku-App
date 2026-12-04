@@ -13,8 +13,6 @@
     <string name="home_murdoku_desc">Krimi-Logikrätsel: platziere die Verdächtigen und finde den Täter</string>
     <string name="cd_home">Startseite</string>
     <string name="murdoku_levels_title">Murdoku – Level wählen</string>
-    <string name="murdoku_level_sub">%1$s · %2$dx%2$d</string>
-    <string name="murdoku_level_source">murdoku.com</string>
     <string name="murdoku_level_generate">Eigenes Level generieren</string>
     <string name="label_level_murdoku">Level: %1$s · %2$s · %3$dx%3$d</string>
     <string name="murdoku_solution_hints_show">Lösungsschritte anzeigen</string>
@@ -106,25 +104,26 @@
     <!-- Murdoku -->
     <string name="murdoku_msg_new">Neuer Fall (%1$s) – platziere alle Personen und finde den Täter!</string>
     <string name="murdoku_msg_level_loaded">Level „%1$s“ geladen – platziere alle Personen und finde den Täter!</string>
+    <string name="murdoku_msg_victim_set">Opfer %1$s positioniert.</string>
     <string name="murdoku_msg_placed">Person %1$s platziert.</string>
     <string name="murdoku_msg_moved">Person %1$s verschoben.</string>
     <string name="murdoku_msg_removed">Person entfernt.</string>
     <string name="murdoku_msg_marked">Feld für %1$s als ✕ ausgeschlossen.</string>
     <string name="murdoku_msg_unmarked">✕-Markierung für %1$s entfernt.</string>
+    <string name="murdoku_msg_note_set">Notiz gesetzt: %1$s (kleiner Buchstabe auf dem Feld).</string>
+    <string name="murdoku_msg_note_removed">Notiz für %1$s entfernt.</string>
     <string name="murdoku_msg_check_ok">Alles konsistent – keine Regelverstöße gefunden.</string>
     <string name="murdoku_msg_check_conflict">Regelverstoß: zwei Personen in derselben Zeile oder Spalte.</string>
     <string name="murdoku_msg_check_clue">Der Hinweis von %1$s ist verletzt.</string>
     <string name="murdoku_msg_reset">Spielstand zurückgesetzt.</string>
     <string name="murdoku_msg_solved">Fall gelöst! Alle Personen platziert – der Täter ist überführt.</string>
-    <string name="murdoku_hint_place">%1$s muss in Zeile %2$d, Spalte %3$d stehen – alle anderen Zellen sind durch Zeilen-/Spalten-Regel oder Hinweise ausgeschlossen.</string>
-    <string name="murdoku_hint_eliminate">%1$s kann nicht in Zeile %2$d, Spalte %3$d stehen. Grund: %4$s</string>
-    <string name="murdoku_hint_contradiction">Widerspruch: Für %1$s gibt es kein mögliches Feld mehr – prüfe die bisherigen Platzierungen.</string>
-    <string name="murdoku_hint_none">Kein einzelner logischer Schritt gefunden – prüfe Zeilen und Spalten mit bereits platzierten Personen.</string>
     <string name="murdoku_win_title">Fall gelöst!</string>
     <string name="murdoku_win_text">Alle Personen sind platziert.</string>
     <string name="murdoku_win_culprit">Der Täter ist %1$s (%2$s) – allein mit dem Opfer in: %3$s.</string>
     <string name="murdoku_suspects_title">Verdächtige</string>
     <string name="murdoku_victim_card">Opfer: %1$s (%2$s)</string>
+    <string name="murdoku_victim_unknown">Opfer noch unbekannt</string>
+    <string name="murdoku_victim_unknown_hint">Halte ein Feld gedrückt, um die Person auf diesem Feld als Opfer zu markieren.</string>
     <string name="murdoku_status_placed">platziert</string>
     <string name="murdoku_clue_in_row">%1$s steht in Zeile %2$d.</string>
     <string name="murdoku_clue_in_col">%1$s steht in Spalte %2$d.</string>
@@ -190,7 +189,7 @@
     <string name="murdoku_cd_back">Zurück zur Level-Auswahl</string>
     <string name="murdoku_cd_help">Hilfe anzeigen</string>
     <string name="murdoku_help_title">So funktioniert Murdoku</string>
-    <string name="murdoku_help_text">Platziere alle Personen im Raster – jede Person genau einmal. Alle Aussagen der Verdächtigen müssen gleichzeitig erfüllt sein. Der Buchstabe V kennzeichnet das Opfer. Tippe eine Zelle und wähle eine Person; mit dem Stift-Modus kannst du Kandidaten ausschließen (✕). Mit „Prüfen“ kontrollierst du deinen aktuellen Stand.</string>
+    <string name="murdoku_help_text">Platziere alle Personen im Raster – jede Person genau einmal. Alle Aussagen der Verdächtigen müssen gleichzeitig erfüllt sein. Der Buchstabe O kennzeichnet das Opfer. Wähle eine Person (Karte) und halte eine Zelle gedrückt, um sie zu platzieren; ein kurzer Tap setzt eine Notiz (kleiner Buchstabe der Person). Im ✕-Modus schließt du Kandidaten aus. Mit „Prüfen“ kontrollierst du deinen aktuellen Stand.</string>
 
     <!-- Hinweis-Engine: Stufentexte erzeugt der HintPresenter -->
     <string name="msg_hint_no_step">Ich konnte mit den aktuell unterstützten Strategien keinen nächsten Schritt finden.</string>

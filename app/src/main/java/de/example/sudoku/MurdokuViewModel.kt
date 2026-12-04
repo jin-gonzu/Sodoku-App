@@ -8,10 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.data.SavedMurdokuGame
-import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuGenerator
-import de.example.sudoku.logic.murdoku.MurdokuHint
-import de.example.sudoku.logic.murdoku.MurdokuHintEngine
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMode
@@ -38,12 +35,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
-/** Nur das Brett samt Auswahl und Markierungen – Zeit und Fehler sind bewusst NICHT Teil des Undo. */
+/** Nur das Brett samt Auswahl, Markierungen und Opfer – Zeit und Fehler sind bewusst NICHT Teil des Undo. */
 private class MurdokuSnapshot(
     val values: List<Int>,
     val marks: List<Int>,
+    val notes: List<Int>,
     val selectedCell: Int,
-    val selectedPerson: Int
+    val selectedPerson: Int,
+    val victimCell: Int,
+    val victimPerson: Int
 )
 
 /**
@@ -115,50 +115,6 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
 
     fun newGame(difficulty: Difficulty) = startNewGame(difficulty)
 
-    /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
-    fun loadLevel(level: BundledMurdokuLevel) {
-        generationJob?.cancel()
-        val previous = _state.value
-        // Ein angefangener, aber abgebrochener Fall beendet die Serie.
-        if (!previous.isLoading && !previous.finished && previous.size > 0 && previous.values != previous.givens) {
-            updateStats(statKey(GameMode.MURDOKU, previous.difficulty)) { it.copy(streak = 0) }
-        }
-        undoStack.clear()
-        _elapsed.value = 0
-        updateStats(statKey(GameMode.MURDOKU, level.difficulty)) { it.copy(played = it.played + 1) }
-        _state.value = MurdokuState(
-            difficulty = level.difficulty,
-            size = level.size,
-            regions = level.regions,
-            regionNames = level.regionNames,
-            victimCell = level.victimCell,
-            victimPerson = level.victimPerson,
-            givens = level.givens,
-            clues = level.clues,
-            objects = level.objects,
-            walkable = level.walkable,
-            carpetFrames = level.carpetFrames,
-            solution = level.solution,
-            values = level.givens,
-            marks = List(level.size * level.size) { 0 },
-            names = level.names,
-            selectedCell = level.victimCell,
-            selectedPerson = (1..level.size).first { it != level.victimPerson },
-            isLoading = false,
-            message = MurdokuMessage.LevelLoaded(level.title),
-            levelTitle = level.title,
-            customClueTexts = level.clueTexts,
-            solutionHints = level.solutionHints,
-            regionFloorTypes = level.regionFloorTypes,
-            regionFillColors = level.regionFillColors,
-            regionEdgeColors = level.regionEdgeColors,
-            objectColors = level.objectColors,
-            personNames = level.personNames,
-            roomNames = level.roomNames
-        )
-        save()
-    }
-
     private fun startNewGame(difficulty: Difficulty) {
         generationJob?.cancel()
         val previous = _state.value
@@ -187,6 +143,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
                 solution = g.solution,
                 values = g.givens,
                 marks = List(g.size * g.size) { 0 },
+                notes = List(g.size * g.size) { 0 },
                 names = g.names,
                 selectedCell = g.victimCell,
                 selectedPerson = (1..g.size).first { it != g.victimPerson },
@@ -214,16 +171,43 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     /** Merkt sich die ausgewählte Person (Karte/Pad). */
     fun selectPerson(person: Int) {
         val s = _state.value
-        if (s.isLoading || s.size == 0 || person !in s.suspects) return
+        // auch das Opfer ist wählbar (zum Positionieren bei versteckter Opfer-Karte)
+        if (s.isLoading || s.size == 0 || person !in 1..s.size) return
         _state.update { it.copy(selectedPerson = person, activeHint = null) }
     }
 
     /**
-     * Tippen auf ein Feld im Platziermodus: Feld wird ausgewählt; ist es bearbeitbar,
-     * wird die ausgewählte Person platziert bzw. verschoben (erneuter Tap auf dieselbe
-     * Person entfernt sie).
+     * Kurzer Tap auf ein Feld: Notiz umschalten – kleiner Buchstabe der ausgewählten
+     * Person auf dem Feld (Bit in [MurdokuState.notes]). Platziert wird per Long-Press.
      */
     fun onCellTap(index: Int) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = index.coerceIn(0, s.cellCount - 1)
+        if (!s.canMark(i)) {
+            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            return
+        }
+        pushUndo(s)
+        val wasNoted = s.isNoted(i, s.selectedPerson)
+        val notes = MurdokuRules.toggleMark(s.notes, i, s.selectedPerson, s.cellCount)
+        _state.value = s.copy(
+            notes = notes,
+            selectedCell = i,
+            undoDepth = undoStack.size,
+            activeHint = null,
+            message = if (wasNoted) MurdokuMessage.NoteRemoved(s.selectedPerson)
+            else MurdokuMessage.NoteSet(s.selectedPerson)
+        )
+        save()
+    }
+
+    /**
+     * Long-Press auf ein Feld: platziert die ausgewählte Person dort (und setzt damit
+     * bei versteckter Opfer-Karte ggf. die Opfer-Zelle). Ist das Feld nicht bearbeitbar,
+     * wird es nur ausgewählt.
+     */
+    fun onCellLongPress(index: Int) {
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
@@ -231,7 +215,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
             _state.update { it.copy(selectedCell = i, activeHint = null) }
             return
         }
-        if (s.values[i] == s.selectedPerson) removeAt(i) else placeAt(i, s.selectedPerson)
+        placeAt(i, s.selectedPerson)
     }
 
     /** Tippen auf ein Feld im Markiermodus: ✕-Markierung der ausgewählten Person umschalten. */
@@ -257,9 +241,33 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         save()
     }
 
+    /** Radierer auf das ausgewählte Feld. */
     fun clearSelectedCell() {
         val s = _state.value
-        if (s.selectedCell >= 0) removeAt(s.selectedCell)
+        if (s.selectedCell >= 0) clearCell(s.selectedCell)
+    }
+
+    /** Radierer: löscht im Feld [index] die Person (falls editierbar) sowie ALLE
+     *  X-Markierungen und Notizen des Felds. */
+    fun clearCell(index: Int) {
+        val s = _state.value
+        val i = index.coerceIn(0, s.cellCount - 1)
+        if (s.values[i] == 0 && s.marks.getOrElse(i) { 0 } == 0 && s.notes.getOrElse(i) { 0 } == 0) {
+            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            return
+        }
+        pushUndo(s)
+        _state.value = s.copy(
+            values = s.values.toMutableList().also { if (s.canEdit(i)) it[i] = 0 },
+            marks = s.marks.toMutableList().also { it[i] = 0 },
+            notes = s.notes.toMutableList().also { it[i] = 0 },
+            selectedCell = i,
+            victimCell = if (s.canEdit(i) && s.values[i] == s.victimPerson) -1 else s.victimCell,
+            undoDepth = undoStack.size,
+            activeHint = null,
+            message = MurdokuMessage.Removed
+        )
+        save()
     }
 
     private fun placeAt(i: Int, person: Int) {
@@ -278,6 +286,8 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         val placed = s.copy(
             values = newValues,
             selectedCell = i,
+            // Platzieren der Opfer-Person = Positionieren des Opfers
+            victimCell = if (person == s.victimPerson) i else s.victimCell,
             undoDepth = undoStack.size,
             activeHint = null
         )
@@ -289,6 +299,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
                 placed.finished -> MurdokuMessage.Solved
                 conflict -> MurdokuMessage.Conflict
                 wrong -> MurdokuMessage.WrongPerson
+                person == s.victimPerson -> MurdokuMessage.VictimSet(person)
                 wasPlacedElsewhere -> MurdokuMessage.Moved(person)
                 else -> MurdokuMessage.Placed(person)
             }
@@ -305,6 +316,8 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(
             values = s.values.toMutableList().also { it[i] = 0 },
             selectedCell = i,
+            // Opfer entfernt: Position wieder unbekannt
+            victimCell = if (s.values[i] == s.victimPerson) -1 else s.victimCell,
             undoDepth = undoStack.size,
             activeHint = null,
             message = MurdokuMessage.Removed
@@ -316,7 +329,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     fun reset() {
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
-        if (s.values == s.givens && s.marks.all { it == 0 }) {
+        if (s.values == s.givens && s.marks.all { it == 0 } && s.notes.all { it == 0 }) {
             _state.value = s.copy(message = MurdokuMessage.ResetDone)
             return
         }
@@ -324,6 +337,9 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(
             values = s.givens,
             marks = List(s.cellCount) { 0 },
+            notes = List(s.cellCount) { 0 },
+            // Bei versteckter Opfer-Karte ist das Opfer in den Vorgaben nicht platziert
+            victimCell = if (s.victimHidden) -1 else s.victimCell,
             undoDepth = undoStack.size,
             activeHint = null,
             message = MurdokuMessage.ResetDone
@@ -343,68 +359,6 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(message = message, activeHint = null)
     }
 
-    // ---------------------------------------------------------------- Hinweise
-
-    /** Berechnet den nächsten logischen Schritt mit zentraler Regelauswertung. */
-    fun hint() {
-        val s = _state.value
-        if (s.isLoading || s.finished || s.size == 0) return
-        val h = MurdokuHintEngine.nextHint(
-            values = s.values.toIntArray(),
-            size = s.size,
-            regions = s.regions.toIntArray(),
-            victimCell = s.victimCell,
-            givens = s.givens.toIntArray(),
-            clues = s.clues,
-            objects = s.objects.toIntArray(),
-            walkable = s.walkable.toSet(),
-            marks = s.marks
-        )
-        _state.update {
-            it.copy(
-                activeHint = h,
-                hints = it.hints + 1,
-                message = if (h == null) MurdokuMessage.NoHint else it.message
-            )
-        }
-        save()
-    }
-
-    /** Wendet den aktiven Hinweis an (Platzierung oder ✕-Markierung). */
-    fun applyHint() {
-        val s = _state.value
-        val h = s.activeHint ?: return
-        when (h.kind) {
-            MurdokuHint.Kind.PLACE -> {
-                if (s.canEdit(h.cell)) {
-                    _state.update { it.copy(selectedPerson = h.person) }
-                    placeAt(h.cell, h.person)
-                }
-            }
-            MurdokuHint.Kind.ELIMINATE -> {
-                if (s.canMark(h.cell) && !s.isMarked(h.cell, h.person)) {
-                    pushUndo(s)
-                    _state.value = s.copy(
-                        marks = MurdokuRules.toggleMark(s.marks, h.cell, h.person, s.cellCount),
-                        selectedCell = h.cell,
-                        selectedPerson = h.person,
-                        undoDepth = undoStack.size,
-                        activeHint = null,
-                        message = MurdokuMessage.Marked(h.person)
-                    )
-                    save()
-                } else {
-                    _state.update { it.copy(activeHint = null) }
-                }
-            }
-            MurdokuHint.Kind.CONTRADICTION -> _state.update { it.copy(activeHint = null) }
-        }
-    }
-
-    fun clearHint() {
-        if (_state.value.activeHint != null) _state.update { it.copy(activeHint = null) }
-    }
-
     // ---------------------------------------------------------------- Undo
 
     fun undo() {
@@ -419,8 +373,11 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(
             values = snapshot.values,
             marks = snapshot.marks,
+            notes = snapshot.notes,
             selectedCell = snapshot.selectedCell,
             selectedPerson = snapshot.selectedPerson,
+            victimCell = snapshot.victimCell,
+            victimPerson = snapshot.victimPerson,
             undoDepth = undoStack.size,
             activeHint = null,
             message = MurdokuMessage.UndoDone
@@ -461,7 +418,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     // ---------------------------------------------------------------- Hilfsfunktionen
 
     private fun pushUndo(s: MurdokuState) {
-        undoStack.addLast(MurdokuSnapshot(s.values, s.marks, s.selectedCell, s.selectedPerson))
+        undoStack.addLast(MurdokuSnapshot(s.values, s.marks, s.notes, s.selectedCell, s.selectedPerson, s.victimCell, s.victimPerson))
         while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
     }
 
