@@ -3,7 +3,6 @@ package de.example.sudoku.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,17 +20,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
@@ -55,10 +50,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.R
-import de.example.sudoku.model.MurdokuClue
-import de.example.sudoku.model.MurdokuClueType
-import de.example.sudoku.model.MurdokuObject
-import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.personLabel
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -392,166 +383,5 @@ fun MurdokuContent(
                     Text(stringResource(R.string.btn_check), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
             }
-    }
-}
-
-/** Charakterkarte: Buchstabe, Name, Hinweise, Auswahl- und Platziert-Status. */
-@Composable
-private fun SuspectCard(
-    label: String,
-    name: String,
-    isVictim: Boolean,
-    isSelected: Boolean,
-    isPlaced: Boolean,
-    clueTexts: List<String>,
-    onClick: () -> Unit
-) {
-    // Original-Stil (murdoku.com): runder Buchstaben-Avatar links,
-    // daneben Name und Clue in einer hellen Sprechblasen-Karte.
-    // Farben bewusst fest (nicht aus dem App-Theme) – Farbmodus ändert nichts.
-    val ink = Color(0xFF1F1F1F)
-    val avatarColor = personAvatarColor(label, isVictim)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) Color(0xFFE9F1FA) else Color(0xFFF7F7F5)
-        ),
-        border = if (isSelected) BorderStroke(2.dp, ink) else BorderStroke(1.dp, Color(0xFFDDDDD8)),
-        onClick = onClick
-    ) {
-        Row(
-            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(avatarColor),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    label,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        name,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = ink
-                    )
-                    if (isPlaced && !isVictim) {
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            stringResource(R.string.murdoku_status_placed),
-                            fontSize = 11.sp,
-                            color = Color(0xFF777770)
-                        )
-                    }
-                }
-                clueTexts.forEach { text ->
-                    Text(text, fontSize = 13.sp, color = Color(0xFF444442))
-                }
-            }
-        }
-    }
-}
-
-/** Löst einen Clue in seinen Anzeigetext auf (Buchstaben statt Personen-IDs). */
-@Composable
-private fun objName(type: Int): String =
-    if (type in 1..MurdokuObject.entries.size) stringResource(MurdokuObject.entries[type - 1].labelRes) else "?"
-
-@Composable
-private fun MurdokuClue.asText(victimPerson: Int, objects: List<Int>, regionLabels: List<String>): String {
-    val s = personLabel(suspect, victimPerson)
-    fun areaName(region: Int): String = regionLabels.getOrElse(region) { "?" }
-    return when (type) {
-        MurdokuClueType.IN_ROW -> stringResource(R.string.murdoku_clue_in_row, s, value + 1)
-        MurdokuClueType.IN_COL -> stringResource(R.string.murdoku_clue_in_col, s, value + 1)
-        MurdokuClueType.TOP_ROW -> stringResource(R.string.murdoku_clue_top_row, s)
-        MurdokuClueType.BOTTOM_ROW -> stringResource(R.string.murdoku_clue_bottom_row, s)
-        MurdokuClueType.FIRST_COL -> stringResource(R.string.murdoku_clue_first_col, s)
-        MurdokuClueType.LAST_COL -> stringResource(R.string.murdoku_clue_last_col, s)
-        MurdokuClueType.IN_AREA -> stringResource(R.string.murdoku_clue_in_area, s, areaName(other))
-        MurdokuClueType.NOT_IN_AREA -> stringResource(R.string.murdoku_clue_not_in_area, s, areaName(other))
-        MurdokuClueType.SAME_AREA_AS -> stringResource(R.string.murdoku_clue_same_area, s, personLabel(other, victimPerson))
-        MurdokuClueType.DIFF_AREA_FROM -> stringResource(R.string.murdoku_clue_diff_area, s, personLabel(other, victimPerson))
-        MurdokuClueType.NOT_AREA_OF_VICTIM -> stringResource(R.string.murdoku_clue_not_area_victim, s)
-        MurdokuClueType.ALONE_IN_AREA -> stringResource(R.string.murdoku_clue_alone_in_area, s)
-        MurdokuClueType.ALONE_IN_AREA_WITH -> stringResource(
-            R.string.murdoku_clue_alone_in_area_with, s, personLabel(other, victimPerson)
-        )
-        MurdokuClueType.NEXT_TO_VICTIM -> stringResource(R.string.murdoku_clue_next_to_victim, s)
-        MurdokuClueType.NOT_NEXT_TO_VICTIM -> stringResource(R.string.murdoku_clue_not_next_to_victim, s)
-        MurdokuClueType.NEXT_TO -> stringResource(R.string.murdoku_clue_next_to, s, personLabel(other, victimPerson))
-        MurdokuClueType.NEXT_TO_OBJECT -> stringResource(R.string.murdoku_clue_next_to_object, s, objName(objects.getOrElse(other) { 0 }))
-        MurdokuClueType.NEXT_TO_OBJECT_TYPE -> if (value != 0) {
-            stringResource(R.string.murdoku_clue_next_to_object_type, s, objName(other), objName(value))
-        } else {
-            stringResource(R.string.murdoku_clue_next_to_object_type_one, s, objName(other))
-        }
-        MurdokuClueType.ON_OBJECT -> stringResource(R.string.murdoku_clue_on_object, s, objName(other))
-        MurdokuClueType.NORTH_OF -> stringResource(R.string.murdoku_clue_north_of, s, personLabel(other, victimPerson))
-        MurdokuClueType.SOUTH_OF -> stringResource(R.string.murdoku_clue_south_of, s, personLabel(other, victimPerson))
-        MurdokuClueType.EAST_OF -> stringResource(R.string.murdoku_clue_east_of, s, personLabel(other, victimPerson))
-        MurdokuClueType.WEST_OF -> stringResource(R.string.murdoku_clue_west_of, s, personLabel(other, victimPerson))
-        MurdokuClueType.EXACT_ROW_OFFSET -> if (value >= 0) {
-            stringResource(R.string.murdoku_clue_exact_rows_south, s, value, personLabel(other, victimPerson))
-        } else {
-            stringResource(R.string.murdoku_clue_exact_rows_north, s, -value, personLabel(other, victimPerson))
-        }
-        MurdokuClueType.EXACT_COL_OFFSET -> if (value >= 0) {
-            stringResource(R.string.murdoku_clue_exact_cols_east, s, value, personLabel(other, victimPerson))
-        } else {
-            stringResource(R.string.murdoku_clue_exact_cols_west, s, -value, personLabel(other, victimPerson))
-        }
-        MurdokuClueType.SAME_DIAGONAL -> stringResource(R.string.murdoku_clue_same_diagonal, s, personLabel(other, victimPerson))
-        MurdokuClueType.COUNT_IN_AREA -> if (value2 >= 0 && value2 == value) {
-            stringResource(R.string.murdoku_clue_count_in_area_exact, s, areaName(other), value)
-        } else {
-            stringResource(R.string.murdoku_clue_count_in_area_at_least, s, areaName(other), value)
-        }
-        MurdokuClueType.COUNT_OBJECT_IN_AREA -> stringResource(R.string.murdoku_clue_count_object_in_area, s, areaName(other), objName(value))
-        MurdokuClueType.NOT_IN_ROW_OF_VICTIM -> stringResource(R.string.murdoku_clue_not_in_row_victim, s)
-        MurdokuClueType.NOT_IN_COL_OF_VICTIM -> stringResource(R.string.murdoku_clue_not_in_col_victim, s)
-        MurdokuClueType.CORNER -> stringResource(R.string.murdoku_clue_corner, s)
-        MurdokuClueType.EDGE -> stringResource(R.string.murdoku_clue_edge, s)
-    }
-}
-
-/**
- * Runder Aktions-Button im murdoku.com-Original-Stil.
- * Farben sind bewusst fest kodiert (nicht aus dem App-Theme),
- * damit der Farbmodus die Murdoku-Ansicht nicht verändert.
- */
-@Composable
-private fun MurdokuActionButton(
-    container: Color,
-    contentColor: Color,
-    enabled: Boolean,
-    contentDescription: String,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    Box(
-        Modifier
-            .size(44.dp)
-            .clip(CircleShape)
-            .background(if (enabled) container else Color(0xFFE0E0E0))
-            .clickable(enabled) { onClick() }
-            .clearAndSetSemantics {
-                this.contentDescription = contentDescription
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        content()
     }
 }

@@ -1,0 +1,153 @@
+package de.example.sudoku.data
+
+import de.example.sudoku.model.Difficulty
+import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuMessage
+import de.example.sudoku.model.MurdokuObject
+import de.example.sudoku.model.MurdokuState
+import kotlinx.serialization.Serializable
+
+/** Serialisierbarer Murdoku-Spielstand (eigenes Spiel, eigene Schlüssel). */
+@Serializable
+data class SavedMurdokuGame(
+    val difficulty: Difficulty = Difficulty.EASY,
+    val size: Int,
+    val regions: List<Int>,
+    val victimCell: Int,
+    val victimPerson: Int,
+    /** true = Opfer-Karte versteckt; Opfer ist erst gesetzt, wenn victimCell/victimPerson >= 0. */
+    val victimHidden: Boolean = false,
+    val givens: List<Int>,
+    val clues: List<MurdokuClue>,
+    /** Objekt pro Feld (0 = keins); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
+    val objects: List<Int> = emptyList(),
+    /** Zellen mit begehbarem Objekt; fehlt die Liste, ist nichts begehbar. */
+    val walkable: List<Int> = emptyList(),
+    val solution: List<Int>,
+    val values: List<Int>,
+    /** ✕-Markierungen: Bitmaske pro Feld (Bit p-1 = Person p ausgeschlossen). */
+    val marks: List<Int> = emptyList(),
+    /** Notizen: Bitmaske pro Feld (Bit p-1 = kleiner Buchstabe der Person p); leer = keine Notizen. */
+    val notes: List<Int> = emptyList(),
+    /** Index pro Person (person-1) in R.array.murdoku_names. */
+    val names: List<Int> = emptyList(),
+    /** Index pro Region in R.array.murdoku_area_names. */
+    val regionNames: List<Int> = emptyList(),
+    val selectedCell: Int = -1,
+    val selectedPerson: Int = 1,
+    val mistakes: Int = 0,
+    val hints: Int = 0,
+    val elapsed: Int = 0,
+    /** Titel eines festen Levels (leer bei generierten Fällen). */
+    val levelTitle: String = "",
+    /** Original-Clues als Freitext pro Person (Index person-1). */
+    val customClueTexts: List<String> = emptyList(),
+    /** Originale Lösungsschritte als Freitext. */
+    val solutionHints: List<String> = emptyList(),
+    /** Visuelle JSON-Angaben (abwärtskompatibel, leer = Standard). */
+    val regionFloorTypes: List<Int> = emptyList(),
+    val regionFillColors: List<Long> = emptyList(),
+    val regionEdgeColors: List<Long> = emptyList(),
+    val carpetFrames: List<Int> = emptyList(),
+    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
+    val personNames: List<String> = emptyList(),
+    val roomNames: List<String> = emptyList(),
+    val roomLabelPositions: Map<Int, Pair<Float, Float>> = emptyMap()
+) {
+    /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
+    fun toState(): MurdokuState {
+        val cells = size * size
+        require(size in 5..16)
+        require(regions.size == cells && givens.size == cells && solution.size == cells && values.size == cells)
+        require(objects.isEmpty() || objects.size == cells)
+        require(objects.all { it in 0..MurdokuObject.entries.size })
+        require(regions.all { it >= 0 })
+        require(walkable.all { it in 0 until cells })
+        require(marks.isEmpty() || marks.size == cells)
+        require(notes.isEmpty() || notes.size == cells)
+        require((givens + solution + values + marks + notes).all { it >= 0 })
+        require((givens + solution + values).all { it in 0..size })
+        // Bei versteckter Opfer-Karte darf das Opfer noch ungesetzt sein (-1).
+        require(
+            if (victimHidden) victimCell in -1 until cells && victimPerson in -1..size
+            else victimCell in 0 until cells && victimPerson in 1..size
+        )
+        require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
+        require(names.isEmpty() || names.size == size)
+        require(regionNames.isEmpty() || regionNames.all { it >= 0 })
+        require(selectedCell in -1 until cells)
+        require(selectedPerson in 1..size)
+        return MurdokuState(
+            difficulty = difficulty,
+            size = size,
+            regions = regions,
+            regionNames = regionNames,
+            victimCell = victimCell,
+            victimPerson = victimPerson,
+            victimHidden = victimHidden,
+            givens = givens,
+            clues = clues,
+            objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
+            walkable = walkable,
+            solution = solution,
+            values = values,
+            marks = if (marks.isEmpty()) List(cells) { 0 } else marks,
+            notes = if (notes.isEmpty()) List(cells) { 0 } else notes,
+            names = names,
+            selectedCell = selectedCell,
+            selectedPerson = selectedPerson,
+            mistakes = mistakes,
+            hints = hints,
+            undoDepth = 0,
+            isLoading = false,
+            message = MurdokuMessage.Resumed,
+            levelTitle = levelTitle,
+            customClueTexts = customClueTexts,
+            solutionHints = solutionHints,
+            regionFloorTypes = regionFloorTypes,
+            regionFillColors = regionFillColors,
+            regionEdgeColors = regionEdgeColors,
+            carpetFrames = carpetFrames,
+            objectColors = objectColors,
+            personNames = personNames,
+            roomNames = roomNames,
+            roomLabelPositions = roomLabelPositions
+        )
+    }
+
+    companion object {
+        fun from(s: MurdokuState, elapsed: Int) = SavedMurdokuGame(
+            difficulty = s.difficulty,
+            size = s.size,
+            regions = s.regions,
+            victimCell = s.victimCell,
+            victimPerson = s.victimPerson,
+            victimHidden = s.victimHidden,
+            givens = s.givens,
+            clues = s.clues,
+            objects = s.objects,
+            walkable = s.walkable,
+            solution = s.solution,
+            values = s.values,
+            marks = s.marks,
+            notes = s.notes,
+            names = s.names,
+            regionNames = s.regionNames,
+            selectedCell = s.selectedCell,
+            selectedPerson = s.selectedPerson,
+            mistakes = s.mistakes,
+            hints = s.hints,
+            elapsed = elapsed,
+            levelTitle = s.levelTitle,
+            customClueTexts = s.customClueTexts,
+            solutionHints = s.solutionHints,
+            regionFloorTypes = s.regionFloorTypes,
+            regionFillColors = s.regionFillColors,
+            regionEdgeColors = s.regionEdgeColors,
+            carpetFrames = s.carpetFrames,
+            objectColors = s.objectColors,
+            personNames = s.personNames,
+            roomNames = s.roomNames
+        )
+    }
+}

@@ -22,18 +22,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import java.util.concurrent.atomic.AtomicLong
 
 /** Nur das Brett samt Auswahl, Markierungen und Opfer – Zeit und Fehler sind bewusst NICHT Teil des Undo. */
 private class MurdokuSnapshot(
@@ -70,29 +64,13 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     private var loaded = false
     private var generationJob: Job? = null
 
-    /**
-     * Conflated: es zählt nur der jeweils neueste Stand, und die Reihenfolge bleibt garantiert.
-     * Jeder Stand trägt eine monotone Sequenznummer; veraltete Writes werden verworfen.
-     */
-    private val saveRequests = Channel<Pair<Long, SavedMurdokuGame>>(Channel.CONFLATED)
-    private val saveSeq = AtomicLong(0)
-    private val lastWritten = AtomicLong(0)
-    private val saveMutex = Mutex()
-
     /** Eigener Scope: blockierende Saves in onStop() dürfen den Writer nicht blockieren. */
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Serialisiert asynchrone/blockierende Saves des Spielstands (neuester Stand gewinnt). */
+    private val saveQueue = SaveQueue<SavedMurdokuGame>(saveScope) { game -> repository.saveMurdokuGame(game) }
+
     init {
-        saveScope.launch {
-            for ((seq, game) in saveRequests) {
-                saveMutex.withLock {
-                    if (seq > lastWritten.get()) {
-                        runCatching { repository.saveMurdokuGame(game) }
-                        lastWritten.updateAndGet { cur -> maxOf(cur, seq) }
-                    }
-                }
-            }
-        }
         viewModelScope.launch {
             val persisted = repository.load()
             _stats.value = persisted.stats
@@ -398,21 +376,13 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     fun saveNowBlocking() {
         val s = _state.value
         if (!loaded || s.isLoading || s.size == 0) return
-        val seq = saveSeq.incrementAndGet()
-        runBlocking {
-            withTimeoutOrNull(2_000) {
-                saveMutex.withLock {
-                    runCatching { repository.saveMurdokuGame(SavedMurdokuGame.from(s, _elapsed.value)) }
-                    lastWritten.updateAndGet { cur -> maxOf(cur, seq) }
-                }
-            }
-        }
+        saveQueue.saveNow(SavedMurdokuGame.from(s, _elapsed.value))
     }
 
     private fun save() {
         val s = _state.value
         if (!loaded || s.isLoading || s.size == 0) return
-        saveRequests.trySend(saveSeq.incrementAndGet() to SavedMurdokuGame.from(s, _elapsed.value))
+        saveQueue.enqueue(SavedMurdokuGame.from(s, _elapsed.value))
     }
 
     // ---------------------------------------------------------------- Hilfsfunktionen
