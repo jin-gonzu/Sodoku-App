@@ -51,6 +51,21 @@ class MurdokuLevelsTest {
     }
 
     @Test
+    fun `altes JSON-Format (Grid-Keys in CHARACTERS statt GRID) wird geparst`() {
+        // car-repair-easy.json: PROPERTIES + CHARACTERS, alle Grid-Keys liegen in CHARACTERS.
+        val old = MurdokuLevelJson.parse(
+            File("src/main/assets/levels/car-repair-easy.json").readText()
+        )
+        assertEquals("Car Repair", old.title)
+        assertEquals(6, old.size)
+        assertEquals(36, old.regions.size)
+        assertEquals(36, old.objects.size)
+        assertTrue(old.objects.any { it != 0 })
+        assertEquals(6, old.personNames.size)
+        assertTrue(old.roomNames.any { it.isNotBlank() })
+    }
+
+    @Test
     fun `room_color_sat wirkt gekreuzt - sat_1 auf color_0 (Basis roh), sat_0 auf color_1 (Textur)`() {
         // Porch (Region 0): sat_1_0 = 255 -> Basis unverändert, room_color_0_0 = 9419227 (BGR) -> 0xDBB98F
         assertEquals(0xDBB98FL, level.regionFillColors[0])

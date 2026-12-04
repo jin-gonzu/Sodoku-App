@@ -78,6 +78,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
+    var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
@@ -179,17 +180,24 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                 }
                 AppScreen.MURDOKU_LEVELS -> {
                     MurdokuLevelSelect(
+                        levels = murdokuLevels,
+                        onLevelClick = { level ->
+                            // JSON-Level sind reine Layout-/Optik-Daten: Brett in der Debug-Ansicht öffnen.
+                            murdokuDebugLevel = murdokuLevels.indexOf(level)
+                            currentScreen = AppScreen.MURDOKU_DEBUG
+                        },
                         onGenerateClick = {
                             gameKind = GameKind.MURDOKU
                             showNewGameDialog = true
                         },
-                        onDebugClick = { currentScreen = AppScreen.MURDOKU_DEBUG },
+                        onDebugClick = { murdokuDebugLevel = -1; currentScreen = AppScreen.MURDOKU_DEBUG },
                         onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG }
                     )
                 }
                 AppScreen.MURDOKU_DEBUG -> {
                     MurdokuDebugScreen(
                         levels = murdokuLevels,
+                        initialLevel = murdokuDebugLevel,
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }

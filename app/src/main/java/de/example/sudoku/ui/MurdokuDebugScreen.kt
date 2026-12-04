@@ -43,15 +43,12 @@ import de.example.sudoku.model.MurdokuState
 @Composable
 fun MurdokuDebugScreen(
     levels: List<BundledMurdokuLevel>,
+    initialLevel: Int = -1,
     onBack: () -> Unit
 ) {
-    // Level-Auswahl: bevorzugt Level mit Bett, sonst Level mit Objekten, sonst alle.
-    val candidates = remember(levels) {
-        val withObjects = levels.filter { l -> l.objects.any { it != 0 } }
-        val withBed = withObjects.filter { l -> l.objects.contains(MurdokuObject.BED.ordinal + 1) }
-        withBed.ifEmpty { withObjects }.ifEmpty { levels }
-    }
-    var levelIndex by rememberSaveable { mutableStateOf(0) }
+    // Alle gebündelten Level sind auswählbar (auch welche ohne Objekte).
+    val candidates = remember(levels) { levels }
+    var levelIndex by rememberSaveable { mutableStateOf(if (initialLevel >= 0) initialLevel else 0) }
     val level = candidates[levelIndex.coerceIn(0, candidates.lastIndex.coerceAtLeast(0))]
 
     val state = remember(level) { murdokuDebugState(level) }

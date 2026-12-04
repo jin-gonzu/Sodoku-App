@@ -10,10 +10,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * JSON-Level-Format: 1:1 das Schema der murdoku.com-Level-JSON
- * (PROPERTIES / CHARACTERS / OBJECT / GRID mit indizierten Flach-Keys).
+ * JSON-Level-Formate: 1:1 das Schema der murdoku.com-Level-JSON mit indizierten
+ * Flach-Keys. Zwei Varianten werden unterstützt:
+ *   - neu: PROPERTIES / CHARACTERS / OBJECT / GRID (Grid-Keys in GRID, obj_color_* in OBJECT)
+ *   - alt: PROPERTIES / CHARACTERS (alle Grid-Keys inkl. obj_color_* und title_en_ in CHARACTERS)
  *
- * Layout und Optik werden vollständig aus dem murdoku-Teil gelesen:
+ * Layout und Optik werden vollständig aus dem Grid-Teil gelesen:
  *   - room_code_{c}_{r}          → regions (transponiert: erst Spalte, dann Zeile)
  *   - room_objects_{c}_{r}       → Objekt pro Zelle (Sprite-ID, siehe SPRITE_IDS)
  *   - carpet_objects_{c}_{r}      → Teppich-Ebene (wird zu CARPET)
@@ -77,8 +79,9 @@ object MurdokuLevelJson {
     fun parse(json: String): BundledMurdokuLevel {
         val root = jsonParser.parseToJsonElement(json).jsonObject
         val props = root.section("PROPERTIES")
-        val grid = root.section("GRID")
         val chars = root.section("CHARACTERS")
+        // Zwei JSON-Varianten: neu mit GRID-Block, alt mit allen Grid-Keys im CHARACTERS-Block.
+        val grid = root.sectionOrNull("GRID") ?: chars
 
         val size = grid.intOrNull("grid_w") ?: props.int("grid_w").also { require(it > 0) { "grid_w ungültig" } }
         val cells = size * size
@@ -91,8 +94,8 @@ object MurdokuLevelJson {
             for (r in 0 until size) {
                 val i = r * size + c
                 regions[i] = grid.int("room_code_${c}_$r")
-                val objId = grid.int("room_objects_${c}_$r")
-                val carpetId = grid.int("carpet_objects_${c}_$r")
+                val objId = grid.intOrNull("room_objects_${c}_$r") ?: 0
+                val carpetId = grid.intOrNull("carpet_objects_${c}_$r") ?: 0
                 carpetFrames[i] = grid.intOrNull("carpet_objects_frame_${c}_$r") ?: -1
                 objects[i] = when {
                     objId != 0 -> spriteToType(objId)
@@ -125,20 +128,28 @@ object MurdokuLevelJson {
             }
         }
 
-        // Objekt-Farben: obj_color_0_{spriteId} / obj_color_1_{spriteId} (BGR),
-        // umgerechnet auf unseren Objekttyp (ordinal + 1) als (Ebene0, Ebene1).
+        // Objekt-Farben, zwei Varianten:
+        //   neu: obj_color_0_{spriteId} / obj_color_1_{spriteId} als BGR-Zahl im OBJECT-Block
+        //   alt: obj_color_base_{spriteId} / obj_color_overlay_{spriteId} als #RRGGBB im Grid-Block
+        // Umgerechnet auf unseren Objekttyp (ordinal + 1) als (Ebene0, Ebene1).
         val objectColors = mutableMapOf<Int, Pair<Long, Long>>()
-        val objSection = root.sectionOrNull("OBJECT")
+        val objSection = root.sectionOrNull("OBJECT") ?: grid
         if (objSection != null) {
-            val keyPattern = Regex("obj_color_0_(\\d+)")
-            for (key in objSection.keys) {
-                val sid = keyPattern.matchEntire(key)?.groupValues?.get(1)?.toInt() ?: continue
+            val keyNew = Regex("obj_color_0_(\\d+)")
+            val keyOld = Regex("obj_color_base_(\\d+)")
+            val spriteIds = objSection.keys.mapNotNull { key ->
+                keyNew.matchEntire(key)?.groupValues?.get(1)?.toInt()
+                    ?: keyOld.matchEntire(key)?.groupValues?.get(1)?.toInt()
+            }.toSet()
+            for (sid in spriteIds) {
                 val type = when (sid) {
                     CARPET_ID -> MurdokuObject.CARPET.ordinal + 1
-                    else -> SPRITE_IDS[sid]?.ordinal?.plus(1)
-                } ?: continue
-                val c0 = objSection.longOrNull(key)?.let(::bgrToRgb) ?: continue
-                val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb) ?: c0
+                    else -> spriteToType(sid)
+                }
+                val c0 = objSection.longOrNull("obj_color_0_$sid")?.let(::bgrToRgb)
+                    ?: objSection.hexColorOrNull("obj_color_base_$sid") ?: continue
+                val c1 = objSection.longOrNull("obj_color_1_$sid")?.let(::bgrToRgb)
+                    ?: objSection.hexColorOrNull("obj_color_overlay_$sid") ?: c0
                 // Bett, Stuhl, Pflanze und Strauch: Ebenen vertauscht – hell (Kissen/Blätter,
                 // weiß im Sprite) nimmt c1, dunkel (Rahmen/Schattierung) nimmt c0.
                 objectColors[type] = if (type == MurdokuObject.BED.ordinal + 1 || type == MurdokuObject.CHAIR.ordinal + 1 || type == MurdokuObject.PLANT.ordinal + 1 || type == MurdokuObject.SHRUB.ordinal + 1) c1 to c0 else c0 to c1
@@ -257,9 +268,16 @@ object MurdokuLevelJson {
         return (ch(r1 + m) shl 16) or (ch(g1 + m) shl 8) or ch(b1 + m)
     }
 
+    /**
+     * murdoku-Sprite-ID → Objekttyp. Unbekannte IDs (ältere Level nutzen einen anderen
+     * Katalog) fallen auf BOX zurück, damit das Level ladbar bleibt.
+     */
     private fun spriteToType(id: Int): Int =
-        SPRITE_IDS[id]?.let { it.ordinal + 1 }
-            ?: throw LevelFormatException("Unbekannte murdoku-Sprite-ID: $id (Katalog in SPRITE_IDS ergänzen)")
+        SPRITE_IDS[id]?.let { it.ordinal + 1 } ?: MurdokuObject.BOX.ordinal + 1
+
+    /** Alte JSON-Variante: Farbe als „#RRGGBB“-String. */
+    private fun JsonObject.hexColorOrNull(key: String): Long? =
+        stringOrNull(key)?.takeIf { it.startsWith("#") }?.removePrefix("#")?.toLongOrNull(16)?.and(0xFFFFFF)
 
     /* --- JsonObject-Helfer für die Flach-Keys --- */
 

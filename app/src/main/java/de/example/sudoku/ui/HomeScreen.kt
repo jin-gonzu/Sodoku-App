@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 
 /** Startseite der App: Auswahl des Spiels (Sudoku, Killer-Sudoku oder Murdoku). */
 @Composable
@@ -69,13 +70,15 @@ private fun HomeChoiceButton(title: String, description: String, onClick: () -> 
 }
 
 /**
- * Auswahl im Murdoku-Modus: „Eigenes Level generieren“ plus Debug-Ansichten.
- * Fest mitgelieferte JSON-Level sind reine Layout-/Optik-Daten und nicht spielbar.
+ * Level-Auswahl im Murdoku-Modus: feste Level (per JSON-Import, Layout/Optik) plus
+ * „Eigenes Level generieren“ und Debug-Ansichten.
  * [generateEnabled] = false graut den Generieren-Button aus (bis selbst generierte
  * Level das Opfer ebenfalls vom User setzen lassen).
  */
 @Composable
 fun MurdokuLevelSelect(
+    levels: List<BundledMurdokuLevel>,
+    onLevelClick: (BundledMurdokuLevel) -> Unit,
     onGenerateClick: () -> Unit,
     onDebugClick: () -> Unit,
     onObjectDebugClick: () -> Unit = onDebugClick,
@@ -89,6 +92,19 @@ fun MurdokuLevelSelect(
             fontWeight = FontWeight.SemiBold,
             color = colors.title
         )
+        levels.forEach { level ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, colors.padBorder),
+                onClick = { onLevelClick(level) }
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
+                    Text("${level.size}×${level.size}", fontSize = 13.sp, color = colors.info)
+                }
+            }
+        }
         Button(onClick = onGenerateClick, enabled = generateEnabled, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.murdoku_level_generate))
         }
