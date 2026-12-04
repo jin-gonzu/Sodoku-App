@@ -1,0 +1,48 @@
+package de.example.sudoku.model
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Clue-Typen. Parameterbelegung:
+ * - [MurdokuClue.other] = Bezugsperson (SAME_AREA_AS, DIFF_AREA_FROM, NEXT_TO, ALONE_IN_AREA_WITH,
+ *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle (NEXT_TO_OBJECT),
+ *   Objekttyp ordinal+1 (ON_OBJECT, COUNT_OBJECT_IN_AREA, NEXT_TO_OBJECT_TYPE),
+ *   Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
+ * - [MurdokuClue.value] = 0-basierte Zeile/Spalte (IN_ROW/IN_COL), signierter Offset (EXACT_*_OFFSET),
+ *   Mindestanzahl Personen (COUNT_IN_AREA), Objekttyp ordinal+1 (COUNT_OBJECT_IN_AREA),
+ *   zweiter Objekttyp ordinal+1 (NEXT_TO_OBJECT_TYPE, 0 = keiner)
+ * - [MurdokuClue.value2] = Maximalanzahl Personen (COUNT_IN_AREA, -1 = keine Obergrenze),
+ *   Mindestanzahl Objekte (COUNT_OBJECT_IN_AREA)
+ *
+ * Räumliche Begriffe: „neben“ (NEXT_TO*) = orthogonale Nachbarschaft UND dasselbe Gebiet.
+ * NORTH_OF/SOUTH_OF/EAST_OF/WEST_OF = strikt oberhalb/unterhalb/links/rechts (beliebige Gegenachse).
+ */
+@Serializable
+enum class MurdokuClueType {
+    IN_ROW, IN_COL,
+    TOP_ROW, BOTTOM_ROW, FIRST_COL, LAST_COL,
+    IN_AREA, NOT_IN_AREA,
+    SAME_AREA_AS, DIFF_AREA_FROM, NOT_AREA_OF_VICTIM,
+    NOT_IN_ROW_OF_VICTIM, NOT_IN_COL_OF_VICTIM,
+    ALONE_IN_AREA, ALONE_IN_AREA_WITH,
+    NEXT_TO,
+    NEXT_TO_VICTIM, NOT_NEXT_TO_VICTIM,
+    NEXT_TO_OBJECT,
+    /** Neben einem Objekt eines von bis zu zwei Typen (other/value = Objekttyp ordinal+1, value 0 = keiner). */
+    NEXT_TO_OBJECT_TYPE,
+    ON_OBJECT,
+    NORTH_OF, SOUTH_OF, EAST_OF, WEST_OF,
+    EXACT_ROW_OFFSET, EXACT_COL_OFFSET,
+    SAME_DIAGONAL,
+    COUNT_IN_AREA, COUNT_OBJECT_IN_AREA,
+    CORNER, EDGE
+}
+
+@Serializable
+data class MurdokuClue(
+    val suspect: Int,
+    val type: MurdokuClueType,
+    val other: Int = 0,
+    val value: Int = 0,
+    val value2: Int = -1
+)

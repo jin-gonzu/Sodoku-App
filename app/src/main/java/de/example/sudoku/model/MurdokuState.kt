@@ -1,11 +1,8 @@
 package de.example.sudoku.model
 
-import androidx.annotation.StringRes
-import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuHint
 import de.example.sudoku.logic.murdoku.MurdokuRules
-import kotlinx.serialization.Serializable
 
 /**
  * Murdoku: Personen-IDs laufen von 1 bis size. Eine davon ist das Opfer
@@ -21,124 +18,6 @@ fun personLabel(person: Int, victimPerson: Int): String {
     var letter = 'A' + idx
     if (letter >= 'O') letter += 1
     return letter.toString()
-}
-
-/**
- * Objekte auf dem Tatort. [walkable] = das Feld kann trotzdem von einer Person
- * betreten werden (z. B. Bett, Stuhl) – solche Objekte blockieren nicht.
- *
- * Mehrzellen-Objekte: Ein Objekt kann über mehrere Zellen reichen. In den Daten
- * ([MurdokuState.objects]) belegt es dafür einfach alle überdeckten Zellen mit
- * seinem Typ (zusammenhängend orthogonal). [minCells]/[maxCells] beschreiben,
- * wie viele Zellen der Typ mindestens/maximal belegt – für die Darstellung und
- * später für den Generator. 1 = nur einzelzellig (Pflanze, Sessel, Strauch ...).
- */
-@Serializable
-enum class MurdokuObject(
-    @StringRes val labelRes: Int,
-    val drawableRes: Int,
-    val walkable: Boolean,
-    val minCells: Int = 1,
-    val maxCells: Int = 1
-) {
-    // flexibel groß (1 oder mehr Zellen)
-    TABLE(R.string.murdoku_obj_table, R.drawable.murdoku_obj_table_single, false, 1, 6),
-    CHAIR(R.string.murdoku_obj_chair, R.drawable.murdoku_obj_chair, true, 1, 1),
-    // immer 2 Zellen, horizontal oder vertikal je nach Platz
-    BED(R.string.murdoku_obj_bed, R.drawable.murdoku_obj_bed, true, 2, 2),
-    PLANT(R.string.murdoku_obj_plant, R.drawable.murdoku_obj_plant, false, 1, 1),
-    LAMPOST(R.string.murdoku_obj_lamppost, R.drawable.murdoku_obj_lamppost, false, 1, 1),
-    TV(R.string.murdoku_obj_tv, R.drawable.murdoku_obj_tv, false, 1, 1),
-    LOCKER(R.string.murdoku_obj_locker, R.drawable.murdoku_obj_locker, false, 1, 1),
-    SHELF(R.string.murdoku_obj_shelf, R.drawable.murdoku_obj_shelf, false, 1, 2),
-    PIANO(R.string.murdoku_obj_piano, R.drawable.murdoku_obj_piano, false, 1, 2),
-    SAFE(R.string.murdoku_obj_safe, R.drawable.murdoku_obj_safe, false, 1, 1),
-    PAINTING(R.string.murdoku_obj_painting, R.drawable.murdoku_obj_painting, false, 1, 1),
-    CLOCK(R.string.murdoku_obj_clock, R.drawable.murdoku_obj_grandfatherclock, false, 1, 1),
-    FLOWERS(R.string.murdoku_obj_flowers, R.drawable.murdoku_obj_flowers, false, 1, 1),
-    SHRUB(R.string.murdoku_obj_shrub, R.drawable.murdoku_obj_shrub, false, 1, 1),
-    BARREL(R.string.murdoku_obj_barrel, R.drawable.murdoku_obj_barrel, false, 1, 1),
-    CRATE(R.string.murdoku_obj_crate, R.drawable.murdoku_obj_crate, false, 1, 1),
-    // hinten angefügt, damit die Ordinal-Werte (ordinal+1) bestehender Spielstände stabil bleiben
-    BOX(R.string.murdoku_obj_box, R.drawable.murdoku_obj_crate, false, 1, 1),
-    // flexibel groß (1 oder mehr Zellen, z. B. als zusammenhängender Teppich);
-    // Sprite immer eine Teppich-Kachel (murdoku_obj_carpet_x), nie ein Fallback
-    CARPET(R.string.murdoku_obj_carpet, R.drawable.murdoku_obj_carpet_0, true, 1, 9)
-}
-
-/**
- * Clue-Typen. Parameterbelegung:
- * - [MurdokuClue.other] = Bezugsperson (SAME_AREA_AS, DIFF_AREA_FROM, NEXT_TO, ALONE_IN_AREA_WITH,
- *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle (NEXT_TO_OBJECT),
- *   Objekttyp ordinal+1 (ON_OBJECT, COUNT_OBJECT_IN_AREA, NEXT_TO_OBJECT_TYPE),
- *   Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
- * - [MurdokuClue.value] = 0-basierte Zeile/Spalte (IN_ROW/IN_COL), signierter Offset (EXACT_*_OFFSET),
- *   Mindestanzahl Personen (COUNT_IN_AREA), Objekttyp ordinal+1 (COUNT_OBJECT_IN_AREA),
- *   zweiter Objekttyp ordinal+1 (NEXT_TO_OBJECT_TYPE, 0 = keiner)
- * - [MurdokuClue.value2] = Maximalanzahl Personen (COUNT_IN_AREA, -1 = keine Obergrenze),
- *   Mindestanzahl Objekte (COUNT_OBJECT_IN_AREA)
- *
- * Räumliche Begriffe: „neben“ (NEXT_TO*) = orthogonale Nachbarschaft UND dasselbe Gebiet.
- * NORTH_OF/SOUTH_OF/EAST_OF/WEST_OF = strikt oberhalb/unterhalb/links/rechts (beliebige Gegenachse).
- */
-@Serializable
-enum class MurdokuClueType {
-    IN_ROW, IN_COL,
-    TOP_ROW, BOTTOM_ROW, FIRST_COL, LAST_COL,
-    IN_AREA, NOT_IN_AREA,
-    SAME_AREA_AS, DIFF_AREA_FROM, NOT_AREA_OF_VICTIM,
-    NOT_IN_ROW_OF_VICTIM, NOT_IN_COL_OF_VICTIM,
-    ALONE_IN_AREA, ALONE_IN_AREA_WITH,
-    NEXT_TO,
-    NEXT_TO_VICTIM, NOT_NEXT_TO_VICTIM,
-    NEXT_TO_OBJECT,
-    /** Neben einem Objekt eines von bis zu zwei Typen (other/value = Objekttyp ordinal+1, value 0 = keiner). */
-    NEXT_TO_OBJECT_TYPE,
-    ON_OBJECT,
-    NORTH_OF, SOUTH_OF, EAST_OF, WEST_OF,
-    EXACT_ROW_OFFSET, EXACT_COL_OFFSET,
-    SAME_DIAGONAL,
-    COUNT_IN_AREA, COUNT_OBJECT_IN_AREA,
-    CORNER, EDGE
-}
-
-@Serializable
-data class MurdokuClue(
-    val suspect: Int,
-    val type: MurdokuClueType,
-    val other: Int = 0,
-    val value: Int = 0,
-    val value2: Int = -1
-)
-
-sealed interface MurdokuMessage {
-
-    val isError: Boolean get() = false
-
-    data object Select : MurdokuMessage
-    data object Generating : MurdokuMessage
-    data class NewGame(val difficulty: Difficulty) : MurdokuMessage
-    data class LevelLoaded(val title: String) : MurdokuMessage
-    data class VictimSet(val person: Int) : MurdokuMessage
-    data object Resumed : MurdokuMessage
-    data class Placed(val person: Int) : MurdokuMessage
-    data class Moved(val person: Int) : MurdokuMessage
-    data object Removed : MurdokuMessage
-    data class Marked(val person: Int) : MurdokuMessage
-    data class Unmarked(val person: Int) : MurdokuMessage
-    /** Notiz: kleiner Buchstabe der Person auf einem Feld (kurzer Tap). */
-    data class NoteSet(val person: Int) : MurdokuMessage
-    data class NoteRemoved(val person: Int) : MurdokuMessage
-    data object CheckOk : MurdokuMessage
-    data object ResetDone : MurdokuMessage
-    data object UndoDone : MurdokuMessage
-    data object NothingToUndo : MurdokuMessage
-    data object Solved : MurdokuMessage
-
-    data object Conflict : MurdokuMessage { override val isError: Boolean = true }
-    data object WrongPerson : MurdokuMessage { override val isError: Boolean = true }
-    data object CheckConflict : MurdokuMessage { override val isError: Boolean = true }
-    data class CheckClue(val person: Int) : MurdokuMessage { override val isError: Boolean = true }
 }
 
 /**

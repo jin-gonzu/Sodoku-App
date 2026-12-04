@@ -1,0 +1,31 @@
+package de.example.sudoku.model
+
+sealed interface MurdokuMessage {
+
+    val isError: Boolean get() = false
+
+    data object Select : MurdokuMessage
+    data object Generating : MurdokuMessage
+    data class NewGame(val difficulty: Difficulty) : MurdokuMessage
+    data class LevelLoaded(val title: String) : MurdokuMessage
+    data class VictimSet(val person: Int) : MurdokuMessage
+    data object Resumed : MurdokuMessage
+    data class Placed(val person: Int) : MurdokuMessage
+    data class Moved(val person: Int) : MurdokuMessage
+    data object Removed : MurdokuMessage
+    data class Marked(val person: Int) : MurdokuMessage
+    data class Unmarked(val person: Int) : MurdokuMessage
+    /** Notiz: kleiner Buchstabe der Person auf einem Feld (kurzer Tap). */
+    data class NoteSet(val person: Int) : MurdokuMessage
+    data class NoteRemoved(val person: Int) : MurdokuMessage
+    data object CheckOk : MurdokuMessage
+    data object ResetDone : MurdokuMessage
+    data object UndoDone : MurdokuMessage
+    data object NothingToUndo : MurdokuMessage
+    data object Solved : MurdokuMessage
+
+    data object Conflict : MurdokuMessage { override val isError: Boolean = true }
+    data object WrongPerson : MurdokuMessage { override val isError: Boolean = true }
+    data object CheckConflict : MurdokuMessage { override val isError: Boolean = true }
+    data class CheckClue(val person: Int) : MurdokuMessage { override val isError: Boolean = true }
+}
