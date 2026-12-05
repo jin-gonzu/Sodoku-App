@@ -95,6 +95,42 @@ class MurdokuAloneNextToObjectTest {
         assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects))
     }
 
+    @Test
+    fun `Gebietsgrenze zaehlt nicht als neben - andere Region neben der Pflanze ist erlaubt`() {
+        // Pflanze auf Zelle 4 (Region 0); Zelle 1 liegt orthogonal daneben, aber in Region 1
+        val regionsOther = IntArray(cells) { if (it == 1) 1 else 0 }
+        val values = IntArray(cells) { 0 }.also { it[3] = 1; it[1] = 2; it[8] = 3 }
+        val clue = onlyBesidePlant(1)
+        // B (2) auf Zelle 1: angrenzend, aber andere Region -> nicht "neben" der Pflanze
+        assertFalse(MurdokuClueEval.violated(clue, values, size, regionsOther, -1, objects))
+        assertTrue(MurdokuClueEval.holds(clue, values, size, regionsOther, -1, objects))
+        // dieselbe Belegung in einer Region -> B zählt als neben der Pflanze
+        assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects))
+        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects))
+    }
+
+    @Test
+    fun `zweiter Objekttyp (value) zaehlt ebenfalls als neben`() {
+        // Pflanze auf Zelle 4, Strauch auf Zelle 8; Clue erlaubt neben Pflanze ODER Strauch
+        val shrub = MurdokuObject.SHRUB.ordinal + 1
+        val objects2 = objects.copyOf().also { it[8] = shrub }
+        val clue = MurdokuClue(1, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = plant, value = shrub)
+        // A (1) neben Pflanze auf Zelle 1, B (2) neben Strauch auf Zelle 7, C (3) auf Zelle 0 (nirgends neben)
+        val values = IntArray(cells) { 0 }.also { it[1] = 1; it[7] = 2; it[0] = 3 }
+        assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects2))
+        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects2))
+        // B und C nicht neben Strauch/Pflanze -> alles ok
+        val ok = IntArray(cells) { 0 }.also { it[1] = 1; it[2] = 2; it[6] = 3 }
+        assertFalse(MurdokuClueEval.violated(clue, ok, size, regions, -1, objects2))
+        assertTrue(MurdokuClueEval.holds(clue, ok, size, regions, -1, objects2))
+    }
+
+    @Test
+    fun `holds schlägt fehl wenn der Verdächtige unplatziert ist`() {
+        val values = IntArray(cells) { 0 }.also { it[2] = 2; it[8] = 3 }
+        assertFalse(MurdokuClueEval.holds(onlyBesidePlant(1), values, size, regions, -1, objects))
+    }
+
     // --- Endverifikation auf voll platziertem Brett ---
 
     private fun stateWith(placed: IntArray, clues: List<MurdokuClue>) = MurdokuState(
