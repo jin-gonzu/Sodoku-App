@@ -3,6 +3,12 @@ name: Release APK
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag/Ref des Releases (z. B. v0.11)'
+        required: true
+        type: string
 
 jobs:
   build:
@@ -12,6 +18,8 @@ jobs:
     steps:
       - name: Code auschecken
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
       - name: Java installieren
         uses: actions/setup-java@v5
@@ -35,7 +43,7 @@ jobs:
       - name: Version aus Tag parsen
         id: version
         run: |
-          TAG=${GITHUB_REF#refs/tags/}
+          TAG=${{ github.event.inputs.tag || GITHUB_REF#refs/tags/ }}
           VERSION=$(echo "$TAG" | sed 's/^v//; s/-.*//')
           VERSION_CODE=$(echo "$VERSION" | awk -F. '{ printf "%d%02d%02d", $1, $2, ($3 == "" ? 0 : $3) }')
           VERSION_CODE=$((10#$VERSION_CODE))
