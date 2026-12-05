@@ -19,8 +19,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +43,14 @@ import androidx.lifecycle.repeatOnLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
+import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuLevelJson
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.personLabel
 import de.example.sudoku.update.UpdateManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private enum class AppScreen { HOME, GAME, MURDOKU_LEVELS, STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG }
 
@@ -60,8 +65,12 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     val settings by vm.settings.collectAsStateWithLifecycle()
     val colors = LocalSudokuColors.current
     val context = LocalContext.current
-    // Murdoku-Level (Layout/Optik) per JSON-Import aus den Assets – Startziel der Level-Liste und Debug-Ansichten.
-    val murdokuLevels = remember { MurdokuLevelJson.loadFromAssets(context) }
+    // Murdoku-Level (Layout/Optik) per JSON-Import aus den Assets – Startziel der Level-Liste und
+    // Debug-Ansichten. Asynchron auf Dispatchers.Default laden (parallel pro Datei), damit der
+    // App-Start nicht blockiert; bis dahin zeigen die Murdoku-Screens eine Ladeanzeige.
+    val murdokuLevels by produceState(initialValue = emptyList<BundledMurdokuLevel>(), key1 = context) {
+        value = withContext(Dispatchers.Default) { MurdokuLevelJson.loadFromAssetsAsync(context) }
+    }
 
     // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.HOME) }
@@ -170,7 +179,9 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     )
                 }
                 AppScreen.MURDOKU_LEVELS -> {
-                    MurdokuLevelSelect(
+                    if (murdokuLevels.isEmpty()) {
+                        MurdokuLevelsLoading()
+                    } else MurdokuLevelSelect(
                         levels = murdokuLevels,
                         onLevelClick = { level ->
                             // Level aus der Liste starten: als neuen Murdoku-Fall laden und ins Spiel wechseln.
@@ -190,14 +201,18 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     )
                 }
                 AppScreen.MURDOKU_DEBUG -> {
-                    MurdokuDebugScreen(
+                    if (murdokuLevels.isEmpty()) {
+                        MurdokuLevelsLoading()
+                    } else MurdokuDebugScreen(
                         levels = murdokuLevels,
                         initialLevel = murdokuDebugLevel,
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
                 AppScreen.MURDOKU_OBJECT_DEBUG -> {
-                    MurdokuObjectDebugScreen(
+                    if (murdokuLevels.isEmpty()) {
+                        MurdokuLevelsLoading()
+                    } else MurdokuObjectDebugScreen(
                         levels = murdokuLevels,
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
@@ -298,5 +313,19 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
             onNewGame = { winDismissed = true; showNewGameDialog = true },
             onClose = { winDismissed = true }
         )
+    }
+}
+
+/** Ladeanzeige, solange die Murdoku-Level aus den Assets parst werden. */
+@Composable
+private fun MurdokuLevelsLoading() {
+    val colors = LocalSudokuColors.current
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        CircularProgressIndicator()
+        Text(stringResource(R.string.murdoku_levels_loading), color = colors.info)
     }
 }

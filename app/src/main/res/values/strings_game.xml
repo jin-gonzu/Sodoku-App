@@ -250,6 +250,7 @@
     <string name="murdoku_cd_cell_object">Zeile %1$d, Spalte %2$d, %3$s (blockiert)</string>
     <string name="murdoku_cd_cell_marked">Zeile %1$d, Spalte %2$d, für %3$s ausgeschlossen</string>
     <string name="murdoku_cd_cell_empty">Zeile %1$d, Spalte %2$d, leer</string>
+    <string name="murdoku_levels_loading">Level werden geladen …</string>
 
     <!-- Murdoku: Top-Bar im Original-Stil -->
     <string name="murdoku_cd_back">Zurück zur Level-Auswahl</string>

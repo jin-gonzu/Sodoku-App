@@ -3,6 +3,10 @@ package de.example.sudoku.logic.murdoku
 import de.example.sudoku.model.MurdokuObject
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -135,7 +139,14 @@ object MurdokuLevelJson {
      * Sortiert nach Schwierigkeit (siehe [BundledMurdokuLevel.DIFFICULTY_ORDER]), dann Titel.
      * Ungültige Dateien werden übersprungen.
      */
-    fun loadFromAssets(context: android.content.Context): List<BundledMurdokuLevel> {
+    fun loadFromAssets(context: android.content.Context): List<BundledMurdokuLevel> =
+        runBlocking { loadFromAssetsAsync(context) }
+
+    /**
+     * Wie [loadFromAssets], aber suspend-fähig und die Dateien werden parallel geparst
+     * (auf Dispatchers.Default/IO ausführen, damit der Main Thread nicht blockiert).
+     */
+    suspend fun loadFromAssetsAsync(context: android.content.Context): List<BundledMurdokuLevel> = coroutineScope {
         fun collect(path: String, difficulty: String): List<Pair<String, String>> {
             val entries = context.assets.list(path).orEmpty()
             return entries.flatMap { name ->
@@ -148,13 +159,17 @@ object MurdokuLevelJson {
             }
         }
         val order = BundledMurdokuLevel.DIFFICULTY_ORDER
-        return collect("levels", BundledMurdokuLevel.UNCATEGORIZED)
-            .mapNotNull { (path, difficulty) ->
-                runCatching {
-                    parse(context.assets.open(path).bufferedReader().use { it.readText() })
-                        .copy(difficulty = difficulty)
-                }.getOrNull()
+        collect("levels", BundledMurdokuLevel.UNCATEGORIZED)
+            .map { (path, difficulty) ->
+                async {
+                    runCatching {
+                        parse(context.assets.open(path).bufferedReader().use { it.readText() })
+                            .copy(difficulty = difficulty)
+                    }.getOrNull()
+                }
             }
+            .awaitAll()
+            .filterNotNull()
             .sortedWith(compareBy({ order.indexOf(it.difficulty).let { i -> if (i < 0) order.size else i } }, { it.title }))
     }
 
@@ -177,24 +192,40 @@ object MurdokuLevelJson {
 
         // --- Layout (neu: Keys _{spalte}_{zeile}; altes Format wird transponiert) ---
         val regions = IntArray(cells)
-        val objects = IntArray(cells)
+        val objIds = IntArray(cells)
+        val carpetIds = IntArray(cells)
         val carpetFrames = IntArray(cells) { -1 }
         val objectFrames = IntArray(cells) { -1 }
-        for (c in 0 until size) {
-            for (r in 0 until size) {
-                val i = r * size + c
-                val k1 = if (oldFormat) r else c
-                val k2 = if (oldFormat) c else r
-                regions[i] = grid.int("room_code_${k1}_$k2")
-                val objId = grid.intOrNull("room_objects_${k1}_$k2") ?: 0
-                val carpetId = grid.intOrNull("carpet_objects_${k1}_$k2") ?: 0
-                carpetFrames[i] = grid.intOrNull("carpet_objects_frame_${k1}_$k2") ?: -1
-                objectFrames[i] = grid.intOrNull("room_objects_frame_${k1}_$k2") ?: -1
-                objects[i] = when {
-                    objId != 0 -> spriteToType(objId)
-                    carpetId != 0 -> MurdokuObject.CARPET.ordinal + 1
-                    else -> 0
+        // Ein Durchlauf über alle Grid-Keys statt 5 Lookups pro Zelle (schneller Parse).
+        var roomCodeCount = 0
+        for ((key, el) in grid.entries) {
+            // Längere Präfixe zuerst: room_objects_frame_ fällt sonst unter room_objects_.
+            when {
+                key.startsWith("room_code_") -> {
+                    regions[cellIndex(key.substring(10), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
+                    roomCodeCount++
                 }
+                key.startsWith("room_objects_frame_") ->
+                    objectFrames[cellIndex(key.substring(19), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
+                key.startsWith("room_objects_") ->
+                    objIds[cellIndex(key.substring(13), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
+                key.startsWith("carpet_objects_frame_") ->
+                    carpetFrames[cellIndex(key.substring(21), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
+                key.startsWith("carpet_objects_") ->
+                    carpetIds[cellIndex(key.substring(15), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
+            }
+        }
+        require(roomCodeCount == cells) { "room_code fehlt für nicht alle $cells Zellen" }
+        val objects = IntArray(cells) { i ->
+            when {
+                objIds[i] != 0 -> spriteToType(objIds[i])
+                carpetIds[i] != 0 -> MurdokuObject.CARPET.ordinal + 1
+                else -> 0
             }
         }
 
@@ -247,12 +278,14 @@ object MurdokuLevelJson {
         val objectColors = mutableMapOf<Int, Pair<Long, Long>>()
         val objSection = root.sectionOrNull("OBJECT") ?: grid
         if (objSection != null) {
-            val keyNew = Regex("obj_color_0_(\\d+)")
-            val keyOld = Regex("obj_color_base_(\\d+)")
-            val spriteIds = objSection.keys.mapNotNull { key ->
-                keyNew.matchEntire(key)?.groupValues?.get(1)?.toInt()
-                    ?: keyOld.matchEntire(key)?.groupValues?.get(1)?.toInt()
-            }.toSet()
+            // Sprite-IDs per Präfix statt Regex pro Key (schneller Parse).
+            val spriteIds = objSection.keys.mapNotNullTo(HashSet()) { key ->
+                when {
+                    key.startsWith("obj_color_0_") -> key.substringAfterLast('_').toIntOrNull()
+                    key.startsWith("obj_color_base_") -> key.substringAfterLast('_').toIntOrNull()
+                    else -> null
+                }
+            }
             for (sid in spriteIds) {
                 val type = when (sid) {
                     CARPET_ID -> MurdokuObject.CARPET.ordinal + 1
@@ -341,6 +374,16 @@ object MurdokuLevelJson {
     /** Namen aus der JSON (Index = Charakter-Reihenfolge, Person 1..n). */
 
     private fun maxRegionIndex(regions: IntArray): Int = regions.maxOrNull() ?: 0
+
+    /** Zellenindex aus dem Key-Suffix "_{a}_{b}": neues Format (Spalte, Zeile), altes (Zeile, Spalte). */
+    private fun cellIndex(suffix: String, oldFormat: Boolean, size: Int): Int {
+        val parts = suffix.split('_')
+        val first = parts[0].toInt()
+        val second = parts[1].toInt()
+        val c = if (oldFormat) second else first
+        val r = if (oldFormat) first else second
+        return r * size + c
+    }
 
     /** murdoku.com speichert Farben als 0xBBGGRR (BGR) – hier nach 0xRRGGBB drehen. */
     private fun bgrToRgb(v: Long): Long =
