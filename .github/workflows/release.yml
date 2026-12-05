@@ -7,8 +7,9 @@ on:
     inputs:
       tag:
         description: 'Tag/Ref des Releases (z. B. v0.11)'
-        required: true
+        required: false
         type: string
+        default: ''
 
 jobs:
   build:
@@ -16,10 +17,21 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Release-Tag bestimmen
+        id: tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            echo "name=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Code auschecken
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ steps.tag.outputs.name }}
 
       - name: Java installieren
         uses: actions/setup-java@v5
@@ -42,8 +54,9 @@ jobs:
 
       - name: Version aus Tag parsen
         id: version
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
-          TAG=${{ github.event.inputs.tag || GITHUB_REF#refs/tags/ }}
           VERSION=$(echo "$TAG" | sed 's/^v//; s/-.*//')
           VERSION_CODE=$(echo "$VERSION" | awk -F. '{ printf "%d%02d%02d", $1, $2, ($3 == "" ? 0 : $3) }')
           VERSION_CODE=$((10#$VERSION_CODE))
