@@ -145,6 +145,21 @@ data class MurdokuState(
     fun firstViolatedClue(): MurdokuClue? =
         clues.firstOrNull { MurdokuClueEval.violated(it, values.toIntArray(), size, regions.toIntArray(), victimCell, objects.toIntArray()) }
 
+    /**
+     * Erster verletzter Clue samt Verursacher: bei „einzige Person“-Clues
+     * (z. B. ALONE_NEXT_TO_OBJECT_TYPE, ALONE_ON_OBJECT) ist das die ANDERE Person,
+     * die z. B. neben die Pflanze gestellt wurde, sonst der Verdächtige des Clues selbst.
+     */
+    fun firstViolation(): Pair<MurdokuClue, Int>? =
+        clues.firstNotNullOfOrNull { clue ->
+            val v = values.toIntArray()
+            val r = regions.toIntArray()
+            val o = objects.toIntArray()
+            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o)) {
+                clue to MurdokuClueEval.offender(clue, v, size, r, o)
+            } else null
+        }
+
     fun objectAt(index: Int): Int = objects.getOrElse(index) { 0 }
 
     fun isMarked(index: Int, person: Int): Boolean =

@@ -60,6 +60,10 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     private val _showErrors = MutableStateFlow(false)
     val showErrors: StateFlow<Boolean> = _showErrors.asStateFlow()
 
+    /** Ergebnis des "Hinweise prüfen"-Dialogs; null = Dialog geschlossen. */
+    private val _clueCheck = MutableStateFlow<MurdokuMessage?>(null)
+    val clueCheck: StateFlow<MurdokuMessage?> = _clueCheck.asStateFlow()
+
     private val undoStack = ArrayDeque<MurdokuSnapshot>()
     private var loaded = false
     private var generationJob: Job? = null
@@ -270,7 +274,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
                 // Endverifikation: alle Personen platziert, aber Clues oder Regeln nicht erfuellt.
                 placed.allPlaced -> when {
                     placed.conflicts.isNotEmpty() -> MurdokuMessage.CheckConflict
-                    else -> placed.firstViolatedClue()?.let { MurdokuMessage.CheckClue(it.suspect) }
+                    else -> placed.firstViolation()?.let { (_, offender) -> MurdokuMessage.CheckClue(offender) }
                         ?: MurdokuMessage.CheckOk
                 }
                 conflict -> MurdokuMessage.Conflict
@@ -329,10 +333,25 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         if (s.isLoading || s.size == 0) return
         val message = when {
             s.conflicts.isNotEmpty() -> MurdokuMessage.CheckConflict
-            else -> s.firstViolatedClue()?.let { MurdokuMessage.CheckClue(it.suspect) }
+            else -> s.firstViolation()?.let { (_, offender) -> MurdokuMessage.CheckClue(offender) }
                 ?: MurdokuMessage.CheckOk
         }
         _state.value = s.copy(message = message, activeHint = null)
+    }
+
+    /** "Hinweise prüfen": öffnet den Dialog mit OK oder dem verletzten Clue samt Verursacher. */
+    fun checkClues() {
+        val s = _state.value
+        if (s.isLoading || s.size == 0) return
+        _clueCheck.value = when {
+            s.conflicts.isNotEmpty() -> MurdokuMessage.CheckConflict
+            else -> s.firstViolation()?.let { (_, offender) -> MurdokuMessage.CheckClue(offender) }
+                ?: MurdokuMessage.CheckOk
+        }
+    }
+
+    fun dismissClueCheck() {
+        _clueCheck.value = null
     }
 
     // ---------------------------------------------------------------- Undo

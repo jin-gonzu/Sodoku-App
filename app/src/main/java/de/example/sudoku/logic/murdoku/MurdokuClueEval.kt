@@ -68,6 +68,9 @@ internal object MurdokuClueEval {
             MurdokuClueType.ALONE_ON_OBJECT -> objects.size == values.size &&
                 objects[cell] == clue.other &&
                 personsOnObjectType(values, objects, clue.other).count { it != clue.suspect } == 0
+            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
+                nextToObjectType(cell, clue, size, regions, objects) &&
+                personsNextToObjectType(values, objects, clue, size, regions).count { it != clue.suspect } == 0
             MurdokuClueType.NORTH_OF -> {
                 val o = cellOf(clue.other)
                 o >= 0 && MurdokuGeometry.rowOf(cell, size) < MurdokuGeometry.rowOf(o, size)
@@ -139,6 +142,15 @@ internal object MurdokuClueEval {
             MurdokuClueType.COUNT_OBJECT_IN_AREA ->
                 return objects.size == values.size &&
                     (0 until values.size).count { regions[it] == clue.other && objects[it] == clue.value } < clue.value2.coerceAtLeast(1)
+            // "Einzige Person neben Objekt-Typ": sobald eine ANDERE Person neben dem Objekt-Typ
+            // steht, ist der Clue definitiv verletzt (egal, ob der Verdächtige schon steht);
+            // steht der Verdächtige selbst nicht neben dem Objekt-Typ, ebenfalls verletzt.
+            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE -> {
+                if (objects.size != values.size) return false
+                if (personsNextToObjectType(values, objects, clue, size, regions).any { it != clue.suspect }) return true
+                val c = cellOf(clue.suspect)
+                return c >= 0 && !nextToObjectType(c, clue, size, regions, objects)
+            }
             else -> {}
         }
         val cell = cellOf(clue.suspect)
@@ -219,7 +231,8 @@ internal object MurdokuClueEval {
                 val dc = MurdokuGeometry.colOf(cell, size) - MurdokuGeometry.colOf(o, size)
                 !(dr != 0 && dr * dr == dc * dc)
             }
-            MurdokuClueType.COUNT_IN_AREA, MurdokuClueType.COUNT_OBJECT_IN_AREA ->
+            MurdokuClueType.COUNT_IN_AREA, MurdokuClueType.COUNT_OBJECT_IN_AREA,
+            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE ->
                 false // oben bereits abgefangen
             MurdokuClueType.CORNER -> !MurdokuGeometry.isCorner(cell, size)
             MurdokuClueType.EDGE -> !MurdokuGeometry.isEdge(cell, size)
@@ -233,6 +246,43 @@ internal object MurdokuClueEval {
     /** Alle platzierten Personen auf Zellen mit Objekttyp [type]. */
     private fun personsOnObjectType(values: IntArray, objects: IntArray, type: Int): List<Int> =
         (0 until values.size).mapNotNull { if (objects[it] == type) values[it].takeIf { it != 0 } else null }
+
+    /** Alle platzierten Personen, deren Zelle neben einem Objekt des Clue-Typs liegt (wie [nextToObjectType]). */
+    private fun personsNextToObjectType(
+        values: IntArray,
+        objects: IntArray,
+        clue: MurdokuClue,
+        size: Int,
+        regions: IntArray
+    ): List<Int> =
+        (0 until values.size).mapNotNull { c ->
+            val p = values[c]
+            if (p != 0 && nextToObjectType(c, clue, size, regions, objects)) p else null
+        }
+
+    /**
+     * Verursacher eines verletzten Clues (für die Fehlermeldung): meist der Verdächtige selbst,
+     * bei "einzige Person"-Clues (ALONE_ON_OBJECT, ALONE_NEXT_TO_OBJECT_TYPE) die ANDERE Person,
+     * die z. B. neben die Pflanze oder auf den Teppich gestellt wurde.
+     */
+    fun offender(
+        clue: MurdokuClue,
+        values: IntArray,
+        size: Int,
+        regions: IntArray,
+        objects: IntArray = IntArray(0)
+    ): Int {
+        if (objects.size != values.size) return clue.suspect
+        return when (clue.type) {
+            MurdokuClueType.ALONE_ON_OBJECT ->
+                personsOnObjectType(values, objects, clue.other).firstOrNull { it != clue.suspect }
+                    ?: clue.suspect
+            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE ->
+                personsNextToObjectType(values, objects, clue, size, regions).firstOrNull { it != clue.suspect }
+                    ?: clue.suspect
+            else -> clue.suspect
+        }
+    }
 
     /**
      * NEXT_TO_OBJECT_TYPE: Neben der Zelle [cell] liegt (orthogonal, dasselbe Gebiet)

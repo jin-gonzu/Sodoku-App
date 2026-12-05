@@ -73,6 +73,7 @@ fun MurdokuContent(
     onBack: () -> Unit = {}
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val clueCheck by vm.clueCheck.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val personNames = stringArrayResource(R.array.murdoku_names)
     val areaNames = stringArrayResource(R.array.murdoku_area_names)
@@ -183,6 +184,20 @@ fun MurdokuContent(
                 text = { Text(stringResource(R.string.murdoku_help_text)) },
                 confirmButton = {
                     Button(onClick = { showHelp = false }) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            )
+        }
+
+        // Ergebnis des "Hinweise prüfen"-Buttons: alles OK oder verletzter Clue (mit Verursacher)
+        clueCheck?.let { result ->
+            AlertDialog(
+                onDismissRequest = { vm.dismissClueCheck() },
+                title = { Text(stringResource(R.string.murdoku_check_clues_title)) },
+                text = { Text(result.asString(s.victimPerson)) },
+                confirmButton = {
+                    Button(onClick = { vm.dismissClueCheck() }) {
                         Text(stringResource(android.R.string.ok))
                     }
                 }
@@ -361,6 +376,17 @@ fun MurdokuContent(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(stringResource(R.string.btn_check), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { runOther(vm::checkClues) },
+                    enabled = actionEnabled,
+                    border = BorderStroke(1.dp, Color(0xFF1F1F1F)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFF1F1F1F)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(stringResource(R.string.btn_check_clues), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 if (s.solutionHints.isNotEmpty()) {
                     MurdokuActionButton(

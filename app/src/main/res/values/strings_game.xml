@@ -41,6 +41,8 @@
     <string name="btn_notes">Notizen</string>
     <string name="btn_notes_on">Notizen: An</string>
     <string name="btn_check">Prüfen</string>
+    <string name="btn_check_clues">Hinweise prüfen</string>
+    <string name="murdoku_check_clues_title">Hinweis-Prüfung</string>
     <string name="btn_reset">Zurücksetzen</string>
     <string name="btn_erase">Löschen</string>
     <string name="btn_marks">✕ Markieren</string>
@@ -162,6 +164,8 @@
     <string name="murdoku_clue_on_object">%1$s steht auf: %2$s.</string>
     <string name="murdoku_clue_not_on_object">%1$s steht nicht auf: %2$s.</string>
     <string name="murdoku_clue_alone_on_object">%1$s ist die einzige Person auf: %2$s.</string>
+    <string name="murdoku_clue_alone_next_to_object_type">%1$s ist die einzige Person neben: %2$s oder %3$s.</string>
+    <string name="murdoku_clue_alone_next_to_object_type_one">%1$s ist die einzige Person neben: %2$s.</string>
     <string name="murdoku_clue_count_in_area_exact">%1$s: In %2$s sind genau %3$d Personen.</string>
     <string name="murdoku_clue_count_in_area_at_least">%1$s: In %2$s sind mindestens %3$d Personen.</string>
     <string name="murdoku_clue_count_object_in_area">%1$s: In %2$s steht mindestens ein %3$s.</string>
