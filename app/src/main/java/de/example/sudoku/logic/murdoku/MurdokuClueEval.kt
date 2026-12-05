@@ -64,6 +64,10 @@ internal object MurdokuClueEval {
             MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
                 nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.ON_OBJECT -> objects.size == values.size && objects[cell] == clue.other
+            MurdokuClueType.NOT_ON_OBJECT -> objects.size == values.size && objects[cell] != clue.other
+            MurdokuClueType.ALONE_ON_OBJECT -> objects.size == values.size &&
+                objects[cell] == clue.other &&
+                personsOnObjectType(values, objects, clue.other).count { it != clue.suspect } == 0
             MurdokuClueType.NORTH_OF -> {
                 val o = cellOf(clue.other)
                 o >= 0 && MurdokuGeometry.rowOf(cell, size) < MurdokuGeometry.rowOf(o, size)
@@ -180,6 +184,10 @@ internal object MurdokuClueEval {
             MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
                 !nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.ON_OBJECT -> objects.size == values.size && objects[cell] != clue.other
+            MurdokuClueType.NOT_ON_OBJECT -> objects.size == values.size && objects[cell] == clue.other
+            MurdokuClueType.ALONE_ON_OBJECT -> objects.size == values.size &&
+                (objects[cell] != clue.other ||
+                    personsOnObjectType(values, objects, clue.other).any { it != clue.suspect })
             MurdokuClueType.NORTH_OF -> {
                 val o = cellOf(clue.other)
                 o >= 0 && MurdokuGeometry.rowOf(cell, size) >= MurdokuGeometry.rowOf(o, size)
@@ -221,6 +229,10 @@ internal object MurdokuClueEval {
     /** Alle platzierten Personen in einem Gebiet. */
     private fun personsInRegion(values: IntArray, regions: IntArray, region: Int): List<Int> =
         (0 until values.size).mapNotNull { if (regions[it] == region) values[it].takeIf { it != 0 } else null }
+
+    /** Alle platzierten Personen auf Zellen mit Objekttyp [type]. */
+    private fun personsOnObjectType(values: IntArray, objects: IntArray, type: Int): List<Int> =
+        (0 until values.size).mapNotNull { if (objects[it] == type) values[it].takeIf { it != 0 } else null }
 
     /**
      * NEXT_TO_OBJECT_TYPE: Neben der Zelle [cell] liegt (orthogonal, dasselbe Gebiet)

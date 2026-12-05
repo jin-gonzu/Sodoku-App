@@ -44,6 +44,8 @@ internal fun MurdokuClue.asText(victimPerson: Int, objects: List<Int>, regionLab
             stringResource(R.string.murdoku_clue_next_to_object_type_one, s, objName(other))
         }
         MurdokuClueType.ON_OBJECT -> stringResource(R.string.murdoku_clue_on_object, s, objName(other))
+        MurdokuClueType.NOT_ON_OBJECT -> stringResource(R.string.murdoku_clue_not_on_object, s, objName(other))
+        MurdokuClueType.ALONE_ON_OBJECT -> stringResource(R.string.murdoku_clue_alone_on_object, s, objName(other))
         MurdokuClueType.NORTH_OF -> stringResource(R.string.murdoku_clue_north_of, s, personLabel(other, victimPerson))
         MurdokuClueType.SOUTH_OF -> stringResource(R.string.murdoku_clue_south_of, s, personLabel(other, victimPerson))
         MurdokuClueType.EAST_OF -> stringResource(R.string.murdoku_clue_east_of, s, personLabel(other, victimPerson))

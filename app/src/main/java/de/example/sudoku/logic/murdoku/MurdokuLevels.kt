@@ -70,6 +70,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
     givens = List(size * size) { 0 },
     solution = List(size * size) { 0 },
     values = List(size * size) { 0 },
+    clues = MurdokuClueParser.parseAll(clueTexts),
     marks = List(size * size) { 0 },
     notes = List(size * size) { 0 },
     names = names,
