@@ -60,14 +60,14 @@ class MurdokuEndVerificationTest {
     }
 
     @Test
-    fun `voll platziert mit Zeilenkonflikt - finished false`() {
-        // Personen 1..5 je genau einmal, aber 2 und 3 in derselben Zeile 1 (Zellen 6 und 7)
-        val full = IntArray(size * size) { 0 }.also {
-            it[0] = 1; it[6] = 2; it[7] = 3; it[18] = 4; it[24] = 5
+    fun `dieselbe Person doppelt in einer Zeile - Konflikt, nicht finished`() {
+        // Doppelbelegung derselben Person (nur ueber Vorgaben moeglich, placeAt verschiebt stattdessen)
+        val dup = IntArray(size * size) { 0 }.also {
+            it[0] = 1; it[1] = 1; it[6] = 2; it[12] = 3; it[18] = 4; it[24] = 5
         }
-        val s = stateWith(emptyList(), full)
-        assertTrue(s.allPlaced)
+        val s = stateWith(emptyList(), dup)
         assertTrue(s.conflicts.isNotEmpty())
+        assertFalse(s.allPlaced) // Person 1 doppelt -> nicht eindeutig voll platziert
         assertFalse(s.finished)
     }
 }

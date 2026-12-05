@@ -69,7 +69,136 @@ class MurdokuClueParserTest {
         assertTrue(MurdokuClueParser.parse("He was the only person on a path tile.", suspect = 1).isEmpty())
         assertTrue(MurdokuClueParser.parse("He was in the Bathroom.", suspect = 1).isEmpty())
         assertTrue(MurdokuClueParser.parse("He was not in the first or in the last column.", suspect = 1).isEmpty())
-        assertTrue(MurdokuClueParser.parse("He was beside a tree.", suspect = 1).isEmpty())
+        assertTrue(MurdokuClueParser.parse("He was in the first or in the last column.", suspect = 1).isEmpty())
+        assertTrue(MurdokuClueParser.parse("She was in a car or in the bus.", suspect = 1).isEmpty())
+        assertTrue(MurdokuClueParser.parse("He was alone with a man.", suspect = 1).isEmpty())
+        assertTrue(MurdokuClueParser.parse("He was alone on a sidewalk.", suspect = 1).isEmpty())
+    }
+
+    @Test
+    fun `on-in Objekt wird zu ON_OBJECT`() {
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = chair())),
+            MurdokuClueParser.parse("She was sitting in a chair.", suspect = 1)
+        )
+        assertEquals(
+            listOf(MurdokuClue(2, MurdokuClueType.ON_OBJECT, other = carpet())),
+            MurdokuClueParser.parse("He was on a carpet.", suspect = 2)
+        )
+        assertEquals(
+            listOf(MurdokuClue(3, MurdokuClueType.ON_OBJECT, other = car())),
+            MurdokuClueParser.parse("She was in the car.", suspect = 3)
+        )
+        // "not on" darf nicht zusaetzlich als ON_OBJECT geparst werden
+        assertEquals(
+            listOf(MurdokuClue(5, MurdokuClueType.NOT_ON_OBJECT, other = carpet())),
+            MurdokuClueParser.parse("He was not on a carpet.", suspect = 5)
+        )
+    }
+
+    @Test
+    fun `beside Objekt wird zu NEXT_TO_OBJECT_TYPE`() {
+        val tree = MurdokuObject.TREE.ordinal + 1
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = tree)),
+            MurdokuClueParser.parse("He was beside a tree.", suspect = 1)
+        )
+        // "beside the same tree" bezieht sich auf eine andere Person -> nicht parsen
+        assertTrue(MurdokuClueParser.parse("Someone north of him was beside the same tree.", suspect = 1).isEmpty())
+    }
+
+    @Test
+    fun `Zeilen und Spalten werden geparst`() {
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.IN_COL, value = 4)),
+            MurdokuClueParser.parse("She was in the fifth column.", suspect = 1)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.LAST_COL)),
+            MurdokuClueParser.parse("She was in the last column.", suspect = 1)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.TOP_ROW)),
+            MurdokuClueParser.parse("He was in the top row.", suspect = 1)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.BOTTOM_ROW)),
+            MurdokuClueParser.parse("He was in the bottom row.", suspect = 1)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 2)),
+            MurdokuClueParser.parse("She was in the third row.", suspect = 1)
+        )
+    }
+
+    @Test
+    fun `allein und Ecke werden geparst`() {
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA)),
+            MurdokuClueParser.parse("He was alone.", suspect = 1)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.CORNER)),
+            MurdokuClueParser.parse("He was in a corner of her area.", suspect = 1)
+        )
+    }
+
+    @Test
+    fun `Raum-Clues mit Raumliste werden zu IN_AREA bzw NOT_IN_AREA`() {
+        val rooms = listOf("kitchen", "desert")
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.IN_AREA, other = 0)),
+            MurdokuClueParser.parse("She was in the kitchen.", suspect = 1, roomNames = rooms)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.NOT_IN_AREA, other = 1)),
+            MurdokuClueParser.parse("He was not in the desert.", suspect = 1, roomNames = rooms)
+        )
+        // Disjunktion mit "or" bleibt Freitext
+        assertTrue(MurdokuClueParser.parse("She was in the kitchen or in the desert.", suspect = 1, roomNames = rooms).isEmpty())
+    }
+
+    @Test
+    fun `Raumname schlaegt Objektwort - bonsai exhibit ist der Raum, nicht das Objekt`() {
+        val rooms = listOf("bonsai exhibit")
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.IN_AREA, other = 0)),
+            MurdokuClueParser.parse("He was in the Bonsai Exhibit.", suspect = 1, roomNames = rooms)
+        )
+    }
+
+    @Test
+    fun `Richtung und exakter Offset gegen Personennamen werden geparst`() {
+        val names = listOf("cameron", "france", "addison")
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.SOUTH_OF, other = 1)),
+            MurdokuClueParser.parse("She was south of cameron.", suspect = 1, personNames = names)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.EXACT_ROW_OFFSET, other = 2, value = -1)),
+            MurdokuClueParser.parse("He was exactly one row north of france.", suspect = 1, personNames = names)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.EXACT_COL_OFFSET, other = 3, value = -1)),
+            MurdokuClueParser.parse("She was one column west of addison.", suspect = 1, personNames = names)
+        )
+    }
+
+    @Test
+    fun `gleicher Bereich wie Personenname wird geparst`() {
+        val names = listOf("ali", "benedito", "aldous")
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.SAME_AREA_AS, other = 1)),
+            MurdokuClueParser.parse("He was in the same area as ali.", suspect = 1, personNames = names)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.DIFF_AREA_FROM, other = 2)),
+            MurdokuClueParser.parse("She was not in the same area as benedito.", suspect = 1, personNames = names)
+        )
+        assertEquals(
+            listOf(MurdokuClue(1, MurdokuClueType.SAME_DIAGONAL, other = 3)),
+            MurdokuClueParser.parse("She was in the same diagonal as aldous.", suspect = 1, personNames = names)
+        )
     }
 
     @Test
