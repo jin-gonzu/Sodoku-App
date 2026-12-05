@@ -43,6 +43,7 @@
     <string name="btn_check">Prüfen</string>
     <string name="btn_check_clues">Hinweise prüfen</string>
     <string name="murdoku_check_clues_title">Hinweis-Prüfung</string>
+    <string name="murdoku_dialog_close">Schließen</string>
     <string name="btn_reset">Zurücksetzen</string>
     <string name="btn_erase">Löschen</string>
     <string name="btn_marks">✕ Markieren</string>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
@@ -31,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -190,17 +192,37 @@ fun MurdokuContent(
             )
         }
 
-        // Ergebnis des "Hinweise prüfen"-Buttons: alles OK oder verletzter Clue (mit Verursacher)
+        // Ergebnis des "Hinweise prüfen"-Buttons: alles OK oder verletzter Clue (mit Verursacher).
+        // Theme-unabhängig feste Farben wie der Rest der Murdoku-Ansicht; zum Schließen
+        // genügen außerhalb tippen, Zurück-Taste, "Schließen" oder "OK".
         clueCheck?.let { result ->
             AlertDialog(
                 onDismissRequest = { vm.dismissClueCheck() },
-                title = { Text(stringResource(R.string.murdoku_check_clues_title)) },
-                text = { Text(result.asString(s.victimPerson)) },
+                title = {
+                    Text(
+                        stringResource(R.string.murdoku_check_clues_title),
+                        color = Color(0xFF1F1F1F),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text(
+                        result.asString(s.victimPerson),
+                        color = if (result.isError) Color(0xFFB3261E) else Color(0xFF444442)
+                    )
+                },
                 confirmButton = {
                     Button(onClick = { vm.dismissClueCheck() }) {
                         Text(stringResource(android.R.string.ok))
                     }
-                }
+                },
+                dismissButton = {
+                    TextButton(onClick = { vm.dismissClueCheck() }) {
+                        Text(stringResource(R.string.murdoku_dialog_close))
+                    }
+                },
+                containerColor = Color(0xFFFBFAF4),
+                shape = RoundedCornerShape(16.dp)
             )
         }
 
