@@ -7,7 +7,7 @@ Native Android Sudoku app built with Kotlin, Jetpack Compose and Preferences Dat
 - JDK 17 (Android Studio bundled JDK is suitable)
 - Android SDK Platform 35
 - Kotlin ≥ 1.9 (uses `data object`, `Enum.entries`)
-- Internet only for the first Gradle dependency download; the app itself has no network permission and runs offline.
+- Internet is needed for the first Gradle dependency download and for the optional update check (release builds only). The game itself runs fully offline.
 
 ## Open and build
 1. `git clone https://github.com/jin-gonzu/Sodoku-App.git`
@@ -45,5 +45,5 @@ Key libraries used:
 - Current version: **0.5** (see `VERSION` file)
 - The generator checks that a puzzle has exactly one solution. Puzzle generation can take longer on some devices, especially for Killer Sudoku variants.
 - Legacy save data (`game_json`) from older versions is incompatible and will be ignored, starting a new game instead. Old statistics keys (`completed`, `played`, `best`) are not migrated.
-- The app requires no network permissions and runs fully offline.
+- The app requests `INTERNET` and `ACCESS_NETWORK_STATE` solely for the optional update check in release builds (see `update/UpdateManager.kt`). All game data is stored locally; no network is required to play.
 - See `BUILD_HINWEISE.md` for detailed German build instructions and integration notes.
