@@ -69,7 +69,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     // Debug-Ansichten. Asynchron auf Dispatchers.Default laden (parallel pro Datei), damit der
     // App-Start nicht blockiert; bis dahin zeigen die Murdoku-Screens eine Ladeanzeige.
     val murdokuLevels by produceState(initialValue = emptyList<BundledMurdokuLevel>(), key1 = context) {
-        value = withContext(Dispatchers.Default) { MurdokuLevelJson.loadFromAssetsAsync(context) }
+        val loaded = withContext(Dispatchers.Default) { MurdokuLevelJson.loadFromAssetsAsync(context) }
+        value = loaded
     }
 
     // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
