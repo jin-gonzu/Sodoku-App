@@ -58,10 +58,70 @@ object MurdokuLevelJson {
         13 to MurdokuObject.SHELF,
         21 to MurdokuObject.CAR,  // Auto (obj_car)
         22 to MurdokuObject.CAR,  // Auto gedreht (obj_car_reverse)
+        32 to MurdokuObject.BARREL, // Weinkeller/Minigolf: "beside a barrel"
         34 to MurdokuObject.OIL,  // Pfütze (obj_puddle, wie 138)
         37 to MurdokuObject.SHRUB,
         42 to MurdokuObject.BOX,
-        138 to MurdokuObject.OIL
+        86 to MurdokuObject.PIANO, // The Piano Lesson: "beside the piano"
+        138 to MurdokuObject.OIL,
+        150 to MurdokuObject.LAMPOST, // Midnight Rain: "beside a lamppost"
+        // Übrige IDs aus den gebündelten Leveln, per Hinweistext/Thema zugeordnet
+        // (Original-Katalog hat thematische Varianten, daher mehrere IDs pro Objekt möglich).
+        8 to MurdokuObject.WINDOW,
+        9 to MurdokuObject.RAFT,
+        11 to MurdokuObject.PALMTREE,
+        12 to MurdokuObject.PYROFIRE,  // Fireside Beach
+        14 to MurdokuObject.TRASHCAN,  // Book Kiosk/CEO's Office: "beside a trashcan"
+        15 to MurdokuObject.HORSE,     // "on the horse"
+        16 to MurdokuObject.CACTUS,
+        19 to MurdokuObject.EASEL,     // Art School
+        20 to MurdokuObject.STATUE,    // Panic Room/Date Night: "beside a statue"
+        23 to MurdokuObject.CAMERA,
+        24 to MurdokuObject.REGISTER,
+        25 to MurdokuObject.ROWBOAT,   // Swimming with the Fishes
+        26 to MurdokuObject.SHARK,     // Super Island/Summer Isles
+        27 to MurdokuObject.SHELL,
+        28 to MurdokuObject.BONSAI,    // Flower Store: "beside the bonsai"
+        30 to MurdokuObject.TEDDY_BEAR, // Holiday Shopping
+        33 to MurdokuObject.ROPE,      // Hiking Trip
+        35 to MurdokuObject.HOUSE,
+        39 to MurdokuObject.RUBBLE,    // Movie Studio
+        40 to MurdokuObject.OLD_REGISTER,
+        41 to MurdokuObject.CAMERA,
+        43 to MurdokuObject.FLOWERS,
+        44 to MurdokuObject.PUMPKIN,
+        46 to MurdokuObject.PUNCHING_BAG, // Solitary Confinement
+        47 to MurdokuObject.PAINTING,
+        48 to MurdokuObject.SACK,
+        52 to MurdokuObject.LION,      // The Zoo
+        53 to MurdokuObject.BEAR,      // Grizzly Night: "beside the bear"
+        54 to MurdokuObject.ELEPHANT,  // The Zoo
+        55 to MurdokuObject.CROCODILE, // The Zoo
+        56 to MurdokuObject.BUS,       // Bus Stop: "inside the bus"
+        57 to MurdokuObject.LILY_PAD,  // Main Street: Fountain
+        58 to MurdokuObject.SIGN,      // Golf Course: "on the flag"
+        60 to MurdokuObject.HAMMOCK,   // Fireside Beach
+        71 to MurdokuObject.GOLF_CART, // "in a cart"/"golf cart"
+        72 to MurdokuObject.TEE,       // Golf Course: "on a golf tee"
+        75 to MurdokuObject.BOULDER,   // The Beach: "beside the boulder"
+        76 to MurdokuObject.BOAT,      // Lake Fishing: "on the last boat"
+        78 to MurdokuObject.HOLE,
+        79 to MurdokuObject.FLOWERS,
+        80 to MurdokuObject.PRESENT,
+        81 to MurdokuObject.PAINTING,
+        82 to MurdokuObject.CAMERA,    // The Movie Studio
+        83 to MurdokuObject.REGISTER,  // Frontier Town
+        89 to MurdokuObject.OLD_REGISTER,
+        90 to MurdokuObject.CARRIAGE,  // River Crossing: "in a carriage"
+        94 to MurdokuObject.CACTUS,
+        135 to MurdokuObject.TEDDY_BEAR,
+        137 to MurdokuObject.HORSE_REVERSE, // Horse Racing
+        139 to MurdokuObject.EASEL,    // Fresh Paint
+        142 to MurdokuObject.PIG,      // The Pigsty
+        145 to MurdokuObject.DRUMSET,  // Garage Band: "beside the drum set"
+        146 to MurdokuObject.STATUE,   // Secret Lab: "beside a statue"
+        148 to MurdokuObject.SPEAKER,  // Garage Band
+        149 to MurdokuObject.SIGN      // Waterstones Bookshop: "sign"
     )
 
     /** Teppich-ID in der carpet_objects-Ebene. */
