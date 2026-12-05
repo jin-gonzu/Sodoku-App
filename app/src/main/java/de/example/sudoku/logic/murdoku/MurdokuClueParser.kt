@@ -41,8 +41,8 @@ internal object MurdokuClueParser {
         "safe" to MurdokuObject.SAFE.ordinal + 1
     )
 
-    private val ONLY_PERSON = Regex("""only person (?:sitting on|sitting in|on|in) (?:a |an |the )?([a-z ]+)""")
-    private val NOT_ON = Regex("""not (?:sitting on|sitting in|on|in) (?:a |an |the )?([a-z ]+)""")
+    private val ONLY_PERSON = Regex("""only person (?:sitting on|sitting in|on|in) (?:a |an |the )?([a-z]+(?: [a-z]+){0,2})""")
+    private val NOT_ON = Regex("""not (?:sitting on|sitting in|on|in) (?:a |an |the )?([a-z]+(?: [a-z]+){0,2})""")
 
     /** Parst alle Freitext-Clues; Index in [clueTexts] = Person (suspect = Index + 1). */
     fun parseAll(clueTexts: List<String>): List<MurdokuClue> =
@@ -51,14 +51,18 @@ internal object MurdokuClueParser {
     /** Parst einen Freitext-Clue der Person [suspect] in strukturierte Clues. */
     fun parse(text: String, suspect: Int): List<MurdokuClue> {
         val normalized = text.replace('\n', ' ').lowercase()
-        val out = mutableListOf<MurdokuClue>()
+        val out = mutableListOf<Pair<Int, MurdokuClue>>()
         for (match in ONLY_PERSON.findAll(normalized)) {
-            objectTypeOf(match.groupValues[1])?.let { out.add(MurdokuClue(suspect, MurdokuClueType.ALONE_ON_OBJECT, other = it)) }
+            objectTypeOf(match.groupValues[1])?.let {
+                out.add(match.range.first to MurdokuClue(suspect, MurdokuClueType.ALONE_ON_OBJECT, other = it))
+            }
         }
         for (match in NOT_ON.findAll(normalized)) {
-            objectTypeOf(match.groupValues[1])?.let { out.add(MurdokuClue(suspect, MurdokuClueType.NOT_ON_OBJECT, other = it)) }
+            objectTypeOf(match.groupValues[1])?.let {
+                out.add(match.range.first to MurdokuClue(suspect, MurdokuClueType.NOT_ON_OBJECT, other = it))
+            }
         }
-        return out
+        return out.sortedBy { it.first }.map { it.second }
     }
 
     /** Längstes passendes Objektwort im Text nach der Präposition, sonst null. */
