@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,9 +67,9 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     // Murdoku-Level (Layout/Optik) per JSON-Import aus den Assets – Startziel der Level-Liste und
     // Debug-Ansichten. Asynchron auf Dispatchers.Default laden (parallel pro Datei), damit der
     // App-Start nicht blockiert; bis dahin zeigen die Murdoku-Screens eine Ladeanzeige.
-    val murdokuLevels by produceState(initialValue = emptyList<BundledMurdokuLevel>(), key1 = context) {
-        val loaded = withContext(Dispatchers.Default) { MurdokuLevelJson.loadFromAssetsAsync(context) }
-        value = loaded
+    var murdokuLevels by remember { mutableStateOf<List<BundledMurdokuLevel>>(emptyList()) }
+    LaunchedEffect(context) {
+        murdokuLevels = withContext(Dispatchers.Default) { MurdokuLevelJson.loadFromAssetsAsync(context) }
     }
 
     // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
