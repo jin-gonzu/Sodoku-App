@@ -160,6 +160,8 @@
     <string name="murdoku_clue_exact_cols_west">%1$s steht genau %2$d Spalte(n) westlich von %3$s.</string>
     <string name="murdoku_clue_same_diagonal">%1$s steht in derselben Diagonale wie %2$s.</string>
     <string name="murdoku_clue_on_object">%1$s steht auf: %2$s.</string>
+    <string name="murdoku_clue_not_on_object">%1$s steht nicht auf: %2$s.</string>
+    <string name="murdoku_clue_alone_on_object">%1$s ist die einzige Person auf: %2$s.</string>
     <string name="murdoku_clue_count_in_area_exact">%1$s: In %2$s sind genau %3$d Personen.</string>
     <string name="murdoku_clue_count_in_area_at_least">%1$s: In %2$s sind mindestens %3$d Personen.</string>
     <string name="murdoku_clue_count_object_in_area">%1$s: In %2$s steht mindestens ein %3$s.</string>

@@ -101,6 +101,8 @@ internal class MurdokuSolver(
                 MurdokuClueType.NEXT_TO_OBJECT ->
                     if (!MurdokuGeometry.beside(cell, clue.other, size, regions)) return false
                 MurdokuClueType.ON_OBJECT -> if (objects[cell] != clue.other) return false
+                MurdokuClueType.NOT_ON_OBJECT -> if (objects[cell] == clue.other) return false
+                MurdokuClueType.ALONE_ON_OBJECT -> if (objects[cell] != clue.other) return false
                 MurdokuClueType.CORNER -> if (!MurdokuGeometry.isCorner(cell, size)) return false
                 MurdokuClueType.EDGE -> if (!MurdokuGeometry.isEdge(cell, size)) return false
                 else -> {} // relationale Clues und Mengen werden bei Belegung geprüft

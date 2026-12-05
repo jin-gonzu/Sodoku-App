@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
  * Clue-Typen. Parameterbelegung:
  * - [MurdokuClue.other] = Bezugsperson (SAME_AREA_AS, DIFF_AREA_FROM, NEXT_TO, ALONE_IN_AREA_WITH,
  *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle (NEXT_TO_OBJECT),
- *   Objekttyp ordinal+1 (ON_OBJECT, COUNT_OBJECT_IN_AREA, NEXT_TO_OBJECT_TYPE),
+ *   Objekttyp ordinal+1 (ON_OBJECT, NOT_ON_OBJECT, ALONE_ON_OBJECT, COUNT_OBJECT_IN_AREA, NEXT_TO_OBJECT_TYPE),
  *   Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
  * - [MurdokuClue.value] = 0-basierte Zeile/Spalte (IN_ROW/IN_COL), signierter Offset (EXACT_*_OFFSET),
  *   Mindestanzahl Personen (COUNT_IN_AREA), Objekttyp ordinal+1 (COUNT_OBJECT_IN_AREA),
@@ -31,6 +31,10 @@ enum class MurdokuClueType {
     /** Neben einem Objekt eines von bis zu zwei Typen (other/value = Objekttyp ordinal+1, value 0 = keiner). */
     NEXT_TO_OBJECT_TYPE,
     ON_OBJECT,
+    /** Steht nicht auf einem Objekt des Typs [other]. */
+    NOT_ON_OBJECT,
+    /** Einzige Person auf einem Objekt des Typs [other] (steht selbst darauf, sonst niemand). */
+    ALONE_ON_OBJECT,
     NORTH_OF, SOUTH_OF, EAST_OF, WEST_OF,
     EXACT_ROW_OFFSET, EXACT_COL_OFFSET,
     SAME_DIAGONAL,
