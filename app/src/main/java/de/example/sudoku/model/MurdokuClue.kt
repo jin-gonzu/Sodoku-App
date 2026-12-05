@@ -6,11 +6,12 @@ import kotlinx.serialization.Serializable
  * Clue-Typen. Parameterbelegung:
  * - [MurdokuClue.other] = Bezugsperson (SAME_AREA_AS, DIFF_AREA_FROM, NEXT_TO, ALONE_IN_AREA_WITH,
  *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle (NEXT_TO_OBJECT),
- *   Objekttyp ordinal+1 (ON_OBJECT, NOT_ON_OBJECT, ALONE_ON_OBJECT, COUNT_OBJECT_IN_AREA, NEXT_TO_OBJECT_TYPE),
+ *   Objekttyp ordinal+1 (ON_OBJECT, NOT_ON_OBJECT, ALONE_ON_OBJECT, COUNT_OBJECT_IN_AREA,
+ *   NEXT_TO_OBJECT_TYPE, ALONE_NEXT_TO_OBJECT_TYPE),
  *   Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
  * - [MurdokuClue.value] = 0-basierte Zeile/Spalte (IN_ROW/IN_COL), signierter Offset (EXACT_*_OFFSET),
  *   Mindestanzahl Personen (COUNT_IN_AREA), Objekttyp ordinal+1 (COUNT_OBJECT_IN_AREA),
- *   zweiter Objekttyp ordinal+1 (NEXT_TO_OBJECT_TYPE, 0 = keiner)
+ *   zweiter Objekttyp ordinal+1 (NEXT_TO_OBJECT_TYPE, ALONE_NEXT_TO_OBJECT_TYPE, 0 = keiner)
  * - [MurdokuClue.value2] = Maximalanzahl Personen (COUNT_IN_AREA, -1 = keine Obergrenze),
  *   Mindestanzahl Objekte (COUNT_OBJECT_IN_AREA)
  *
@@ -39,7 +40,13 @@ enum class MurdokuClueType {
     EXACT_ROW_OFFSET, EXACT_COL_OFFSET,
     SAME_DIAGONAL,
     COUNT_IN_AREA, COUNT_OBJECT_IN_AREA,
-    CORNER, EDGE
+    CORNER, EDGE,
+    /**
+     * Einzige Person neben einem Objekt-Typ (other, optional value als zweiter Typ):
+     * Der Verdächtige steht neben dem Objekt UND kein anderer darf neben einem
+     * solchen Objekt stehen. Hinten angefügt, damit bestehende Ordinal-Werte stabil bleiben.
+     */
+    ALONE_NEXT_TO_OBJECT_TYPE
 }
 
 @Serializable

@@ -108,6 +108,30 @@ class MurdokuClueParserTest {
     }
 
     @Test
+    fun `only person beside a plant wird zu ALONE_NEXT_TO_OBJECT_TYPE`() {
+        val plant = MurdokuObject.PLANT.ordinal + 1
+        assertEquals(
+            listOf(MurdokuClue(4, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = plant)),
+            MurdokuClueParser.parse("He was the only person beside a plant.", suspect = 4)
+        )
+    }
+
+    @Test
+    fun `only person next to a shrub wird zu ALONE_NEXT_TO_OBJECT_TYPE`() {
+        val shrub = MurdokuObject.SHRUB.ordinal + 1
+        assertEquals(
+            listOf(MurdokuClue(2, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = shrub)),
+            MurdokuClueParser.parse("He was the only person next to a shrub.", suspect = 2)
+        )
+    }
+
+    @Test
+    fun `only person beside a plant erzeugt kein einfaches NEXT_TO_OBJECT_TYPE`() {
+        val clues = MurdokuClueParser.parse("He was the only person beside a plant.", suspect = 4)
+        assertTrue(clues.none { it.type == MurdokuClueType.NEXT_TO_OBJECT_TYPE })
+    }
+
+    @Test
     fun `Zeilen und Spalten werden geparst`() {
         assertEquals(
             listOf(MurdokuClue(1, MurdokuClueType.IN_COL, value = 4)),
