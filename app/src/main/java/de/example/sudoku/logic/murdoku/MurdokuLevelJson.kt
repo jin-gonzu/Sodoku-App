@@ -3,6 +3,10 @@ package de.example.sudoku.logic.murdoku
 import de.example.sudoku.model.MurdokuObject
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -58,10 +62,70 @@ object MurdokuLevelJson {
         13 to MurdokuObject.SHELF,
         21 to MurdokuObject.CAR,  // Auto (obj_car)
         22 to MurdokuObject.CAR,  // Auto gedreht (obj_car_reverse)
+        32 to MurdokuObject.BARREL, // Weinkeller/Minigolf: "beside a barrel"
         34 to MurdokuObject.OIL,  // Pfütze (obj_puddle, wie 138)
         37 to MurdokuObject.SHRUB,
         42 to MurdokuObject.BOX,
-        138 to MurdokuObject.OIL
+        86 to MurdokuObject.PIANO, // The Piano Lesson: "beside the piano"
+        138 to MurdokuObject.OIL,
+        150 to MurdokuObject.LAMPOST, // Midnight Rain: "beside a lamppost"
+        // Übrige IDs aus den gebündelten Leveln, per Hinweistext/Thema zugeordnet
+        // (Original-Katalog hat thematische Varianten, daher mehrere IDs pro Objekt möglich).
+        8 to MurdokuObject.WINDOW,
+        9 to MurdokuObject.RAFT,
+        11 to MurdokuObject.PALMTREE,
+        12 to MurdokuObject.PYROFIRE,  // Fireside Beach
+        14 to MurdokuObject.TRASHCAN,  // Book Kiosk/CEO's Office: "beside a trashcan"
+        15 to MurdokuObject.HORSE,     // "on the horse"
+        16 to MurdokuObject.CACTUS,
+        19 to MurdokuObject.EASEL,     // Art School
+        20 to MurdokuObject.STATUE,    // Panic Room/Date Night: "beside a statue"
+        23 to MurdokuObject.CAMERA,
+        24 to MurdokuObject.REGISTER,
+        25 to MurdokuObject.ROWBOAT,   // Swimming with the Fishes
+        26 to MurdokuObject.SHARK,     // Super Island/Summer Isles
+        27 to MurdokuObject.SHELL,
+        28 to MurdokuObject.BONSAI,    // Flower Store: "beside the bonsai"
+        30 to MurdokuObject.TEDDY_BEAR, // Holiday Shopping
+        33 to MurdokuObject.ROPE,      // Hiking Trip
+        35 to MurdokuObject.HOUSE,
+        39 to MurdokuObject.RUBBLE,    // Movie Studio
+        40 to MurdokuObject.OLD_REGISTER,
+        41 to MurdokuObject.CAMERA,
+        43 to MurdokuObject.FLOWERS,
+        44 to MurdokuObject.PUMPKIN,
+        46 to MurdokuObject.PUNCHING_BAG, // Solitary Confinement
+        47 to MurdokuObject.PAINTING,
+        48 to MurdokuObject.SACK,
+        52 to MurdokuObject.LION,      // The Zoo
+        53 to MurdokuObject.BEAR,      // Grizzly Night: "beside the bear"
+        54 to MurdokuObject.ELEPHANT,  // The Zoo
+        55 to MurdokuObject.CROCODILE, // The Zoo
+        56 to MurdokuObject.BUS,       // Bus Stop: "inside the bus"
+        57 to MurdokuObject.LILY_PAD,  // Main Street: Fountain
+        58 to MurdokuObject.SIGN,      // Golf Course: "on the flag"
+        60 to MurdokuObject.HAMMOCK,   // Fireside Beach
+        71 to MurdokuObject.GOLF_CART, // "in a cart"/"golf cart"
+        72 to MurdokuObject.TEE,       // Golf Course: "on a golf tee"
+        75 to MurdokuObject.BOULDER,   // The Beach: "beside the boulder"
+        76 to MurdokuObject.BOAT,      // Lake Fishing: "on the last boat"
+        78 to MurdokuObject.HOLE,
+        79 to MurdokuObject.FLOWERS,
+        80 to MurdokuObject.PRESENT,
+        81 to MurdokuObject.PAINTING,
+        82 to MurdokuObject.CAMERA,    // The Movie Studio
+        83 to MurdokuObject.REGISTER,  // Frontier Town
+        89 to MurdokuObject.OLD_REGISTER,
+        90 to MurdokuObject.CARRIAGE,  // River Crossing: "in a carriage"
+        94 to MurdokuObject.CACTUS,
+        135 to MurdokuObject.TEDDY_BEAR,
+        137 to MurdokuObject.HORSE_REVERSE, // Horse Racing
+        139 to MurdokuObject.EASEL,    // Fresh Paint
+        142 to MurdokuObject.PIG,      // The Pigsty
+        145 to MurdokuObject.DRUMSET,  // Garage Band: "beside the drum set"
+        146 to MurdokuObject.STATUE,   // Secret Lab: "beside a statue"
+        148 to MurdokuObject.SPEAKER,  // Garage Band
+        149 to MurdokuObject.SIGN      // Waterstones Bookshop: "sign"
     )
 
     /** Teppich-ID in der carpet_objects-Ebene. */
@@ -75,7 +139,14 @@ object MurdokuLevelJson {
      * Sortiert nach Schwierigkeit (siehe [BundledMurdokuLevel.DIFFICULTY_ORDER]), dann Titel.
      * Ungültige Dateien werden übersprungen.
      */
-    fun loadFromAssets(context: android.content.Context): List<BundledMurdokuLevel> {
+    fun loadFromAssets(context: android.content.Context): List<BundledMurdokuLevel> =
+        runBlocking { loadFromAssetsAsync(context) }
+
+    /**
+     * Wie [loadFromAssets], aber suspend-fähig und die Dateien werden parallel geparst
+     * (auf Dispatchers.Default/IO ausführen, damit der Main Thread nicht blockiert).
+     */
+    suspend fun loadFromAssetsAsync(context: android.content.Context): List<BundledMurdokuLevel> = coroutineScope {
         fun collect(path: String, difficulty: String): List<Pair<String, String>> {
             val entries = context.assets.list(path).orEmpty()
             return entries.flatMap { name ->
@@ -88,13 +159,17 @@ object MurdokuLevelJson {
             }
         }
         val order = BundledMurdokuLevel.DIFFICULTY_ORDER
-        return collect("levels", BundledMurdokuLevel.UNCATEGORIZED)
-            .mapNotNull { (path, difficulty) ->
-                runCatching {
-                    parse(context.assets.open(path).bufferedReader().use { it.readText() })
-                        .copy(difficulty = difficulty)
-                }.getOrNull()
+        collect("levels", BundledMurdokuLevel.UNCATEGORIZED)
+            .map { (path, difficulty) ->
+                async {
+                    runCatching {
+                        parse(context.assets.open(path).bufferedReader().use { it.readText() })
+                            .copy(difficulty = difficulty)
+                    }.getOrNull()
+                }
             }
+            .awaitAll()
+            .filterNotNull()
             .sortedWith(compareBy({ order.indexOf(it.difficulty).let { i -> if (i < 0) order.size else i } }, { it.title }))
     }
 
@@ -117,24 +192,40 @@ object MurdokuLevelJson {
 
         // --- Layout (neu: Keys _{spalte}_{zeile}; altes Format wird transponiert) ---
         val regions = IntArray(cells)
-        val objects = IntArray(cells)
+        val objIds = IntArray(cells)
+        val carpetIds = IntArray(cells)
         val carpetFrames = IntArray(cells) { -1 }
         val objectFrames = IntArray(cells) { -1 }
-        for (c in 0 until size) {
-            for (r in 0 until size) {
-                val i = r * size + c
-                val k1 = if (oldFormat) r else c
-                val k2 = if (oldFormat) c else r
-                regions[i] = grid.int("room_code_${k1}_$k2")
-                val objId = grid.intOrNull("room_objects_${k1}_$k2") ?: 0
-                val carpetId = grid.intOrNull("carpet_objects_${k1}_$k2") ?: 0
-                carpetFrames[i] = grid.intOrNull("carpet_objects_frame_${k1}_$k2") ?: -1
-                objectFrames[i] = grid.intOrNull("room_objects_frame_${k1}_$k2") ?: -1
-                objects[i] = when {
-                    objId != 0 -> spriteToType(objId)
-                    carpetId != 0 -> MurdokuObject.CARPET.ordinal + 1
-                    else -> 0
+        // Ein Durchlauf über alle Grid-Keys statt 5 Lookups pro Zelle (schneller Parse).
+        var roomCodeCount = 0
+        for ((key, el) in grid.entries) {
+            // Längere Präfixe zuerst: room_objects_frame_ fällt sonst unter room_objects_.
+            when {
+                key.startsWith("room_code_") -> {
+                    regions[cellIndex(key.substring(10), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
+                    roomCodeCount++
                 }
+                key.startsWith("room_objects_frame_") ->
+                    objectFrames[cellIndex(key.substring(19), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
+                key.startsWith("room_objects_") ->
+                    objIds[cellIndex(key.substring(13), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
+                key.startsWith("carpet_objects_frame_") ->
+                    carpetFrames[cellIndex(key.substring(21), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
+                key.startsWith("carpet_objects_") ->
+                    carpetIds[cellIndex(key.substring(15), oldFormat, size)] =
+                        el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
+            }
+        }
+        require(roomCodeCount == cells) { "room_code fehlt für nicht alle $cells Zellen" }
+        val objects = IntArray(cells) { i ->
+            when {
+                objIds[i] != 0 -> spriteToType(objIds[i])
+                carpetIds[i] != 0 -> MurdokuObject.CARPET.ordinal + 1
+                else -> 0
             }
         }
 
@@ -187,12 +278,14 @@ object MurdokuLevelJson {
         val objectColors = mutableMapOf<Int, Pair<Long, Long>>()
         val objSection = root.sectionOrNull("OBJECT") ?: grid
         if (objSection != null) {
-            val keyNew = Regex("obj_color_0_(\\d+)")
-            val keyOld = Regex("obj_color_base_(\\d+)")
-            val spriteIds = objSection.keys.mapNotNull { key ->
-                keyNew.matchEntire(key)?.groupValues?.get(1)?.toInt()
-                    ?: keyOld.matchEntire(key)?.groupValues?.get(1)?.toInt()
-            }.toSet()
+            // Sprite-IDs per Präfix statt Regex pro Key (schneller Parse).
+            val spriteIds = objSection.keys.mapNotNullTo(HashSet()) { key ->
+                when {
+                    key.startsWith("obj_color_0_") -> key.substringAfterLast('_').toIntOrNull()
+                    key.startsWith("obj_color_base_") -> key.substringAfterLast('_').toIntOrNull()
+                    else -> null
+                }
+            }
             for (sid in spriteIds) {
                 val type = when (sid) {
                     CARPET_ID -> MurdokuObject.CARPET.ordinal + 1
@@ -281,6 +374,16 @@ object MurdokuLevelJson {
     /** Namen aus der JSON (Index = Charakter-Reihenfolge, Person 1..n). */
 
     private fun maxRegionIndex(regions: IntArray): Int = regions.maxOrNull() ?: 0
+
+    /** Zellenindex aus dem Key-Suffix "_{a}_{b}": neues Format (Spalte, Zeile), altes (Zeile, Spalte). */
+    private fun cellIndex(suffix: String, oldFormat: Boolean, size: Int): Int {
+        val parts = suffix.split('_')
+        val first = parts[0].toInt()
+        val second = parts[1].toInt()
+        val c = if (oldFormat) second else first
+        val r = if (oldFormat) first else second
+        return r * size + c
+    }
 
     /** murdoku.com speichert Farben als 0xBBGGRR (BGR) – hier nach 0xRRGGBB drehen. */
     private fun bgrToRgb(v: Long): Long =

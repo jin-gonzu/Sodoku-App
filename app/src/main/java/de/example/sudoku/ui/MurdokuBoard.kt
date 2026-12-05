@@ -112,14 +112,30 @@ fun MurdokuBoard(
     val multiBitmaps = remember(context, multiGroups, state.objectColors) {
         multiGroups.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }
             .map { it.type }.distinct().associateWith { type ->
-            // Nur das Bett ist besonders: Es hat zwei Richtungs-Modelle als eigene PNGs.
-            // obj_bed.png ist horizontal (Kopfende links), obj_bed_top.png vertikal (Kopfende oben).
+            // Bett und Auto haben zwei Richtungs-Modelle als eigene PNGs:
+            // obj_bed.png horizontal (Kopfende links) / obj_bed_top.png vertikal (Kopfende oben),
+            // obj_car.png horizontal / obj_car_reverse.png vertikal (gedreht).
             if (type == MurdokuObject.BED.ordinal + 1) {
                 val horizontalBmp = BitmapFactory.decodeResource(
                     context.resources, R.drawable.obj_bed
                 )
                 val verticalBmp = BitmapFactory.decodeResource(
                     context.resources, R.drawable.obj_bed_top
+                )
+                val pair = state.objectColors[type]
+                if (pair != null) {
+                    // Löcher bleiben transparent, damit das Basis-Sprite durch die _02-Ebene durchscheint.
+                    recolorSprite(horizontalBmp, pair.first).asImageBitmap() to
+                        recolorSprite(verticalBmp, pair.first).asImageBitmap()
+                } else {
+                    horizontalBmp.asImageBitmap() to verticalBmp.asImageBitmap()
+                }
+            } else if (type == MurdokuObject.CAR.ordinal + 1) {
+                val horizontalBmp = BitmapFactory.decodeResource(
+                    context.resources, R.drawable.obj_car
+                )
+                val verticalBmp = BitmapFactory.decodeResource(
+                    context.resources, R.drawable.obj_car_reverse
                 )
                 val pair = state.objectColors[type]
                 if (pair != null) {
