@@ -216,6 +216,14 @@ fun MurdokuContent(
                 }
             }
 
+            // Meldung (z. B. Endverifikation: "Der Hinweis von X ist verletzt.") direkt unter
+            // dem Brett; theme-unabhaengige feste Farben wie der Rest der Murdoku-Ansicht.
+            Spacer(Modifier.height(6.dp))
+            Text(
+                s.message.asString(s.victimPerson),
+                color = if (s.message.isError) Color(0xFFB3261E) else Color(0xFF444442),
+                fontSize = 13.sp
+            )
             Spacer(Modifier.height(10.dp))
 
             // Scrollbarer Mittelteil im Original-Stil: Top-Bar, Grid und Aktionsleiste
