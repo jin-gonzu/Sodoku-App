@@ -12,6 +12,7 @@ import de.example.sudoku.model.MurdokuObject
  * neuen Muster ganz uebersprungen, damit z. B. "in the first or in the last column"
  * nicht als einzelnes LAST_COL missverstanden wird):
  * - "only person on/in/sitting … X" -> ALONE_ON_OBJECT, "not on/in/sitting … X" -> NOT_ON_OBJECT
+ * - "only person beside/next to … X" -> ALONE_NEXT_TO_OBJECT_TYPE (niemand anders darf neben X stehen)
  * - "was/is [sitting] on|in a X" (Objektwort) -> ON_OBJECT, "was/is beside a X" -> NEXT_TO_OBJECT_TYPE
  * - "was/is alone" (nicht "alone with/on") -> ALONE_IN_AREA
  * - "was/is in a corner" -> CORNER
@@ -74,6 +75,7 @@ internal object MurdokuClueParser {
     )
 
     private val ONLY_PERSON = Regex("""only person (?:sitting on|sitting in|on|in) (?:a |an |the )?([a-z]+(?: [a-z]+){0,2})""")
+    private val ONLY_PERSON_BESIDE = Regex("""only person (?:beside|next to) (?:a |an |the )?([a-z]+(?: [a-z]+){0,2})""")
     private val NOT_ON = Regex("""not (?:sitting on|sitting in|on|in) (?:a |an |the )?([a-z]+(?: [a-z]+){0,2})""")
 
     private val ON_OBJECT = Regex("""\b(?:was|is)\s+(?!not\b)(?:sitting\s+)?(?:on|in)\s+(?:a\s+|an\s+|the\s+)?([a-z]+(?: [a-z]+){0,2})""")
@@ -120,6 +122,11 @@ internal object MurdokuClueParser {
         for (match in ONLY_PERSON.findAll(normalized)) {
             objectTypeOf(match.groupValues[1])?.let {
                 out.add(match.range.first to MurdokuClue(suspect, MurdokuClueType.ALONE_ON_OBJECT, other = it))
+            }
+        }
+        for (match in ONLY_PERSON_BESIDE.findAll(normalized)) {
+            objectTypeOf(match.groupValues[1])?.let {
+                out.add(match.range.first to MurdokuClue(suspect, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = it))
             }
         }
         for (match in NOT_ON.findAll(normalized)) {
