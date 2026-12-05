@@ -268,6 +268,9 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
             message = when {
                 placed.finished -> MurdokuMessage.Solved
                 conflict -> MurdokuMessage.Conflict
+                // Alle platziert und konfliktfrei: Clues verifizieren
+                placed.allPlaced -> placed.firstViolatedClue()?.let { MurdokuMessage.CheckClue(it.suspect) }
+                    ?: MurdokuMessage.CheckOk
                 wrong -> MurdokuMessage.WrongPerson
                 person == s.victimPerson -> MurdokuMessage.VictimSet(person)
                 wasPlacedElsewhere -> MurdokuMessage.Moved(person)
