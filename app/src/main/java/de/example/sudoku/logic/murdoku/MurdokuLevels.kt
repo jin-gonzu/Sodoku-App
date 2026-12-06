@@ -1,5 +1,6 @@
 package de.example.sudoku.logic.murdoku
 
+import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.walkableCellsOf
@@ -28,6 +29,17 @@ data class BundledMurdokuLevel(
     val clueTexts: List<String>,
     /** Originale Lösungsschritte als Freitext (player hints der Quelle). */
     val solutionHints: List<String> = emptyList(),
+    /* --- Spiellogik für generierte Level (leer bei JSON-Import aus Assets) --- */
+    /** Strukturierte Clues (generierte Level); nicht leer ⇒ Vorrang vor [clueTexts]. */
+    val structuredClues: List<MurdokuClue> = emptyList(),
+    /** Vorgaben pro Feld (generierte Level), leer = keine. */
+    val bundledGivens: List<Int> = emptyList(),
+    /** Lösung pro Feld (generierte Level), leer = unbekannt. */
+    val bundledSolution: List<Int> = emptyList(),
+    /** Opfer-Zelle (generierte Level), -1 = nicht gesetzt. */
+    val bundledVictimCell: Int = -1,
+    /** Opfer-Person (generierte Level), -1 = nicht gesetzt. */
+    val bundledVictimPerson: Int = -1,
     /* --- Visuelle Angaben (optional, z. B. aus JSON-Level-Import) --- */
     /** Boden-Textur pro Region (Index in die Textur-Liste des Boards), leer = Standard-Mapping. */
     val regionFloorTypes: List<Int> = emptyList(),
@@ -67,10 +79,16 @@ fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
     walkable = walkableCellsOf(objects),
     carpetFrames = carpetFrames,
     objectFrames = objectFrames,
-    givens = List(size * size) { 0 },
-    solution = List(size * size) { 0 },
+    givens = if (bundledGivens.size == size * size) bundledGivens else List(size * size) { 0 },
+    solution = if (bundledSolution.size == size * size) bundledSolution else List(size * size) { 0 },
     values = List(size * size) { 0 },
-    clues = MurdokuClueParser.parseAll(clueTexts, roomNames = roomNames, personNames = personNames),
+    victimCell = bundledVictimCell,
+    victimPerson = bundledVictimPerson,
+    clues = if (structuredClues.isNotEmpty()) {
+        structuredClues
+    } else {
+        MurdokuClueParser.parseAll(clueTexts, roomNames = roomNames, personNames = personNames)
+    },
     marks = List(size * size) { 0 },
     notes = List(size * size) { 0 },
     names = names,

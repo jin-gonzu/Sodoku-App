@@ -44,6 +44,7 @@ import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuLevelJson
+import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.personLabel
 import de.example.sudoku.update.UpdateManager
@@ -69,7 +70,11 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     // App-Start nicht blockiert; bis dahin zeigen die Murdoku-Screens eine Ladeanzeige.
     var murdokuLevels by remember { mutableStateOf<List<BundledMurdokuLevel>>(emptyList()) }
     LaunchedEffect(context) {
-        murdokuLevels = withContext(Dispatchers.Default) { MurdokuLevelJson.loadFromAssetsAsync(context) }
+        murdokuLevels = withContext(Dispatchers.Default) {
+            // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher).
+            MurdokuLevelJson.loadFromAssetsAsync(context) +
+                GeneratedLevelStore.loadAll(context).map { it.toBundled() }
+        }
     }
 
     // Die App startet immer auf dem Home-Screen; dort wählt der Nutzer das Spiel.
@@ -192,6 +197,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             murdokuTool = MurdokuTool.PLACE
                             currentScreen = AppScreen.GAME
                         },
+                        generateEnabled = true,
                         onGenerateClick = {
                             gameKind = GameKind.MURDOKU
                             showNewGameDialog = true

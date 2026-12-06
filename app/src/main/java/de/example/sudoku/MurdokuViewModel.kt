@@ -10,6 +10,8 @@ import de.example.sudoku.data.GameRepository
 import de.example.sudoku.data.SavedMurdokuGame
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
+import de.example.sudoku.logic.murdoku.generator.MurdokuGenerator
 import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMode
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Nur das Brett samt Auswahl, Markierungen und Opfer – Zeit und Fehler sind bewusst NICHT Teil des Undo. */
 private class MurdokuSnapshot(
@@ -45,7 +48,10 @@ private class MurdokuSnapshot(
  * Platzieren/Verschieben von Personen auf einem n×n-Gitter, ✕-Markierungen,
  * Regelprüfung, Undo, Reset, erklärende Hinweise, Sieg-Erkennung mit Täter.
  */
-class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
+class MurdokuViewModel(
+    private val repository: GameRepository,
+    private val appContext: Context
+) : ViewModel() {
 
     private val _state = MutableStateFlow(MurdokuState())
     val state: StateFlow<MurdokuState> = _state.asStateFlow()
@@ -129,8 +135,23 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.update { it.copy(isLoading = true, message = MurdokuMessage.Generating, activeHint = null) }
 
         generationJob = viewModelScope.launch {
-            // TODO: Neuer Murdoku-Generator wird hier ein neues Rätsel erzeugen.
-            _state.update { it.copy(isLoading = false, message = MurdokuMessage.NewGame(difficulty)) }
+            val seed = System.nanoTime()
+            val generated = withContext(Dispatchers.Default) {
+                runCatching {
+                    MurdokuGenerator.generate(MurdokuGenerator.DEFAULT_SIZE, difficulty, seed)
+                }.getOrNull()
+            }
+            if (generated == null) {
+                _state.update { it.copy(isLoading = false, message = MurdokuMessage.NewGame(difficulty)) }
+                return@launch
+            }
+            // Generiertes Level als JSON sichern, damit es später wieder spielbar ist.
+            GeneratedLevelStore.save(appContext, generated)
+            val state = generated.toBundled().toState()
+                .copy(difficulty = difficulty, isLoading = false)
+            updateStats(statKey(GameMode.MURDOKU, difficulty)) { it.copy(played = it.played + 1) }
+            _state.value = state
+            save()
         }
     }
 
@@ -449,7 +470,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         fun factory(context: Context): ViewModelProvider.Factory {
             val appContext = context.applicationContext
             return viewModelFactory {
-                initializer { MurdokuViewModel(GameRepository.from(appContext)) }
+                initializer { MurdokuViewModel(GameRepository.from(appContext), appContext) }
             }
         }
     }
