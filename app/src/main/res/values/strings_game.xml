@@ -276,7 +276,7 @@
     <string name="murdoku_cd_back">Zurück zur Level-Auswahl</string>
     <string name="murdoku_cd_help">Hilfe anzeigen</string>
     <string name="murdoku_help_title">So funktioniert Murdoku</string>
-    <string name="murdoku_help_text">Platziere alle Personen im Raster – jede Person genau einmal. Alle Aussagen der Verdächtigen müssen gleichzeitig erfüllt sein. Der Buchstabe O kennzeichnet das Opfer. Wähle eine Person (Karte) und halte eine Zelle gedrückt, um sie zu platzieren; ein kurzer Tap setzt eine Notiz (kleiner Buchstabe der Person). Im ✕-Modus schließt du Kandidaten aus. Mit „Prüfen“ kontrollierst du deinen aktuellen Stand.</string>
+    <string name="murdoku_help_text">Platziere alle Personen im Raster – jede Person genau einmal. Alle Aussagen der Verdächtigen müssen gleichzeitig erfüllt sein. Der Buchstabe O kennzeichnet das Opfer. Wähle eine Person (Karte) und halte eine Zelle gedrückt, um sie zu platzieren; ein kurzer Tap setzt eine Notiz (kleiner Buchstabe der Person). Im ✕-Modus schließt du Kandidaten aus.</string>
 
     <!-- Hinweis-Engine: Stufentexte erzeugt der HintPresenter -->
     <string name="msg_hint_no_step">Ich konnte mit den aktuell unterstützten Strategien keinen nächsten Schritt finden.</string>

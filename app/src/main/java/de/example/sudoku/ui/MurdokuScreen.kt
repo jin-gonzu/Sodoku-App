@@ -419,17 +419,6 @@ fun MurdokuContent(
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = Color(0xFF1F1F1F))
                 }
                 OutlinedButton(
-                    onClick = { runOther(vm::check) },
-                    enabled = actionEnabled,
-                    border = BorderStroke(1.dp, Color(0xFF1F1F1F)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF1F1F1F)
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Text(stringResource(R.string.btn_check), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
                     onClick = { runOther(vm::checkClues) },
                     // Erst prüfbar, wenn alle Personen platziert sind.
                     enabled = !s.isLoading && s.allPlaced,

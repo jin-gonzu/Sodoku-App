@@ -98,35 +98,3 @@ fun WinDialog(
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.win_close)) } }
     )
 }
-
-/** Murdoku-Siegdialog: enthüllt den Täter (die einzige Person im Gebiet des Opfers). */
-@Composable
-fun MurdokuWinDialog(
-    elapsedSeconds: Int,
-    mistakes: Int,
-    hints: Int,
-    culpritLabel: String,
-    culpritName: String,
-    culpritArea: String,
-    onNewGame: () -> Unit,
-    onClose: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.murdoku_win_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.murdoku_win_text))
-                Text(
-                    stringResource(R.string.murdoku_win_culprit, culpritLabel, culpritName, culpritArea),
-                    style = MaterialTheme.typography.bodyLarge
-                )
-                Text(stringResource(R.string.win_time, formatTime(elapsedSeconds)))
-                Text(stringResource(R.string.win_mistakes, mistakes))
-                Text(stringResource(R.string.win_hints, hints))
-            }
-        },
-        confirmButton = { TextButton(onClick = onNewGame) { Text(stringResource(R.string.win_new)) } },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.win_close)) } }
-    )
-}

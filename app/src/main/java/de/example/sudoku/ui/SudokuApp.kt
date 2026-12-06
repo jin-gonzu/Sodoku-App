@@ -351,24 +351,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         )
     }
 
-    if (murdokuState.finished && !winDismissed && currentScreen == AppScreen.GAME && gameKind == GameKind.MURDOKU) {
-        val elapsed = murdokuVm.elapsed.collectAsStateWithLifecycle().value
-        val personNames = stringArrayResource(R.array.murdoku_names)
-        val areaNames = stringArrayResource(R.array.murdoku_area_names)
-        val culprit = murdokuState.culprit
-        val culpritName = personNames.getOrElse(murdokuState.names.getOrElse(culprit - 1) { -1 }) { "?" }
-        val culpritArea = areaNames.getOrElse(murdokuState.regionNames.getOrElse(murdokuState.victimRegion) { -1 }) { "?" }
-        MurdokuWinDialog(
-            elapsedSeconds = elapsed,
-            mistakes = murdokuState.mistakes,
-            hints = murdokuState.hints,
-            culpritLabel = personLabel(culprit, murdokuState.victimPerson),
-            culpritName = culpritName,
-            culpritArea = culpritArea,
-            onNewGame = { winDismissed = true; showNewGameDialog = true },
-            onClose = { winDismissed = true }
-        )
-    }
+    // Murdoku: kein automatischer Erfolgsdialog – der Stand wird erst auf expliziten
+    // „Hinweise prüfen“-Klick angezeigt (MurdokuViewModel.checkClues).
 }
 
 /** Ladeanzeige, solange die Murdoku-Level aus den Assets parst werden. */
