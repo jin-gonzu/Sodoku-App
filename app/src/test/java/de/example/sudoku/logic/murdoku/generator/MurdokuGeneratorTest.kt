@@ -176,15 +176,13 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Boden-Textur folgt dem Raumnamen`() {
-        // Indizes laut R.array.murdoku_area_names: 5=Bad, 8=Terrasse, 9=Garten
-        assertEquals(MurdokuFurnishing.FLOOR_WATER, MurdokuFurnishing.floorForArea(5, emptyList(), 0))
-        assertEquals(MurdokuFurnishing.FLOOR_GRASS, MurdokuFurnishing.floorForArea(9, emptyList(), 0))
-        val terrasse = MurdokuFurnishing.floorForArea(8, emptyList(), 0)
+        assertEquals(MurdokuFurnishing.FLOOR_WATER, MurdokuFurnishing.floorForArea("Bad", emptyList(), 0))
+        assertEquals(MurdokuFurnishing.FLOOR_GRASS, MurdokuFurnishing.floorForArea("Garten", emptyList(), 0))
+        val terrasse = MurdokuFurnishing.floorForArea("Terrasse", emptyList(), 0)
         assertTrue("Terrasse darf kein Gras sein", terrasse != MurdokuFurnishing.FLOOR_GRASS && terrasse != MurdokuFurnishing.FLOOR_GRASS_TALL)
-        // Indizes: 12=Dachboden, 13=Bibliothek – nie Gras oder Rocks
-        val dachboden = MurdokuFurnishing.floorForArea(12, listOf(10, 2), 0)
+        val dachboden = MurdokuFurnishing.floorForArea("Dachboden", listOf(10, 2), 0)
         assertTrue("Dachboden darf kein Gras/Rocks sein", dachboden != MurdokuFurnishing.FLOOR_GRASS && dachboden != MurdokuFurnishing.FLOOR_GRASS_TALL && dachboden != 2)
-        val bibliothek = MurdokuFurnishing.floorForArea(13, listOf(2, 10), 0)
+        val bibliothek = MurdokuFurnishing.floorForArea("Bibliothek", listOf(2, 10), 0)
         assertTrue("Bibliothek darf kein Rocks/Gras sein", bibliothek != 2 && bibliothek != MurdokuFurnishing.FLOOR_GRASS && bibliothek != MurdokuFurnishing.FLOOR_GRASS_TALL)
     }
 
@@ -290,5 +288,35 @@ class MurdokuGeneratorTest {
             "Budget sollte mindestens 30s sein, damit Best-of-N genug Versuche hat",
             MurdokuGenerator.DEFAULT_BUDGET_MS >= 30_000L
         )
+    }
+
+
+    @Test
+    fun `Möblierungsdichte im Referenz-Bereich`() {
+        // Mehrere Seeds über verschiedene Themes testen
+        val themes = listOf("wohnung", "bauernhof", "supermarkt", "burg", "schwimmbad", null)
+        for (theme in themes) {
+            val level = MurdokuGenerator.generate(
+                size = 7, difficulty = Difficulty.MEDIUM, seed = 42L,
+                budgetMs = 15_000, themeId = theme
+            )
+            val totalCells = level.size * level.size
+            val objCount = level.objects.count { it != 0 }
+            val carpetCount = level.carpetCells.count { it }
+            val density = objCount.toDouble() / totalCells
+            val totalDecorated = (objCount + carpetCount).toDouble() / totalCells
+            println("Theme=${theme ?: "zufällig"}: Objekte=$objCount/$totalCells (${(density*100).toInt()}%), Teppiche=$carpetCount, gesamt=${(totalDecorated*100).toInt()}%, Räume=${level.regions.distinct().size}")
+            // Referenz 7×7: 14–100 % Objektdichte, Ø ~39 %; Teppiche 0–6
+            assertTrue("Theme ${theme ?: "zufällig"}: Dichte ${(density*100).toInt()}% unter 10 %", density >= 0.10)
+        }
+    }
+
+    @Test
+    fun `Theme-spezifische Objekte vorhanden`() {
+        // Bauernhof sollte Tiere haben (Pig/Bear/Horse), Supermarkt Regale/Kisten
+        val farm = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 99L, budgetMs = 15_000, themeId = "bauernhof")
+        val farmObjs = farm.objects.mapNotNull { if (it > 0) de.example.sudoku.model.MurdokuObject.entries.getOrElse(it - 1) { null } else null }.toSet()
+        val animalTypes = setOf(de.example.sudoku.model.MurdokuObject.PIG, de.example.sudoku.model.MurdokuObject.BEAR, de.example.sudoku.model.MurdokuObject.HORSE, de.example.sudoku.model.MurdokuObject.CAT)
+        assertTrue("Bauernhof ohne Tiere: $farmObjs", farmObjs.any { it in animalTypes })
     }
 }

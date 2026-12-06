@@ -42,6 +42,13 @@ internal object MurdokuGenerator {
     /** Indizes in R.array.murdoku_area_names. */
     private const val AREA_NAME_COUNT = 22
 
+    /** Raumnamen passend zu R.array.murdoku_area_names (für Ressourcen-Kompatibilität). */
+    private val AREA_NAMES_LIST = listOf(
+        "Küche", "Schlafzimmer", "Wohnzimmer", "Arbeitszimmer", "Esszimmer", "Bad", "Flur",
+        "Balkon", "Terrasse", "Garten", "Keller", "Garage", "Dachboden", "Bibliothek",
+        "Musikzimmer", "Abstellraum", "Porch", "Front Yard", "Kitchen", "Dining Room", "Bedroom", ""
+    )
+
     /** Namen in exakt der Reihenfolge von R.array.murdoku_names (Index = names-Eintrag). */
     private val NAMES = listOf(
         "Anna", "Ben", "Carla", "David", "Emma", "Felix", "Greta", "Hannah", "Ida", "Jonas",
@@ -70,7 +77,8 @@ internal object MurdokuGenerator {
         difficulty: Difficulty = Difficulty.EASY,
         seed: Long? = null,
         budgetMs: Long = DEFAULT_BUDGET_MS,
-        colorSchemeIndex: Int = 0
+        colorSchemeIndex: Int = 0,
+        themeId: String? = null
     ): GeneratedMurdokuLevel {
         require(size in 4..9) { "size muss in 4..9 liegen, war $size" }
         val baseSeed = seed ?: MurdokuRng((System.nanoTime() xor System.currentTimeMillis())).nextLong()
@@ -81,7 +89,7 @@ internal object MurdokuGenerator {
         for (attempt in 0 until MAX_ATTEMPTS) {
             if (System.currentTimeMillis() > deadline) break
             val rng = MurdokuRng(baseSeed + attempt * 0x9E3779B9L)
-            val level = tryGenerate(size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, deadline) ?: continue
+            val level = tryGenerate(size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, themeId, deadline) ?: continue
             val score = scoreLevel(level)
             if (score < bestScore) {
                 best = level
@@ -142,22 +150,42 @@ internal object MurdokuGenerator {
         attempt: Int,
         rng: MurdokuRng,
         colorSchemeIndex: Int,
+        themeId: String?,
         deadlineMs: Long
     ): GeneratedMurdokuLevel? {
         val victimPerson = victimOf(size)
         val suspects = (1 until size).toList()
 
+        // Theme wählen (explizit oder zufällig) und Raumnamen daraus ableiten
+        val theme = MurdokuThemes.byId(themeId)
+        val shuffledRooms = rng.shuffled(theme.rooms)
+        val outdoorSet = theme.outdoor.map { it.lowercase() }.toSet()
+
         // 1. Layout + Lösung (mindestens 4 Gebiete, jedes mindestens 3 Zellen, siehe MurdokuBoardGen)
         val roomCount = kotlin.math.max(4, kotlin.math.round(suspects.size * 0.7).toInt())
             .coerceAtMost(size * size / 3)
         val regions = MurdokuBoardGen.generateRegions(size, roomCount, rng)
-        val regionNames = List(regions.max() + 1) { rng.nextInt(AREA_NAME_COUNT) }
+        val regionCount = regions.max() + 1
+        // Raumnamen aus dem Theme (Index pro Gebiet), plus regionNames für Ressourcen-Kompatibilität
+        val roomNames = List(regionCount) { i -> shuffledRooms[i % shuffledRooms.size] }
+        val regionNames = List(regionCount) { i ->
+            // Passenden Index in murdoku_area_names finden, sonst 0
+            val idx = AREA_NAMES_LIST.indexOfFirst { it.equals(roomNames[i], ignoreCase = true) }
+            if (idx >= 0) idx else 0
+        }
         val solution = MurdokuBoardGen.placeSolution(size, regions, victimPerson, rng) ?: return null
         val victimCell = solution.indexOf(victimPerson)
         val solutionCells = solution.filter { it != 0 }.map { solution.indexOf(it) }.toSet()
 
-        // 2. Objekte möblieren (nicht-begehbare meiden die Lösungszellen)
-        val objects = MurdokuFurnishing.furnish(size, regions, regionNames, solutionCells, rng)
+        // 2. Semantische Möblierung: Theme-Kit als erlaubte Objekte, Archetyp-Rezepte pro Raum
+        val allow = MurdokuFurnishingRecipes.kitFor(theme.rooms, theme.outdoor)
+            .ifEmpty { setOf(de.example.sudoku.model.MurdokuObject.CHAIR, de.example.sudoku.model.MurdokuObject.TABLE, de.example.sudoku.model.MurdokuObject.PLANT, de.example.sudoku.model.MurdokuObject.CARPET, de.example.sudoku.model.MurdokuObject.SHELF, de.example.sudoku.model.MurdokuObject.BOX) }
+        val furnishResult = MurdokuFurnishing.furnish(
+            width = size, height = size, regions = regions,
+            roomNames = roomNames, outdoorRooms = outdoorSet,
+            solutionCells = solutionCells, allow = allow, rng = rng
+        )
+        val objects = furnishResult.objects
 
         // 3. Clues: alle in der Lösung wahren Kandidaten (sehr restriktiv ⇒ eindeutig),
         //    dann per Pruning auf ein Minimum reduzieren (schwierigkeits-abhängige Reihenfolge)
@@ -178,6 +206,7 @@ internal object MurdokuGenerator {
             difficulty = difficultyTag(difficulty),
             regions = regions.toList(),
             objects = objects.toList(),
+            carpetCells = furnishResult.carpetCells.toList(),
             givens = List(size * size) { 0 },
             solution = solution.toList(),
             victimCell = victimCell,
@@ -185,6 +214,8 @@ internal object MurdokuGenerator {
             clues = pruned,
             names = namesByInitial(size, victimPerson, rng),
             regionNames = regionNames,
+            roomNames = roomNames,
+            themeId = theme.id,
             colorSchemeIndex = colorSchemeIndex.coerceIn(MurdokuColorSchemes.ALL.indices)
         )
     }

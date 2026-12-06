@@ -18,6 +18,8 @@ data class GeneratedMurdokuLevel(
     val difficulty: String,
     val regions: List<Int>,
     val objects: List<Int> = emptyList(),
+    /** Teppich-Zellen (Ground-Layer): true = Teppich unter der Zelle. */
+    val carpetCells: List<Boolean> = emptyList(),
     val givens: List<Int> = emptyList(),
     val solution: List<Int>,
     val victimCell: Int,
@@ -27,6 +29,10 @@ data class GeneratedMurdokuLevel(
     val names: List<Int>,
     /** Index pro Gebiet in R.array.murdoku_area_names. */
     val regionNames: List<Int>,
+    /** Raumnamen als Freitext pro Gebiet (aus dem Theme), leer = Ressourcen-Namen. */
+    val roomNames: List<String> = emptyList(),
+    /** Theme-ID (z. B. "wohnung", "bauernhof"), leer = zufällig. */
+    val themeId: String = "",
     /** Index des Farbkonzepts in [MurdokuColorSchemes.ALL]. */
     val colorSchemeIndex: Int = 0
 ) {
@@ -34,12 +40,26 @@ data class GeneratedMurdokuLevel(
     fun toBundled(): BundledMurdokuLevel {
         val scheme = MurdokuColorSchemes.ALL.getOrElse(colorSchemeIndex) { MurdokuColorSchemes.DEFAULT }
         val regionCount = regions.max() + 1
+        // Raumnamen: Freitext aus dem Theme, sonst Index in murdoku_area_names
+        val bundledRoomNames: List<String> = if (roomNames.isNotEmpty()) {
+            List(regionCount) { r -> roomNames.getOrElse(r) { "" } }
+        } else emptyList()
+        // Teppich: CARPET (ordinal+1) auf die carpetCells verteilen — die Top-Zelle
+        // bleibt leer oder begehbar, der Teppich liegt darunter (Ground-Layer).
+        val bundledObjects = objects.toMutableList()
+        if (carpetCells.size == bundledObjects.size) {
+            for (i in carpetCells.indices) {
+                if (carpetCells[i] && bundledObjects[i] == 0) {
+                    bundledObjects[i] = de.example.sudoku.model.MurdokuObject.CARPET.ordinal + 1
+                }
+            }
+        }
         return BundledMurdokuLevel(
         title = title,
         size = size,
         regions = regions,
         regionNames = regionNames,
-        objects = objects,
+        objects = bundledObjects,
         names = names,
         // Opfer-Clue als Anzeigetext an der Opfer-Karte (logisch durch die Konstruktion wahr).
         clueTexts = MutableList(size) { "" }.also { if (victimPerson in 1..size) it[victimPerson - 1] = VICTIM_CLUE },
@@ -51,9 +71,12 @@ data class GeneratedMurdokuLevel(
         generated = true,
         generatedSeed = seed,
         difficulty = difficulty,
-        // Boden-Textur folgt dem Raumnamen (Garten → Gras, Terrasse → kein Gras, Bad → Wasser)
+        roomNames = bundledRoomNames,
+        // Boden-Textur folgt dem Raumnamen (Freitext oder Ressourcen-Name)
         regionFloorTypes = List(regionCount) { r ->
-            MurdokuFurnishing.floorForArea(regionNames.getOrElse(r) { -1 }, scheme.floorTypes, r)
+            val name = bundledRoomNames.getOrElse(r) { "" }
+            if (name.isNotEmpty()) MurdokuFurnishing.floorForArea(name, scheme.floorTypes, r)
+            else MurdokuFurnishing.floorForArea("", scheme.floorTypes, r)
         },
         regionFillColors = scheme.fillsFor(regionCount),
         regionEdgeColors = scheme.edgesFor(regionCount),

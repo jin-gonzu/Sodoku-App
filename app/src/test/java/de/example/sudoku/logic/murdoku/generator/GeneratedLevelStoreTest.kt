@@ -38,15 +38,38 @@ class GeneratedLevelStoreTest {
     }
 
     @Test
-    fun `mehr Objekte pro Gebiet`() {
+    fun `Möblierungsdichte wie Referenz-Level`() {
         val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 55L, budgetMs = 10_000)
+        val totalCells = level.size * level.size
         val objCount = level.objects.count { it != 0 }
-        assertTrue("Objektanzahl $objCount außerhalb 1..6 pro Gebiet", objCount >= 1)
-        val perRegion = level.regions.groupingBy { it }.eachCount().keys.associateWith { r ->
+        val carpetCount = level.carpetCells.count { it }
+        // Referenz-Level (7×7): 7–49 Objekte, Ø ~19; Mindestens 20 % der Zellen möbliert
+        val density = objCount.toDouble() / totalCells
+        assertTrue("Objektdichte $density zu niedrig (mindestens 20 % erwartet, $objCount/$totalCells)", density >= 0.20)
+        // Teppiche vorhanden (mindestens 1 Zelle)
+        assertTrue("Keine Teppich-Zellen vorhanden", carpetCount >= 1)
+        // Pro Gebiet mindestens 1 Objekt (kein nackter Raum)
+        val perRegion = level.regions.distinct().associateWith { r ->
             level.objects.withIndex().count { it.value != 0 && level.regions[it.index] == r }
         }
         for ((region, count) in perRegion) {
-            assertTrue("Gebiet $region hat $count Objekte (max 6)", count in 1..6)
+            assertTrue("Gebiet $region hat $count Objekte (mindestens 1 erwartet)", count >= 1)
         }
+    }
+
+    @Test
+    fun `Mehrzellen-Objekte und Theme-Felder gesetzt`() {
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 55L, budgetMs = 10_000, themeId = "wohnung")
+        val multiCellTypes = setOf(
+            de.example.sudoku.model.MurdokuObject.BED.ordinal + 1,
+            de.example.sudoku.model.MurdokuObject.BED_TOP.ordinal + 1,
+            de.example.sudoku.model.MurdokuObject.CAR.ordinal + 1,
+            de.example.sudoku.model.MurdokuObject.TABLE.ordinal + 1
+        )
+        val hasMultiCell = level.objects.any { it in multiCellTypes }
+        assertTrue("Keine Mehrzellen-Objekte (Bett/Tisch/Auto) gefunden", hasMultiCell)
+        assertEquals("wohnung", level.themeId)
+        assertTrue("roomNames leer", level.roomNames.isNotEmpty())
+        assertTrue("carpetCells leer", level.carpetCells.isNotEmpty())
     }
 }
