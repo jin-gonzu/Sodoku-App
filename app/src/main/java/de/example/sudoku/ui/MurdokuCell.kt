@@ -222,7 +222,7 @@ internal fun MurdokuCell(
                 }
             }
         }
-        // Notizen: kleine Buchstaben der auf diesem Feld gemerkten Personen (unten links) –
+        // Notizen: kleine Buchstaben der auf diesem Feld gemerkten Personen (oben links) –
         // jede Person in ihrer eigenen Farbe mit schwarzem Rand (wie die große Figur).
         if (noteMask != 0) {
             val letters = (1..size)
@@ -230,14 +230,14 @@ internal fun MurdokuCell(
                 .map { personLabel(it, victimPerson) }
             Canvas(
                 Modifier
-                    .align(Alignment.BottomStart)
+                    .align(Alignment.TopStart)
                     .padding(2.dp)
                     .fillMaxWidth(0.7f)
                     .fillMaxHeight(0.55f)
             ) {
                 val textSize = with(density) { (22 - size).coerceIn(10, 18).sp.toPx() }
                 val letterWidth = textSize * 0.62f
-                val cy = this.size.height * 0.82f
+                val cy = this.size.height * 0.18f
                 letters.forEachIndexed { idx, label ->
                     val cx = letterWidth * (idx + 0.5f)
                     val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
