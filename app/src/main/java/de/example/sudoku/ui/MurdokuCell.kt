@@ -18,6 +18,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -69,6 +71,8 @@ internal fun MurdokuCell(
     victimPerson: Int,
     objectType: Int,
     isWrong: Boolean,
+    /** Hinweis dieser Person ist verletzt -> roter Ring mit schwarzem Rand um die Figur. */
+    clueViolated: Boolean = false,
     selectedPerson: Int,
     markedForSelected: Boolean,
     hasAnyMark: Boolean,
@@ -198,6 +202,22 @@ internal fun MurdokuCell(
                 val cy = this.size.height / 2f + textSize * 0.35f
                 drawContext.canvas.nativeCanvas.drawText(label, cx, cy, outline)
                 drawContext.canvas.nativeCanvas.drawText(label, cx, cy, fillPaint)
+                // Verletzter Hinweis: roter Ring mit schwarzem Rand um die Figur
+                if (clueViolated) {
+                    val ringCx = this.size.width / 2f
+                    val ringCy = this.size.height / 2f
+                    val ringR = minOf(this.size.width, this.size.height) * 0.44f
+                    drawArc(Color(0xFF000000), 0f, 360f, false,
+                        style = Stroke(textSize * 0.18f),
+                        topLeft = Offset(ringCx - ringR, ringCy - ringR),
+                        size = Size(ringR * 2f, ringR * 2f)
+                    )
+                    drawArc(Color(0xFFD32F2F), 0f, 360f, false,
+                        style = Stroke(textSize * 0.10f),
+                        topLeft = Offset(ringCx - ringR, ringCy - ringR),
+                        size = Size(ringR * 2f, ringR * 2f)
+                    )
+                }
             }
         }
         // Notizen: kleine Buchstaben der auf diesem Feld gemerkten Personen (unten links)

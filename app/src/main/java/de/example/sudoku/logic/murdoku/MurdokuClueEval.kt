@@ -25,6 +25,11 @@ internal object MurdokuClueEval {
         // Opfer noch nicht gesetzt: Opfer-Clues sind weder erfüllt noch definitiv verletzt.
         val victimKnown = victimCell in regions.indices
         return when (clue.type) {
+            MurdokuClueType.ANY_OF -> clue.alternatives.isNotEmpty() &&
+                clue.alternatives.any { holds(it, values, size, regions, victimCell, objects, personCell) }
+            MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
+                !nextToObjectType(cell, clue, size, regions, objects)
+            MurdokuClueType.NOT_CORNER -> !MurdokuGeometry.isCorner(cell, size)
             MurdokuClueType.IN_ROW -> MurdokuGeometry.rowOf(cell, size) == clue.value
             MurdokuClueType.IN_COL -> MurdokuGeometry.colOf(cell, size) == clue.value
             MurdokuClueType.TOP_ROW -> MurdokuGeometry.rowOf(cell, size) == 0
@@ -130,6 +135,11 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null
     ): Boolean {
         fun cellOf(person: Int): Int = personCell?.get(person) ?: values.indexOf(person)
+        // Disjunktionen sind verletzt, wenn ALLE Alternativen definitiv verletzt sind.
+        if (clue.type == MurdokuClueType.ANY_OF) {
+            return clue.alternatives.isNotEmpty() &&
+                clue.alternatives.all { violated(it, values, size, regions, victimCell, objects, personCell) }
+        }
         // Mengen-Clues hängen nicht von der eigenen Zelle des Verdächtigen ab und
         // können schon bei Teilbelegung definitiv verletzt sein.
         when (clue.type) {
@@ -158,6 +168,9 @@ internal object MurdokuClueEval {
         // Opfer noch nicht gesetzt: Opfer-Clues sind nicht definitiv verletzt.
         val victimKnown = victimCell in regions.indices
         return when (clue.type) {
+            MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
+                nextToObjectType(cell, clue, size, regions, objects)
+            MurdokuClueType.NOT_CORNER -> MurdokuGeometry.isCorner(cell, size)
             MurdokuClueType.IN_ROW -> MurdokuGeometry.rowOf(cell, size) != clue.value
             MurdokuClueType.IN_COL -> MurdokuGeometry.colOf(cell, size) != clue.value
             MurdokuClueType.TOP_ROW -> MurdokuGeometry.rowOf(cell, size) != 0
@@ -232,7 +245,8 @@ internal object MurdokuClueEval {
                 !(dr != 0 && dr * dr == dc * dc)
             }
             MurdokuClueType.COUNT_IN_AREA, MurdokuClueType.COUNT_OBJECT_IN_AREA,
-            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE ->
+            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE,
+            MurdokuClueType.ANY_OF ->
                 false // oben bereits abgefangen
             MurdokuClueType.CORNER -> !MurdokuGeometry.isCorner(cell, size)
             MurdokuClueType.EDGE -> !MurdokuGeometry.isEdge(cell, size)
@@ -261,9 +275,9 @@ internal object MurdokuClueEval {
         }
 
     /**
-     * Verursacher eines verletzten Clues (für die Fehlermeldung): meist der Verdächtige selbst,
-     * bei "einzige Person"-Clues (ALONE_ON_OBJECT, ALONE_NEXT_TO_OBJECT_TYPE) die ANDERE Person,
-     * die z. B. neben die Pflanze oder auf den Teppich gestellt wurde.
+     * Person, deren Hinweis verletzt ist (für die Fehlermeldung): immer der Verdächtige
+     * des Clues selbst – auch bei "einzige Person"-Clues (ALONE_ON_OBJECT,
+     * ALONE_NEXT_TO_OBJECT_TYPE), wo eine andere Person den Verstoss verursacht hat.
      */
     fun offender(
         clue: MurdokuClue,
@@ -271,18 +285,7 @@ internal object MurdokuClueEval {
         size: Int,
         regions: IntArray,
         objects: IntArray = IntArray(0)
-    ): Int {
-        if (objects.size != values.size) return clue.suspect
-        return when (clue.type) {
-            MurdokuClueType.ALONE_ON_OBJECT ->
-                personsOnObjectType(values, objects, clue.other).firstOrNull { it != clue.suspect }
-                    ?: clue.suspect
-            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE ->
-                personsNextToObjectType(values, objects, clue, size, regions).firstOrNull { it != clue.suspect }
-                    ?: clue.suspect
-            else -> clue.suspect
-        }
-    }
+    ): Int = clue.suspect
 
     /**
      * NEXT_TO_OBJECT_TYPE: Neben der Zelle [cell] liegt (orthogonal, dasselbe Gebiet)

@@ -1,6 +1,5 @@
 package de.example.sudoku.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -14,14 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -29,8 +31,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Murdoku-Brett: n×n Felder, Räume mit Boden-Textur, Tönung und Namen, Möbel-Objekte
@@ -56,35 +61,65 @@ fun MurdokuBoard(
     if (n == 0) return
 
     val context = LocalContext.current
-    // Teppich-Kacheln: Frame-ID (0..48) = Index in carpetTileDrawables; -1/unbekannt -> null (keine Kachel).
-    val carpetBmps = remember(context, state.objectColors) {
-        val pair = state.objectColors[MurdokuObject.CARPET.ordinal + 1]
-        carpetTileDrawables.map { res ->
-            if (res == 0) null
-            else {
-                val bmp = BitmapFactory.decodeResource(context.resources, res)
-                (pair?.let { (_, c1) -> recolorSprite(bmp, c1) } ?: bmp).asImageBitmap()
+    // Bitmap-Laden: lazy + gecacht (SpriteCache) auf Dispatchers.Default. Pro Level werden nur
+    // die wirklich benötigten Sprites dekodiert (Frames/Typen aus dem Level), nicht alle ~185.
+    // Bis ein Block geladen ist, bleiben Listen/Maps leer – die Draw-Sites behandeln fehlende
+    // Bitmaps als "noch nicht geladen" (continue / null) und zeichnen dann eben noch nichts.
+    var textureBitmaps by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
+    var carpetBmps by remember { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
+    var tableBmps by remember { mutableStateOf<List<ImageBitmap?>>(emptyList()) }
+    var tableFallbackBmp by remember { mutableStateOf<ImageBitmap?>(null) }
+    var multiBitmaps by remember { mutableStateOf<Map<Int, Pair<ImageBitmap, ImageBitmap>>>(emptyMap()) }
+    var multiBackgroundBmps by remember { mutableStateOf<Map<Int, Pair<ImageBitmap, ImageBitmap>>>(emptyMap()) }
+    var objectBackgroundBmps by remember { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+    var objectBmps by remember { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+    // X-Markierung: eine einzelne kleine PNG, synchron über den Cache (1 ms, danach gecacht).
+    val xBmp = remember(context) { SpriteCache.load(context, R.drawable.obj_x, null) }
+
+    LaunchedEffect(context, state.objects, state.carpetFrames, state.objectFrames, state.objectColors) {
+        val s = state
+        val carpetFramesUsed = s.carpetFrames.filter { it in carpetTileDrawables.indices }.toSet()
+        val tableFramesUsed = s.objectFrames.filter { it in tableTileDrawables.indices }.toSet()
+        val carpetColor = s.objectColors[MurdokuObject.CARPET.ordinal + 1]?.second
+        val tableColor = s.objectColors[MurdokuObject.TABLE.ordinal + 1]?.first
+        val typesUsed = s.objects.filter { it != 0 }.toSet()
+        withContext(Dispatchers.Default) {
+            textureBitmaps = regionTextures.map { SpriteCache.load(context, it, null) }
+            carpetBmps = carpetTileDrawables.mapIndexed { idx, res ->
+                if (idx in carpetFramesUsed) SpriteCache.load(context, res, carpetColor) else null
+            }
+            tableBmps = tableTileDrawables.mapIndexed { idx, res ->
+                if (idx in tableFramesUsed) SpriteCache.load(context, res, tableColor) else null
+            }
+            tableFallbackBmp = SpriteCache.load(context, tableFallbackDrawable, tableColor)
+            multiBitmaps = murdokuMultiGroups(s)
+                .filter { it.type != MurdokuObject.CARPET.ordinal + 1 }
+                .map { it.type }.distinct().associateWith { type ->
+                    if (type == MurdokuObject.BED.ordinal + 1) {
+                        val c = s.objectColors[type]?.first
+                        SpriteCache.load(context, R.drawable.obj_bed, c) to
+                            SpriteCache.load(context, R.drawable.obj_bed_top, c)
+                    } else if (type == MurdokuObject.CAR.ordinal + 1) {
+                        val c = s.objectColors[type]?.first
+                        SpriteCache.load(context, R.drawable.obj_car, c) to
+                            SpriteCache.load(context, R.drawable.obj_car_reverse, c)
+                    } else {
+                        val c = s.objectColors[type]?.first
+                        val bmp = SpriteCache.load(context, MurdokuObject.entries[type - 1].drawableRes, c)
+                        bmp to bmp
+                    }
+                }
+            multiBackgroundBmps = multiObjectBackgrounds.filterKeys { it in typesUsed }.mapValues { (type, resPair) ->
+                val c = s.objectColors[type]?.second
+                SpriteCache.load(context, resPair.first, c) to SpriteCache.load(context, resPair.second, c)
+            }
+            objectBackgroundBmps = singleObjectBackgrounds.filterKeys { it in typesUsed }.mapValues { (type, res) ->
+                SpriteCache.load(context, res, s.objectColors[type]?.second)
+            }
+            objectBmps = s.objectColors.mapValues { (type, pair) ->
+                SpriteCache.load(context, MurdokuObject.entries[type - 1].drawableRes, pair.first)
             }
         }
-    }
-    // Tisch-Kacheln: Frame-ID (0..48) = Index in tableTileDrawables; plus Fallback (einfacher Tisch).
-    val tableBmps = remember(context, state.objectColors) {
-        val color = state.objectColors[MurdokuObject.TABLE.ordinal + 1]?.first
-        tableTileDrawables.map { res ->
-            if (res == 0) null
-            else {
-                val bmp = BitmapFactory.decodeResource(context.resources, res)
-                (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
-            }
-        }
-    }
-    val tableFallbackBmp = remember(context, state.objectColors) {
-        val bmp = BitmapFactory.decodeResource(context.resources, tableFallbackDrawable)
-        val color = state.objectColors[MurdokuObject.TABLE.ordinal + 1]?.first
-        (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
-    }
-    val textureBitmaps = remember(context) {
-        regionTextures.map { BitmapFactory.decodeResource(context.resources, it).asImageBitmap() }
     }
 
     // Mehrzellen-Objekte: Gruppen bilden, Ein-Zellen-Objekte wie bisher in der Zelle lassen.
@@ -109,85 +144,6 @@ fun MurdokuBoard(
     val visibleBackgrounds = remember(layers, visibleObjectCount) {
         layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.Background>().map { it.cell }.toSet()
     }
-    val multiBitmaps = remember(context, multiGroups, state.objectColors) {
-        multiGroups.filter { it.type != MurdokuObject.CARPET.ordinal + 1 }
-            .map { it.type }.distinct().associateWith { type ->
-            // Bett und Auto haben zwei Richtungs-Modelle als eigene PNGs:
-            // obj_bed.png horizontal (Kopfende links) / obj_bed_top.png vertikal (Kopfende oben),
-            // obj_car.png horizontal / obj_car_reverse.png vertikal (gedreht).
-            if (type == MurdokuObject.BED.ordinal + 1) {
-                val horizontalBmp = BitmapFactory.decodeResource(
-                    context.resources, R.drawable.obj_bed
-                )
-                val verticalBmp = BitmapFactory.decodeResource(
-                    context.resources, R.drawable.obj_bed_top
-                )
-                val pair = state.objectColors[type]
-                if (pair != null) {
-                    // Löcher bleiben transparent, damit das Basis-Sprite durch die _02-Ebene durchscheint.
-                    recolorSprite(horizontalBmp, pair.first).asImageBitmap() to
-                        recolorSprite(verticalBmp, pair.first).asImageBitmap()
-                } else {
-                    horizontalBmp.asImageBitmap() to verticalBmp.asImageBitmap()
-                }
-            } else if (type == MurdokuObject.CAR.ordinal + 1) {
-                val horizontalBmp = BitmapFactory.decodeResource(
-                    context.resources, R.drawable.obj_car
-                )
-                val verticalBmp = BitmapFactory.decodeResource(
-                    context.resources, R.drawable.obj_car_reverse
-                )
-                val pair = state.objectColors[type]
-                if (pair != null) {
-                    // Löcher bleiben transparent, damit das Basis-Sprite durch die _02-Ebene durchscheint.
-                    recolorSprite(horizontalBmp, pair.first).asImageBitmap() to
-                        recolorSprite(verticalBmp, pair.first).asImageBitmap()
-                } else {
-                    horizontalBmp.asImageBitmap() to verticalBmp.asImageBitmap()
-                }
-            } else {
-                val src = BitmapFactory.decodeResource(
-                    context.resources, MurdokuObject.entries[type - 1].drawableRes
-                )
-                val tinted = state.objectColors[type]?.let { (c0, _) -> recolorSprite(src, c0) } ?: src
-                tinted.asImageBitmap() to tinted.asImageBitmap()
-            }
-        }
-    }
-
-    // Zweite Ebene der Mehrzellen-Objekte (obj_bed_02/obj_bed_top_02, obj_car_02/obj_car_reverse_02):
-    // wird im Original NACH dem Basis-Sprite darüber gemalt und mit der zweiten Objektfarbe
-    // (Ebene 1, overlay) eingefärbt, ohne JSON-Farbe original. Pro Typ (horizontal, vertikal) wie das Basis-Sprite.
-    val multiBackgroundBmps = remember(context, state.objectColors) {
-        multiObjectBackgrounds.mapValues { (type, resPair) ->
-            val color = state.objectColors[type]?.second
-            val base = BitmapFactory.decodeResource(context.resources, resPair.first)
-            val top = BitmapFactory.decodeResource(context.resources, resPair.second)
-            (if (color != null) recolorSprite(base, color) else base).asImageBitmap() to
-                (if (color != null) recolorSprite(top, color) else top).asImageBitmap()
-        }
-    }
-
-    // Zweite Ebene der Ein-Zellen-Objekte (obj_plant_02/obj_shrub_02/obj_chair_02/...): wird im
-    // Original NACH dem Basis-Sprite darüber gemalt und mit der zweiten Objektfarbe (Ebene 1) eingefärbt
-    // (wie obj_bed_02 beim Bett), ohne JSON-Farbe original.
-    val objectBackgroundBmps = remember(context, state.objectColors) {
-        singleObjectBackgrounds.mapValues { (type, res) ->
-            val bmp = BitmapFactory.decodeResource(context.resources, res)
-            val color = state.objectColors[type]?.second
-            (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
-        }
-    }
-
-    // Ein-Zellen-Objekte: Bitmap mit Objekt-Farbe (nach Luminanz skaliert), sonst Original.
-    val objectBmps = remember(context, state.objectColors) {
-        state.objectColors.mapValues { (type, pair) ->
-            val src = BitmapFactory.decodeResource(
-                context.resources, MurdokuObject.entries[type - 1].drawableRes
-            )
-            recolorSprite(src, pair.first).asImageBitmap()
-        }
-    }
 
     val selectedPerson = state.values.getOrElse(state.selectedCell) { 0 }
     // selectedCell = -1 (nichts gewählt): keine Zeile/Spalte hervorheben
@@ -207,9 +163,12 @@ fun MurdokuBoard(
         }
         marked
     }
-    // X als PNG (obj_x.png), Pop-Animation pro X: beim Erscheinen federt die Größe 0 -> 1 auf.
-    val xBmp = remember(context) {
-        BitmapFactory.decodeResource(context.resources, R.drawable.obj_x).asImageBitmap()
+    // Personen mit definitiv verletztem Clue (für clueViolated in der Zelle).
+    val violatedPersons = remember(state.values, state.clues) {
+        val v = state.values.toIntArray()
+        state.clues.filter {
+            MurdokuClueEval.violated(it, v, state.size, state.regions.toIntArray(), state.victimCell, state.objects.toIntArray())
+        }.map { it.suspect }.toSet()
     }
     // Pop-Animation der X-Ebene: bei jeder Änderung der X-Menge 0 -> 1 federn.
     val xPop = remember { Animatable(0f) }
@@ -233,10 +192,14 @@ fun MurdokuBoard(
                 val x = c * cell
                 val y = r * cell
                 val region = state.regions[i]
-                val rawFloorType = state.regionFloorTypes.getOrNull(region)
-                    ?.takeIf { it >= 0 }
-                    ?: (region % textureBitmaps.size)
-                val texIndex = textureIndexForFloorType(rawFloorType).mod(textureBitmaps.size)
+                // Texturen können asynchron noch nicht geladen sein (leere Liste) –
+                // dann nur die einfarbige Fläche zeichnen, Textur folgt per Recomposition.
+                val tex = textureBitmaps.takeIf { it.isNotEmpty() }?.let { texList ->
+                    val rawFloorType = state.regionFloorTypes.getOrNull(region)
+                        ?.takeIf { it >= 0 }
+                        ?: (region % texList.size)
+                    texList.getOrNull(textureIndexForFloorType(rawFloorType).mod(texList.size))
+                }
                 // Zweifarbige Maske: deckende (helle) Maskenanteile nehmen die Textur-Musterfarbe
                 // (room_texture_color) an, transparente/dunkle Anteile zeigen die Basisfarbe
                 // (room_color_0) – immer genau 2 Farben. room_color_0/room_color_1 sind oft identisch,
@@ -255,8 +218,8 @@ fun MurdokuBoard(
                         blue = fill.blue * 0.55f
                     )
                 drawRect(edge, Offset(x, y), Size(cell, cell))
-                drawImage(
-                    textureBitmaps[texIndex],
+                if (tex != null) drawImage(
+                    tex,
                     dstOffset = IntOffset(x.toInt(), y.toInt()),
                     dstSize = IntSize(cell.toInt(), cell.toInt()),
                     colorFilter = ColorFilter.tint(fill, BlendMode.SrcIn)
@@ -371,7 +334,7 @@ fun MurdokuBoard(
                 if (g !in visibleMultiGroups) continue
                 for (i in g.cells) {
                     val frame = state.objectFrames.getOrNull(i) ?: -1
-                    val bmp = tableBmps.getOrNull(frame) ?: tableFallbackBmp
+                    val bmp = tableBmps.getOrNull(frame) ?: tableFallbackBmp ?: continue
                     val cx = (i % n) * cell
                     val cy = (i / n) * cell
                     drawImage(
@@ -438,6 +401,7 @@ fun MurdokuBoard(
                             victimPerson = state.victimPerson,
                             objectType = if (showSingleObject) state.objectAt(i) else 0,
                             isWrong = wrong && !dbg,
+                            clueViolated = !dbg && person != 0 && person in violatedPersons,
                             selectedPerson = state.selectedPerson,
                             markedForSelected = !dbg && state.isMarked(i, state.selectedPerson),
                             hasAnyMark = !dbg && state.marks.getOrElse(i) { 0 } != 0,

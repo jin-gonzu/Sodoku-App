@@ -46,7 +46,17 @@ enum class MurdokuClueType {
      * Der Verdächtige steht neben dem Objekt UND kein anderer darf neben einem
      * solchen Objekt stehen. Hinten angefügt, damit bestehende Ordinal-Werte stabil bleiben.
      */
-    ALONE_NEXT_TO_OBJECT_TYPE
+    ALONE_NEXT_TO_OBJECT_TYPE,
+    /** Steht nicht neben einem Objekt der Typen [MurdokuClue.other]/[MurdokuClue.value]. Hinten angefügt (Ordinal-Stabilität). */
+    NOT_NEXT_TO_OBJECT_TYPE,
+    /** Steht nicht in einer Ecke. Hinten angefügt (Ordinal-Stabilität). */
+    NOT_CORNER,
+    /**
+     * Disjunktion ("oder"): erfüllt, wenn mindestens eine Alternative in [MurdokuClue.alternatives]
+     * erfüllt ist; definitiv verletzt, wenn alle Alternativen verletzt sind.
+     * Hinten angefügt (Ordinal-Stabilität).
+     */
+    ANY_OF
 }
 
 @Serializable
@@ -55,5 +65,7 @@ data class MurdokuClue(
     val type: MurdokuClueType,
     val other: Int = 0,
     val value: Int = 0,
-    val value2: Int = -1
+    val value2: Int = -1,
+    /** Alternativen bei [MurdokuClueType.ANY_OF] (sonst leer). */
+    val alternatives: List<MurdokuClue> = emptyList()
 )

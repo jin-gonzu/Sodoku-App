@@ -75,6 +75,17 @@ internal fun MurdokuClue.asText(victimPerson: Int, objects: List<Int>, regionLab
         MurdokuClueType.NOT_IN_ROW_OF_VICTIM -> stringResource(R.string.murdoku_clue_not_in_row_victim, s)
         MurdokuClueType.NOT_IN_COL_OF_VICTIM -> stringResource(R.string.murdoku_clue_not_in_col_victim, s)
         MurdokuClueType.CORNER -> stringResource(R.string.murdoku_clue_corner, s)
+        MurdokuClueType.NOT_CORNER -> stringResource(R.string.murdoku_clue_not_corner, s)
         MurdokuClueType.EDGE -> stringResource(R.string.murdoku_clue_edge, s)
+        MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE -> if (value != 0) {
+            stringResource(R.string.murdoku_clue_not_next_to_object_type, s, objName(other), objName(value))
+        } else {
+            stringResource(R.string.murdoku_clue_not_next_to_object_type_one, s, objName(other))
+        }
+        MurdokuClueType.ANY_OF -> {
+            val parts = ArrayList<String>(alternatives.size)
+            for (alt in alternatives) parts.add(alt.asText(victimPerson, objects, regionLabels))
+            parts.joinToString(" oder ")
+        }
     }
 }

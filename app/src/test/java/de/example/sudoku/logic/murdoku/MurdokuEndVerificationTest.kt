@@ -70,4 +70,57 @@ class MurdokuEndVerificationTest {
         assertFalse(s.allPlaced) // Person 1 doppelt -> nicht eindeutig voll platziert
         assertFalse(s.finished)
     }
+
+    @Test
+    fun `violations liefert ALLE verletzten Clues samt Verursacher`() {
+        // p2 auf Zelle 6 (Zeile 1), p3 auf Zelle 12 (Zeile 2); beide Clues verlangen Zeile 0
+        val c2 = MurdokuClue(2, MurdokuClueType.IN_ROW, value = 0)
+        val c3 = MurdokuClue(3, MurdokuClueType.IN_ROW, value = 0)
+        val s = stateWith(listOf(c2, c3))
+        val v = s.violations()
+        assertEquals(2, v.size)
+        assertEquals(listOf(c2, c3), v.map { it.first })
+        assertEquals(listOf(2, 3), v.map { it.second })
+        assertEquals(c2 to 2, s.firstViolation())
+    }
+
+    @Test
+    fun `violations leer wenn alle Clues erfuellt`() {
+        val s = stateWith(listOf(MurdokuClue(2, MurdokuClueType.IN_ROW, value = 1)))
+        assertTrue(s.violations().isEmpty())
+        assertNull(s.firstViolation())
+    }
+
+    @Test
+    fun `ANY_OF-Clue auf State-Ebene verletzt wenn keine Alternative passt`() {
+        // p2 auf Zelle 6 (Zeile 1, Spalte 1): weder IN_ROW(0) noch IN_COL(0)
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(
+                MurdokuClue(2, MurdokuClueType.IN_ROW, value = 0),
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 0)
+            )
+        )
+        val s = stateWith(listOf(anyOf))
+        assertFalse(s.cluesHold)
+        assertFalse(s.finished)
+        assertEquals(1, s.violations().size)
+        assertEquals(2, s.violations()[0].second)
+    }
+
+    @Test
+    fun `ANY_OF-Clue auf State-Ebene erfuellt wenn eine Alternative passt`() {
+        // p2 in Zeile 1: IN_ROW(1) passt
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(
+                MurdokuClue(2, MurdokuClueType.IN_ROW, value = 1),
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 0)
+            )
+        )
+        val s = stateWith(listOf(anyOf))
+        assertTrue(s.cluesHold)
+        assertTrue(s.finished)
+        assertTrue(s.violations().isEmpty())
+    }
 }

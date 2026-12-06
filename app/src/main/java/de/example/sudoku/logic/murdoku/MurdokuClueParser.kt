@@ -8,9 +8,10 @@ import de.example.sudoku.model.MurdokuObject
  * Uebersetzt die Freitext-Clues der Level-JSONs (char_quote_en/char_subquote_en)
  * in strukturierte [MurdokuClue]s, damit sie gegen die Belegung verifiziert werden.
  *
- * Erkannte Muster (konservativ – bei Disjunktionen mit "or" wird der Satz fuer die
- * neuen Muster ganz uebersprungen, damit z. B. "in the first or in the last column"
- * nicht als einzelnes LAST_COL missverstanden wird):
+ * Erkannte Muster (konservativ – Disjunktionen mit "or" werden als ANY_OF aus den
+ * Alternativen gebaut; parst eine Alternative nicht eindeutig, bleibt der Satz
+ * reiner Anzeigetext, damit z. B. "in the first or in the last column" nicht als
+ * einzelnes LAST_COL missverstanden wird):
  * - "only person on/in/sitting … X" -> ALONE_ON_OBJECT, "not on/in/sitting … X" -> NOT_ON_OBJECT
  * - "only person beside/next to … X" -> ALONE_NEXT_TO_OBJECT_TYPE (niemand anders darf neben X stehen)
  * - "was/is [sitting] on|in a X" (Objektwort) -> ON_OBJECT, "was/is beside a X" -> NEXT_TO_OBJECT_TYPE
@@ -63,6 +64,7 @@ internal object MurdokuClueParser {
         "bear" to MurdokuObject.BEAR.ordinal + 1,
         "horse" to MurdokuObject.HORSE.ordinal + 1,
         "shark" to MurdokuObject.SHARK.ordinal + 1,
+        "rubble" to MurdokuObject.RUBBLE.ordinal + 1,
         "boat" to MurdokuObject.BOAT.ordinal + 1,
         "bus" to MurdokuObject.BUS.ordinal + 1,
         "raft" to MurdokuObject.RAFT.ordinal + 1,
@@ -89,6 +91,13 @@ internal object MurdokuClueParser {
     private val EXACT_COL = Regex("""\b(?:was|is)\s+(?:exactly\s+)?([a-z]+|\d+)\s+columns?\s+(east|west)\s+of\s+([a-z]+)\b""")
     private val SAME_KIND_AS = Regex("""\b(?:was|is)\s+(not\s+)?(?:in\s+)?the\s+same\s+(area|island|room|diagonal)\s+as\s+([a-z]+)\b""")
     private val OR = Regex("""\bor\b""")
+    private val OR_SPLIT = Regex("""\s+or\s+""")
+    private val EITHER = Regex("""\beither\b""")
+    private val NOT = Regex("""\bnot\b""")
+    private val WHITESPACE = Regex("""\s+""")
+    private val VERB = Regex("""\b(?:was|is)\b""")
+    private val NOT_BESIDE = Regex("""\b(?:was|is)\s+not\s+(?:beside|next\s+to)\s+(?:a\s+|an\s+|the\s+|some\s+)?([a-z]+(?: [a-z]+){0,2})""")
+    private val NOT_CORNER = Regex("""\b(?:was|is)\s+not\s+in\s+a\s+corner\b""")
 
     /** Ordinalwoerter -> 0-basierter Index ("fifth row" = Zeile 4). */
     private val ORDINALS = listOf(
@@ -148,11 +157,24 @@ internal object MurdokuClueParser {
             }
             .toMap()
 
-        // Satze mit "or" (Disjunktion) werden fuer die neuen Muster uebersprungen.
         for ((sentence, offset) in sentencesWithOffset(normalized)) {
-            if (OR.containsMatchIn(sentence)) continue
+            // Disjunktion ("A or B") als ANY_OF aus den Alternativen aufbauen.
+            if (OR.containsMatchIn(sentence)) {
+                parseOrSentence(sentence, suspect, roomNames, personNames)?.let {
+                    out.add(offset to it)
+                }
+                continue
+            }
             fun add(match: MatchResult, clue: MurdokuClue?) {
                 if (clue != null) out.add(offset + match.range.first to clue)
+            }
+            for (match in NOT_BESIDE.findAll(sentence)) {
+                objectTypeOf(match.groupValues[1])?.let {
+                    add(match, MurdokuClue(suspect, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = it))
+                }
+            }
+            for (match in NOT_CORNER.findAll(sentence)) {
+                add(match, MurdokuClue(suspect, MurdokuClueType.NOT_CORNER))
             }
             for (match in ON_OBJECT.findAll(sentence)) {
                 val rest = match.groupValues[1]
@@ -220,6 +242,48 @@ internal object MurdokuClueParser {
             }
         }
         return out.sortedBy { it.first }.map { it.second }.distinct()
+    }
+
+    /**
+     * Parst eine Disjunktion ("A or B [or C]") als [MurdokuClueType.ANY_OF]: jede Alternative
+     * wird mit dem normalen Satz-Parser ausgewertet. Damit z. B. "was beside a shrub or a plant"
+     * als zwei BESIDE-Alternativen gelesen wird, erhaelt jede Folge-Alternative den Praefix
+     * des Kopfes (bis zum letzten Wort bzw. bis was/is).
+     * Konservativ: parst eine Alternative nicht eindeutig (genau ein Clue), wird der ganze
+     * Satz uebersprungen und bleibt reiner Anzeigetext.
+     */
+    private fun parseOrSentence(
+        sentence: String,
+        suspect: Int,
+        roomNames: List<String>,
+        personNames: List<String>
+    ): MurdokuClue? {
+        val cleaned = sentence.replace(EITHER, " ").replace(WHITESPACE, " ").trim()
+        val parts = cleaned.split(OR_SPLIT).map { it.trim() }.filter { it.isNotBlank() }
+        if (parts.size < 2) return null
+        val head = parts[0]
+        // Negierte Disjunktion ("not in the first or in the last column") ist KEINE
+        // Oder-Verknuepfung (De Morgan) – konservativ ueberspringen.
+        if (NOT.containsMatchIn(head)) return null
+        val prefixUpToLastWord = head.substringBeforeLast(' ').trim()
+        val verb = VERB.findAll(head).lastOrNull()
+        val prefixUpToVerb = verb?.let { head.substring(0, it.range.last + 1) + " " } ?: ""
+        // "in the first or the last column": das Nomen steht nur in der letzten Alternative.
+        val tailWord = parts.last().substringAfterLast(' ').trim()
+        val alternatives = parts.mapIndexed { i, part ->
+            val candidates = if (i == 0) {
+                listOf(part, "$part $tailWord")
+            } else {
+                listOf(prefixUpToLastWord, prefixUpToVerb)
+                    .filter { it.isNotBlank() }
+                    .flatMap { prefix -> listOf("$prefix $part", "$prefix $part $tailWord") }
+            }
+            val clues = candidates
+                .firstNotNullOfOrNull { c -> parse(c, suspect, roomNames, personNames).takeIf { it.size == 1 } }
+                ?: return null
+            clues.first()
+        }
+        return MurdokuClue(suspect, MurdokuClueType.ANY_OF, alternatives = alternatives)
     }
 
     /** "fifth column" -> IN_COL(4), "top row" -> TOP_ROW, "last column" -> LAST_COL usw. */

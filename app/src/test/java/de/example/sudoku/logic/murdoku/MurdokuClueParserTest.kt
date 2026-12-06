@@ -68,9 +68,8 @@ class MurdokuClueParserTest {
         assertTrue(MurdokuClueParser.parse("He was the only person sitting in any Store.", suspect = 1).isEmpty())
         assertTrue(MurdokuClueParser.parse("He was the only person on a path tile.", suspect = 1).isEmpty())
         assertTrue(MurdokuClueParser.parse("He was in the Bathroom.", suspect = 1).isEmpty())
+        // negierte Disjunktion (De Morgan) bleibt Freitext
         assertTrue(MurdokuClueParser.parse("He was not in the first or in the last column.", suspect = 1).isEmpty())
-        assertTrue(MurdokuClueParser.parse("He was in the first or in the last column.", suspect = 1).isEmpty())
-        assertTrue(MurdokuClueParser.parse("She was in a car or in the bus.", suspect = 1).isEmpty())
         assertTrue(MurdokuClueParser.parse("He was alone with a man.", suspect = 1).isEmpty())
         assertTrue(MurdokuClueParser.parse("He was alone on a sidewalk.", suspect = 1).isEmpty())
     }
@@ -178,8 +177,19 @@ class MurdokuClueParserTest {
             listOf(MurdokuClue(1, MurdokuClueType.NOT_IN_AREA, other = 1)),
             MurdokuClueParser.parse("He was not in the desert.", suspect = 1, roomNames = rooms)
         )
-        // Disjunktion mit "or" bleibt Freitext
-        assertTrue(MurdokuClueParser.parse("She was in the kitchen or in the desert.", suspect = 1, roomNames = rooms).isEmpty())
+        // Disjunktion mit "or" wird zu ANY_OF beider Raeume
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    1, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(1, MurdokuClueType.IN_AREA, other = 0),
+                        MurdokuClue(1, MurdokuClueType.IN_AREA, other = 1)
+                    )
+                )
+            ),
+            MurdokuClueParser.parse("She was in the kitchen or in the desert.", suspect = 1, roomNames = rooms)
+        )
     }
 
     @Test
@@ -245,5 +255,155 @@ class MurdokuClueParserTest {
             ),
             clues
         )
+    }
+
+    @Test
+    fun `or-Disjunktion neben Objekttypen wird zu ANY_OF`() {
+        val shrub = MurdokuObject.SHRUB.ordinal + 1
+        val plant = MurdokuObject.PLANT.ordinal + 1
+        val clues = MurdokuClueParser.parse("She was either beside a shrub or a plant.", suspect = 5)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    5, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(5, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = shrub),
+                        MurdokuClue(5, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = plant)
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `or-Disjunktion Zeilen Spalte wird zu ANY_OF`() {
+        val clues = MurdokuClueParser.parse("She was either in the first or the last column.", suspect = 2)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    2, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(2, MurdokuClueType.FIRST_COL),
+                        MurdokuClue(2, MurdokuClueType.LAST_COL)
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `or-Disjunktion mit Raumnamen wird zu ANY_OF`() {
+        val rooms = listOf("Bedroom", "Sunroom")
+        val clues = MurdokuClueParser.parse("She was in the bedroom or in the sunroom.", suspect = 3, roomNames = rooms)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    3, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(3, MurdokuClueType.IN_AREA, other = 0),
+                        MurdokuClue(3, MurdokuClueType.IN_AREA, other = 1)
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `unklare or-Disjunktion bleibt ohne Clue`() {
+        // "not in the first or in the last column" ist KEINE Disjunktion (De Morgan) – konservativ ueberspringen.
+        val clues = MurdokuClueParser.parse("He was not in the first or in the last column.", suspect = 1)
+        assertTrue(clues.isEmpty())
+    }
+
+    @Test
+    fun `or-Disjunktion on-in mit verschiedenen Praepositionen wird zu ANY_OF`() {
+        val clues = MurdokuClueParser.parse("She was in the car or on the bed.", suspect = 2)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    2, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(2, MurdokuClueType.ON_OBJECT, other = car()),
+                        MurdokuClue(2, MurdokuClueType.ON_OBJECT, other = bed())
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `or-Disjunktion top or bottom row wird zu ANY_OF`() {
+        val clues = MurdokuClueParser.parse("She was in the top or in the bottom row.", suspect = 2)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    2, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(2, MurdokuClueType.TOP_ROW),
+                        MurdokuClue(2, MurdokuClueType.BOTTOM_ROW)
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `or-Disjunktion mit Rubble wird zu ANY_OF`() {
+        val statue = MurdokuObject.STATUE.ordinal + 1
+        val rubble = MurdokuObject.RUBBLE.ordinal + 1
+        val clues = MurdokuClueParser.parse("He was either beside a statue or some rubble.", suspect = 1)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    1, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = statue),
+                        MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = rubble)
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `dreifache or-Disjunktion wird zu ANY_OF mit drei Alternativen`() {
+        val clues = MurdokuClueParser.parse("He was in the first or second or last column.", suspect = 1)
+        assertEquals(
+            listOf(
+                MurdokuClue(
+                    1, MurdokuClueType.ANY_OF,
+                    alternatives = listOf(
+                        MurdokuClue(1, MurdokuClueType.FIRST_COL),
+                        MurdokuClue(1, MurdokuClueType.IN_COL, value = 1),
+                        MurdokuClue(1, MurdokuClueType.LAST_COL)
+                    )
+                )
+            ),
+            clues
+        )
+    }
+
+    @Test
+    fun `or-Satz mit unbekannter Alternative bleibt komplett Freitext`() {
+        assertTrue(MurdokuClueParser.parse("He was in the kitchen or on the moon.", suspect = 1, roomNames = listOf("Kitchen")).isEmpty())
+    }
+
+    @Test
+    fun `not beside a tree wird zu NOT_NEXT_TO_OBJECT_TYPE`() {
+        val tree = MurdokuObject.TREE.ordinal + 1
+        val clues = MurdokuClueParser.parse("She was not beside a tree.", suspect = 4)
+        assertEquals(listOf(MurdokuClue(4, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = tree)), clues)
+    }
+
+    @Test
+    fun `not in a corner wird zu NOT_CORNER`() {
+        val clues = MurdokuClueParser.parse("He was not in a corner.", suspect = 6)
+        assertEquals(listOf(MurdokuClue(6, MurdokuClueType.NOT_CORNER)), clues)
     }
 }

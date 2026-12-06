@@ -199,15 +199,28 @@ fun MurdokuContent(
             AlertDialog(
                 onDismissRequest = { vm.dismissClueCheck() },
                 title = {
-                    Text(
-                        stringResource(R.string.murdoku_check_clues_title),
-                        color = Color(0xFF1F1F1F),
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (!result.isError) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_crown),
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp)
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(
+                            stringResource(
+                                if (result.isError) R.string.murdoku_check_fail_title
+                                else R.string.murdoku_check_success_title
+                            ),
+                            color = Color(0xFF1F1F1F),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 },
                 text = {
                     Text(
-                        result.asString(s.victimPerson),
+                        result.asString(s.victimPerson) { nameOf(it) },
                         color = if (result.isError) Color(0xFFB3261E) else Color(0xFF444442)
                     )
                 },
@@ -252,16 +265,6 @@ fun MurdokuContent(
                     }
                 }
             }
-
-            // Meldung (z. B. Endverifikation: "Der Hinweis von X ist verletzt.") direkt unter
-            // dem Brett; theme-unabhaengige feste Farben wie der Rest der Murdoku-Ansicht.
-            Spacer(Modifier.height(6.dp))
-            Text(
-                s.message.asString(s.victimPerson),
-                color = if (s.message.isError) Color(0xFFB3261E) else Color(0xFF444442),
-                fontSize = 13.sp
-            )
-            Spacer(Modifier.height(10.dp))
 
             // Scrollbarer Mittelteil im Original-Stil: Top-Bar, Grid und Aktionsleiste
             // bleiben fixiert, Meldung + Verdächtigen-Liste scrollen dazwischen.
@@ -401,7 +404,8 @@ fun MurdokuContent(
                 }
                 OutlinedButton(
                     onClick = { runOther(vm::checkClues) },
-                    enabled = actionEnabled,
+                    // Erst prüfbar, wenn alle Personen platziert sind.
+                    enabled = !s.isLoading && s.allPlaced,
                     border = BorderStroke(1.dp, Color(0xFF1F1F1F)),
                     colors = ButtonDefaults.outlinedButtonColors(
                         contentColor = Color(0xFF1F1F1F)

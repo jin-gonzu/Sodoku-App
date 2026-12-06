@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
+import de.example.sudoku.model.MurdokuObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,36 @@ class MurdokuSolverTest {
     }
     private val victimCell = 23
     private val regions = IntArray(25) { 0 }.also { it[16] = 1; it[23] = 1 }
+
+    @Test
+    fun `ANY_OF-Clue schraenkt Loesungen auf die Alternativen ein`() {
+        val givens = IntArray(25).also { it[victimCell] = 5 }
+        // p2 darf nur in Spalte 0 oder Spalte 4 stehen
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 0),
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 4)
+            )
+        )
+        val solver = MurdokuSolver(size, regions, victimCell, givens, listOf(anyOf))
+        val found = solver.findSolutions(200)
+        assertTrue(found.isNotEmpty())
+        assertTrue(found.all { it.indexOf(2) % 5 in listOf(0, 4) })
+    }
+
+    @Test
+    fun `NOT_NEXT_TO_OBJECT_TYPE-Clue wird vom Solver respektiert`() {
+        val givens = IntArray(25).also { it[victimCell] = 5 }
+        // Baum auf Zelle 0: p2 darf nicht auf Zelle 1 oder 5 stehen
+        val tree = MurdokuObject.TREE.ordinal + 1
+        val objects = IntArray(25).also { it[0] = tree }
+        val clue = MurdokuClue(2, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = tree)
+        val solver = MurdokuSolver(size, regions, victimCell, givens, listOf(clue), objects, emptySet())
+        val found = solver.findSolutions(200)
+        assertTrue(found.isNotEmpty())
+        assertTrue(found.all { it.indexOf(2) !in listOf(1, 5) })
+    }
 
     @Test
     fun `alle Vorgaben given, genau eine Loesung`() {

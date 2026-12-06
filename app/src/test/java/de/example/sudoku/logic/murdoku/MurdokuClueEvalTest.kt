@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -200,5 +201,70 @@ class MurdokuClueEvalTest {
         assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = 0, value = 1, value2 = 3), solution, size, regions, victimCell, objects))
         // Gebiet 1 hat nur Objekt Typ 2
         assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = 1, value = 1, value2 = 1), solution, size, regions, victimCell, objects))
+    }
+
+    @Test
+    fun `NOT_CORNER holds an Nicht-Ecke und violated in Ecke`() {
+        // p1 auf Zelle 0 (Ecke), p2 auf Zelle 7 (innen)
+        assertTrue(violated(MurdokuClue(1, MurdokuClueType.NOT_CORNER)))
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.NOT_CORNER)))
+        assertTrue(holds(MurdokuClue(2, MurdokuClueType.NOT_CORNER)))
+        assertFalse(violated(MurdokuClue(2, MurdokuClueType.NOT_CORNER)))
+    }
+
+    @Test
+    fun `ANY_OF mit leerer Alternativenliste ist weder erfuellt noch verletzt`() {
+        val anyOf = MurdokuClue(2, MurdokuClueType.ANY_OF, alternatives = emptyList())
+        assertFalse(holds(anyOf))
+        assertFalse(violated(anyOf))
+    }
+
+    @Test
+    fun `ANY_OF partiell erfuellt - eine Alternative verletzt reicht nicht`() {
+        // p2 steht in Zeile 1, Spalte 2: Alternative IN_ROW(1) erfuellt, IN_COL(0) verletzt
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(
+                MurdokuClue(2, MurdokuClueType.IN_ROW, value = 1),
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 0)
+            )
+        )
+        assertTrue(holds(anyOf))
+        assertFalse(violated(anyOf))
+    }
+
+    @Test
+    fun `ANY_OF violated wenn alle Alternativen verletzt - p2 in Zeile 1, Spalte 2`() {
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(
+                MurdokuClue(2, MurdokuClueType.IN_ROW, value = 0),
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 0)
+            )
+        )
+        assertFalse(holds(anyOf))
+        assertTrue(violated(anyOf))
+    }
+
+    @Test
+    fun `ANY_OF violated nicht wenn Verdächtiger nicht platziert`() {
+        val empty = IntArray(25) { 0 }
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(
+                MurdokuClue(2, MurdokuClueType.IN_ROW, value = 0),
+                MurdokuClue(2, MurdokuClueType.IN_COL, value = 0)
+            )
+        )
+        assertFalse(MurdokuClueEval.violated(anyOf, empty, size, regions, victimCell))
+    }
+
+    @Test
+    fun `offender von ANY_OF ist der Verdächtige selbst`() {
+        val anyOf = MurdokuClue(
+            2, MurdokuClueType.ANY_OF,
+            alternatives = listOf(MurdokuClue(2, MurdokuClueType.IN_ROW, value = 0))
+        )
+        assertEquals(2, MurdokuClueEval.offender(anyOf, solution, size, regions))
     }
 }

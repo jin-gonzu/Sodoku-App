@@ -339,14 +339,15 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(message = message, activeHint = null)
     }
 
-    /** "Hinweise prüfen": öffnet den Dialog mit OK oder dem verletzten Clue samt Verursacher. */
+    /** "Hinweise prüfen": öffnet den Dialog mit OK oder dem verletzten Clue samt Verursacher. Nur möglich, wenn alle Personen platziert sind. */
     fun checkClues() {
         val s = _state.value
-        if (s.isLoading || s.size == 0) return
+        if (s.isLoading || s.size == 0 || !s.allPlaced) return
         _clueCheck.value = when {
             s.conflicts.isNotEmpty() -> MurdokuMessage.CheckConflict
-            else -> s.firstViolation()?.let { (_, offender) -> MurdokuMessage.CheckClue(offender) }
-                ?: MurdokuMessage.CheckOk
+            else -> s.violations().map { (_, offender) -> offender }.distinct().let { offenders ->
+                if (offenders.isEmpty()) MurdokuMessage.CheckOk else MurdokuMessage.CheckViolations(offenders)
+            }
         }
     }
 

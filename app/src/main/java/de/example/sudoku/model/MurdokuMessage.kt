@@ -28,4 +28,6 @@ sealed interface MurdokuMessage {
     data object WrongPerson : MurdokuMessage { override val isError: Boolean = true }
     data object CheckConflict : MurdokuMessage { override val isError: Boolean = true }
     data class CheckClue(val person: Int) : MurdokuMessage { override val isError: Boolean = true }
+    /** Alle verletzten Hinweise auf einmal (Prüf-Dialog listet jeden Verursacher). */
+    data class CheckViolations(val persons: List<Int>) : MurdokuMessage { override val isError: Boolean = true }
 }

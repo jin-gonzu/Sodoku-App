@@ -14,7 +14,7 @@ import org.junit.Test
  * Clue "einzige Person neben einer Pflanze" (ALONE_NEXT_TO_OBJECT_TYPE):
  * Der Verdächtige muss neben dem Objekt-Typ stehen UND kein anderer darf neben
  * einem solchen Objekt stehen. Steht eine andere Person (z. B. B im Garten) neben
- * der Pflanze, ist der Clue definitiv verletzt - Verursacher ist diese andere Person.
+ * der Pflanze, ist der Clue definitiv verletzt - gemeldet wird der Verdächtige des Clues.
  */
 class MurdokuAloneNextToObjectTest {
 
@@ -46,13 +46,13 @@ class MurdokuAloneNextToObjectTest {
     }
 
     @Test
-    fun `violated wenn eine andere Person neben der Pflanze steht - Verursacher ist die andere Person`() {
+    fun `violated wenn eine andere Person neben der Pflanze steht - gemeldet wird der Verdächtige`() {
         // A (1) neben der Pflanze auf Zelle 1, B (2) ebenfalls neben der Pflanze auf Zelle 5
         val values = IntArray(cells) { 0 }.also { it[1] = 1; it[5] = 2; it[8] = 3 }
         val clue = onlyBesidePlant(1)
         assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects))
         assertFalse(MurdokuClueEval.holds(clue, values, size, regions, -1, objects))
-        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects))
+        assertEquals(1, MurdokuClueEval.offender(clue, values, size, regions, objects))
     }
 
     @Test
@@ -60,7 +60,7 @@ class MurdokuAloneNextToObjectTest {
         val values = IntArray(cells) { 0 }.also { it[5] = 2; it[8] = 3 }
         val clue = onlyBesidePlant(1)
         assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects))
-        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects))
+        assertEquals(1, MurdokuClueEval.offender(clue, values, size, regions, objects))
     }
 
     @Test
@@ -87,12 +87,12 @@ class MurdokuAloneNextToObjectTest {
     }
 
     @Test
-    fun `ALONE_ON_OBJECT - Verursacher ist die andere Person auf dem Teppich`() {
+    fun `ALONE_ON_OBJECT - gemeldet wird der Verdächtige`() {
         // A (1) und B (2) stehen beide auf Teppich-Zellen (0 und 1)
         val values = IntArray(cells) { 0 }.also { it[0] = 1; it[1] = 2; it[8] = 3 }
         val clue = MurdokuClue(1, MurdokuClueType.ALONE_ON_OBJECT, other = carpet)
         assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects))
-        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects))
+        assertEquals(1, MurdokuClueEval.offender(clue, values, size, regions, objects))
     }
 
     @Test
@@ -106,7 +106,7 @@ class MurdokuAloneNextToObjectTest {
         assertTrue(MurdokuClueEval.holds(clue, values, size, regionsOther, -1, objects))
         // dieselbe Belegung in einer Region -> B zählt als neben der Pflanze
         assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects))
-        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects))
+        assertEquals(1, MurdokuClueEval.offender(clue, values, size, regions, objects))
     }
 
     @Test
@@ -118,7 +118,7 @@ class MurdokuAloneNextToObjectTest {
         // A (1) neben Pflanze auf Zelle 1, B (2) neben Strauch auf Zelle 7, C (3) auf Zelle 0 (nirgends neben)
         val values = IntArray(cells) { 0 }.also { it[1] = 1; it[7] = 2; it[0] = 3 }
         assertTrue(MurdokuClueEval.violated(clue, values, size, regions, -1, objects2))
-        assertEquals(2, MurdokuClueEval.offender(clue, values, size, regions, objects2))
+        assertEquals(1, MurdokuClueEval.offender(clue, values, size, regions, objects2))
         // B und C nicht neben Strauch/Pflanze -> alles ok
         val ok = IntArray(cells) { 0 }.also { it[1] = 1; it[2] = 2; it[6] = 3 }
         assertFalse(MurdokuClueEval.violated(clue, ok, size, regions, -1, objects2))
@@ -148,7 +148,7 @@ class MurdokuAloneNextToObjectTest {
     )
 
     @Test
-    fun `Endverifikation - B steht neben der Pflanze im Garten - B wird als falsch gemeldet`() {
+    fun `Endverifikation - B steht neben der Pflanze im Garten - A wird als falsch gemeldet`() {
         // Opfer (3) auf Zelle 8, A (1) neben Pflanze auf Zelle 1, B (2) neben Pflanze auf Zelle 5
         val placed = IntArray(cells) { 0 }.also { it[8] = 3; it[1] = 1; it[5] = 2 }
         val s = stateWith(placed, listOf(onlyBesidePlant(1)))
@@ -157,7 +157,7 @@ class MurdokuAloneNextToObjectTest {
         val (clue, offender) = s.firstViolation()!!
         assertEquals(1, clue.suspect)
         assertEquals(MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, clue.type)
-        assertEquals(2, offender)
+        assertEquals(1, offender)
     }
 
     @Test
