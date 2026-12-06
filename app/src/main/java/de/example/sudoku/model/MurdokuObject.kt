@@ -117,5 +117,8 @@ enum class MurdokuObject(
     TEE(R.string.murdoku_obj_tee, R.drawable.obj_tee, true, 1, 1),
     TOMBSTONE(R.string.murdoku_obj_tombstone, R.drawable.obj_tombstone, false, 1, 1),
     TRASHCAN(R.string.murdoku_obj_trashcan, R.drawable.obj_trashcan, false, 1, 1),
-    WINDOW(R.string.murdoku_obj_window, R.drawable.obj_window, false, 1, 1)
+    WINDOW(R.string.murdoku_obj_window, R.drawable.obj_window, false, 1, 1),
+    // Bett in der anderen Ausrichtung (Sprite-ID 7 im Original-Katalog): immer obj_bed_top
+    // ("nach unten" gemalt). Hinten angefügt, damit bestehende Ordinal-Werte stabil bleiben.
+    BED_TOP(R.string.murdoku_obj_bed, R.drawable.obj_bed_top, true, 2, 2)
 }

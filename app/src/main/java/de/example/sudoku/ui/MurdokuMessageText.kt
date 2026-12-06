@@ -26,11 +26,16 @@ fun MurdokuMessage.asString(
     is MurdokuMessage.NoteRemoved -> stringResource(R.string.murdoku_msg_note_removed, personName(person))
     MurdokuMessage.CheckOk -> stringResource(R.string.murdoku_msg_check_ok)
     MurdokuMessage.CheckConflict -> stringResource(R.string.murdoku_msg_check_conflict)
-    is MurdokuMessage.CheckClue -> stringResource(R.string.murdoku_msg_check_clue, personName(person))
+    is MurdokuMessage.CheckClue -> stringResource(R.string.murdoku_msg_check_violations, personName(person))
     is MurdokuMessage.CheckViolations -> {
-        val lines = ArrayList<String>(persons.size)
-        for (person in persons) lines.add(stringResource(R.string.murdoku_msg_check_clue, personName(person)))
-        lines.joinToString("\n")
+        // Ein Satz mit allen betroffenen Personen: „Aylin“, „Aylin und Ben“, „Aylin, Ben und Clara“
+        val names = persons.map { personName(it) }
+        val list = when (names.size) {
+            1 -> names[0]
+            2 -> names.joinToString(" und ")
+            else -> names.dropLast(1).joinToString(", ") + " und " + names.last()
+        }
+        stringResource(R.string.murdoku_msg_check_violations, list)
     }
     MurdokuMessage.ResetDone -> stringResource(R.string.murdoku_msg_reset)
     MurdokuMessage.UndoDone -> stringResource(R.string.msg_undo_done)

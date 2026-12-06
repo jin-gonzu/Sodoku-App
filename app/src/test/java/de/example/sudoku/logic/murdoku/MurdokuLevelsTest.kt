@@ -75,11 +75,11 @@ class MurdokuLevelsTest {
 
     @Test
     fun `Freezing Rain - Sprite-IDs 7 10 34 fallen nicht auf BOX zurueck`() {
-        // offizieller Katalog: 7 = Bett (obj_bed_top), 10 = Baum, 34 = Pfütze (Ölspur)
+        // offizieller Katalog: 7 = Bett andere Ausrichtung (BED_TOP, obj_bed_top), 10 = Baum, 34 = Pfütze (Ölspur)
         val freezing = MurdokuLevelJson.parse(
             File("src/main/assets/levels/medium/puzzle-freezing-rain-medium.json").readText()
         )
-        val bed = MurdokuObject.BED.ordinal + 1
+        val bed = MurdokuObject.BED_TOP.ordinal + 1
         val tree = MurdokuObject.TREE.ordinal + 1
         val oil = MurdokuObject.OIL.ordinal + 1
         val box = MurdokuObject.BOX.ordinal + 1

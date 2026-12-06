@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import de.example.sudoku.R
-import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +53,8 @@ fun MurdokuBoard(
     onLongSelect: ((Int) -> Unit)? = null,
     regionLabels: List<String> = emptyList(),
     debugStep: Int = -1,
+    /** Personen mit verletztem Hinweis laut letzter "Hinweise prüfen"-Prüfung (Ring-Markierung). */
+    violatedPersons: Set<Int> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val colors = MurdokuPalette
@@ -98,6 +99,11 @@ fun MurdokuBoard(
                     if (type == MurdokuObject.BED.ordinal + 1) {
                         val c = s.objectColors[type]?.first
                         SpriteCache.load(context, R.drawable.obj_bed, c) to
+                            SpriteCache.load(context, R.drawable.obj_bed_top, c)
+                    } else if (type == MurdokuObject.BED_TOP.ordinal + 1) {
+                        // Bett "nach unten": beide Orientierungen nutzen obj_bed_top
+                        val c = s.objectColors[type]?.first
+                        SpriteCache.load(context, R.drawable.obj_bed_top, c) to
                             SpriteCache.load(context, R.drawable.obj_bed_top, c)
                     } else if (type == MurdokuObject.CAR.ordinal + 1) {
                         val c = s.objectColors[type]?.first
@@ -162,13 +168,6 @@ fun MurdokuBoard(
             }
         }
         marked
-    }
-    // Personen mit definitiv verletztem Clue (für clueViolated in der Zelle).
-    val violatedPersons = remember(state.values, state.clues) {
-        val v = state.values.toIntArray()
-        state.clues.filter {
-            MurdokuClueEval.violated(it, v, state.size, state.regions.toIntArray(), state.victimCell, state.objects.toIntArray())
-        }.map { it.suspect }.toSet()
     }
     // Pop-Animation der X-Ebene: bei jeder Änderung der X-Menge 0 -> 1 federn.
     val xPop = remember { Animatable(0f) }

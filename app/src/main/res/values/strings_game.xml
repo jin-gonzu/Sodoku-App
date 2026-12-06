@@ -122,7 +122,7 @@
     <string name="murdoku_msg_note_removed">Notiz für %1$s entfernt.</string>
     <string name="murdoku_msg_check_ok">Alles konsistent – keine Regelverstöße gefunden.</string>
     <string name="murdoku_msg_check_conflict">Regelverstoß: zwei Personen in derselben Zeile oder Spalte.</string>
-    <string name="murdoku_msg_check_clue">Ups! Der Hinweis von %1$s stimmt gerade nicht.</string>
+    <string name="murdoku_msg_check_violations">Ups – die Hinweise von %1$s stimmen noch nicht!</string>
     <string name="murdoku_msg_reset">Spielstand zurückgesetzt.</string>
     <string name="murdoku_msg_solved">Fall gelöst! Alle Personen platziert – der Täter ist überführt.</string>
     <string name="murdoku_win_title">Fall gelöst!</string>

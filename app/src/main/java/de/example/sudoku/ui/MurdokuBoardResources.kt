@@ -216,6 +216,7 @@ internal val singleObjectBackgrounds = mapOf(
  */
 internal val multiObjectBackgrounds = mapOf(
     MurdokuObject.BED.ordinal + 1 to (R.drawable.obj_bed_02 to R.drawable.obj_bed_top_02),
+    MurdokuObject.BED_TOP.ordinal + 1 to (R.drawable.obj_bed_top_02 to R.drawable.obj_bed_top_02),
     MurdokuObject.CAR.ordinal + 1 to (R.drawable.obj_car_02 to R.drawable.obj_car_reverse_02)
 )
 
@@ -250,11 +251,30 @@ internal val regionTextures = listOf(
 private val floorTypeToTextureIndex = mapOf(
     0 to regionTextures.indexOf(R.drawable.texture_floor_woodentile),
     1 to regionTextures.indexOf(R.drawable.texture_floor_squaretile),
-    6 to regionTextures.indexOf(R.drawable.texture_floor_limestone),   // Driveway (gepflastert)
-    9 to regionTextures.indexOf(R.drawable.texture_floor_minitiles),   // Bathroom (kleine Fliesen)
-    10 to regionTextures.indexOf(R.drawable.texture_floor_grass),
-    16 to regionTextures.indexOf(R.drawable.texture_floor_smalltiles), // Kitchen / Waiting Area
-    18 to regionTextures.indexOf(R.drawable.texture_floor_bigwood)      // Car Repair: room_texture_0 = 18 -> bigwood
+    2 to regionTextures.indexOf(R.drawable.texture_floor_rocks),        // Path / Canyon / Cliffs / Wine Cellar
+    3 to regionTextures.indexOf(R.drawable.texture_floor_woodentile_scrap), // General Store / Shack / Stockroom
+    4 to regionTextures.indexOf(R.drawable.texture_floor_diamond),       // Dining Room / Cafe / Restroom / Study
+    5 to regionTextures.indexOf(R.drawable.texture_floor_bigdiamond),    // Lobby / Vault / Exposition
+    6 to regionTextures.indexOf(R.drawable.texture_floor_limestone),     // Driveway / Street / Garage (gepflastert)
+    7 to regionTextures.indexOf(R.drawable.texture_floor_grass_tall),    // Zelte (Tent A/B/C)
+    8 to regionTextures.indexOf(R.drawable.texture_floor_brick_large),   // Sidewalk / Washroom / Secret Stairs
+    9 to regionTextures.indexOf(R.drawable.texture_floor_minitiles),     // Bathroom (kleine Fliesen)
+    10 to regionTextures.indexOf(R.drawable.texture_floor_grass),        // Woods / Yard / Park
+    11 to regionTextures.indexOf(R.drawable.texture_floor_sand),         // Sand / Beach / Desert
+    12 to regionTextures.indexOf(R.drawable.texture_floor_water),        // Pools (z. B. Neighbour Dispute: room_texture 12, Farbe #dcf8fe)
+    14 to regionTextures.indexOf(R.drawable.texture_floor_sand),         // Horse Track / Driveway / Cafeteria
+    15 to regionTextures.indexOf(R.drawable.texture_floor_rich),         // Front Desk / Kitchen (Teppichboden)
+    16 to regionTextures.indexOf(R.drawable.texture_floor_smalltiles),   // Kitchen / Waiting Area / Checkout
+    17 to regionTextures.indexOf(R.drawable.texture_floor_rich),         // Safe Room (Vorbereitungsraum, Teppich)
+    18 to regionTextures.indexOf(R.drawable.texture_floor_bigwood),      // Car Repair: room_texture_0 = 18 -> bigwood
+    20 to regionTextures.indexOf(R.drawable.texture_floor_rich),         // Romcom Set (Bühnenboden)
+    19 to regionTextures.indexOf(R.drawable.texture_floor_sand),         // North/South Shore / Clearing am Wasser
+    21 to regionTextures.indexOf(R.drawable.texture_floor_brick_large),  // Sidewalk / Gazebo / Fort / Porch
+    22 to regionTextures.indexOf(R.drawable.texture_floor_limestone),    // Sidewalk (Bürgersteig)
+    24 to regionTextures.indexOf(R.drawable.texture_floor_limestone),    // Loading Dock (Beton)
+    25 to regionTextures.indexOf(R.drawable.texture_floor_smalltiles),   // Underground Lab (Fliesen)
+    28 to regionTextures.indexOf(R.drawable.texture_floor_brick_large),  // Rua D/E / Bus Stop / Cubicles (Straße)
+    29 to regionTextures.indexOf(R.drawable.texture_floor_smalltiles)    // Kitchen (Fliesen)
 )
 
 internal fun textureIndexForFloorType(floorType: Int): Int =

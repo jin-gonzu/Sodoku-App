@@ -76,6 +76,7 @@ fun MurdokuContent(
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
     val clueCheck by vm.clueCheck.collectAsStateWithLifecycle()
+    val clueCheckPersons by vm.clueCheckPersons.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val personNames = stringArrayResource(R.array.murdoku_names)
     val areaNames = stringArrayResource(R.array.murdoku_area_names)
@@ -254,7 +255,8 @@ fun MurdokuContent(
                     },
                     // LongPress (Figur platzieren) nur im Platzier-Modus
                     onLongSelect = if (tool == MurdokuTool.PLACE) vm::onCellLongPress else null,
-                    regionLabels = regionLabels
+                    regionLabels = regionLabels,
+                    violatedPersons = clueCheckPersons
                 )
                 if (s.isLoading) {
                     Box(

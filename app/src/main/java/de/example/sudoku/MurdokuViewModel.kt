@@ -64,6 +64,10 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     private val _clueCheck = MutableStateFlow<MurdokuMessage?>(null)
     val clueCheck: StateFlow<MurdokuMessage?> = _clueCheck.asStateFlow()
 
+    /** Personen mit verletztem Hinweis laut letzter "Hinweise prüfen"-Prüfung (Ring auf dem Board). Leer, bis geprüft wurde. */
+    private val _clueCheckPersons = MutableStateFlow<Set<Int>>(emptySet())
+    val clueCheckPersons: StateFlow<Set<Int>> = _clueCheckPersons.asStateFlow()
+
     private val undoStack = ArrayDeque<MurdokuSnapshot>()
     private var loaded = false
     private var generationJob: Job? = null
@@ -107,6 +111,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         }
         undoStack.clear()
         _elapsed.value = 0
+        _clueCheckPersons.value = emptySet()
         val state = level.toState()
         updateStats(statKey(GameMode.MURDOKU, state.difficulty)) { it.copy(played = it.played + 1) }
         _state.value = state
@@ -115,6 +120,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
 
     private fun startNewGame(difficulty: Difficulty) {
         generationJob?.cancel()
+        _clueCheckPersons.value = emptySet()
         val previous = _state.value
         // Ein angefangener, aber abgebrochener Fall beendet die Serie.
         if (!previous.isLoading && !previous.finished && previous.size > 0 && previous.values != previous.givens) {
@@ -247,6 +253,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     private fun placeAt(i: Int, person: Int) {
         val s = _state.value
         if (!s.canEdit(i) || s.values[i] == person) return
+        _clueCheckPersons.value = emptySet()
         // Eine als Vorgabe platzierte Person darf nicht verschoben werden.
         val oldCell = s.values.indexOf(person)
         if (oldCell >= 0 && s.givens.getOrElse(oldCell) { 0 } != 0) {
@@ -292,6 +299,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     private fun removeAt(i: Int) {
         val s = _state.value
         if (!s.canEdit(i) || s.values[i] == 0) return
+        _clueCheckPersons.value = emptySet()
         pushUndo(s)
         _state.value = s.copy(
             values = s.values.toMutableList().also { it[i] = 0 },
@@ -309,6 +317,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     fun reset() {
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
+        _clueCheckPersons.value = emptySet()
         if (s.values == s.givens && s.marks.all { it == 0 } && s.notes.all { it == 0 }) {
             _state.value = s.copy(message = MurdokuMessage.ResetDone)
             return
@@ -339,15 +348,15 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
         _state.value = s.copy(message = message, activeHint = null)
     }
 
-    /** "Hinweise prüfen": öffnet den Dialog mit OK oder dem verletzten Clue samt Verursacher. Nur möglich, wenn alle Personen platziert sind. */
+    /** "Hinweise prüfen": öffnet den Dialog mit OK oder den verletzten Clues. Nur möglich, wenn alle Personen platziert sind. */
     fun checkClues() {
         val s = _state.value
         if (s.isLoading || s.size == 0 || !s.allPlaced) return
+        val offenders = s.violations().map { (_, offender) -> offender }.distinct()
+        _clueCheckPersons.value = offenders.toSet()
         _clueCheck.value = when {
             s.conflicts.isNotEmpty() -> MurdokuMessage.CheckConflict
-            else -> s.violations().map { (_, offender) -> offender }.distinct().let { offenders ->
-                if (offenders.isEmpty()) MurdokuMessage.CheckOk else MurdokuMessage.CheckViolations(offenders)
-            }
+            else -> if (offenders.isEmpty()) MurdokuMessage.CheckOk else MurdokuMessage.CheckViolations(offenders)
         }
     }
 
@@ -360,6 +369,7 @@ class MurdokuViewModel(private val repository: GameRepository) : ViewModel() {
     fun undo() {
         val s = _state.value
         if (s.isLoading || s.finished) return
+        _clueCheckPersons.value = emptySet()
         val snapshot = undoStack.removeLastOrNull()
         if (snapshot == null) {
             _state.value = s.copy(message = MurdokuMessage.NothingToUndo)

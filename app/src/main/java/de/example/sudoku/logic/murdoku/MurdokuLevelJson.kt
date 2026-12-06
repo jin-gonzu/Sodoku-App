@@ -57,7 +57,7 @@ object MurdokuLevelJson {
         3 to MurdokuObject.TV,
         4 to MurdokuObject.TABLE,
         6 to MurdokuObject.BED,
-        7 to MurdokuObject.BED,   // Bett andere Ausrichtung (obj_bed_top)
+        7 to MurdokuObject.BED_TOP, // Bett andere Ausrichtung (obj_bed_top, "nach unten")
         10 to MurdokuObject.TREE,
         13 to MurdokuObject.SHELF,
         21 to MurdokuObject.CAR,  // Auto (obj_car)
@@ -233,7 +233,7 @@ object MurdokuLevelJson {
         // 2 Zellen – Ankerzelle + eine Nachbarzelle, horizontal nach rechts, hilfsweise vertikal
         // nach unten. Die belegte zweite Zelle darf nicht selbst zum Anker werden, sonst spreizt
         // das Objekt über alle freien Zellen der Zeile.
-        val twoCellTypes = setOf(MurdokuObject.BED.ordinal + 1, MurdokuObject.CAR.ordinal + 1)
+        val twoCellTypes = setOf(MurdokuObject.BED.ordinal + 1, MurdokuObject.BED_TOP.ordinal + 1, MurdokuObject.CAR.ordinal + 1)
         val covered = BooleanArray(cells)
         for (i in objects.indices) {
             if (objects[i] !in twoCellTypes || covered[i]) continue
