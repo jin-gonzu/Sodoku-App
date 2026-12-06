@@ -351,4 +351,8 @@ class MurdokuGeneratorTest {
         }
         assertTrue(de.example.sudoku.logic.murdoku.generator.MurdokuThemes.ALL.size >= 15)
     }
+
+
+
+
 }
