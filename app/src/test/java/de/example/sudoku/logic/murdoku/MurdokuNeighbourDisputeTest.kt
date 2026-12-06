@@ -50,4 +50,18 @@ class MurdokuNeighbourDisputeTest {
         assertEquals(R.drawable.obj_bed_top, MurdokuObject.BED_TOP.drawableRes)
         assertTrue(MurdokuObject.BED_TOP.walkable)
     }
+
+    @Test
+    fun `BED_TOP-Bett geht von der Ankerzelle nach UNTEN ueber 2 Zellen`() {
+        val state = level.toState()
+        val n = state.size
+        val bedTop = MurdokuObject.BED_TOP.ordinal + 1
+        val group = murdokuMultiGroups(state).first { it.type == bedTop }
+        assertEquals(2, group.cells.size)
+        // vertikal: 2 Zeilen, 1 Spalte -> Anker + Zelle darunter
+        assertEquals(2, group.rows(n).count())
+        assertEquals(1, group.cols(n).count())
+        val anchor = group.cells.min()
+        assertEquals(anchor + n, group.cells.max())
+    }
 }

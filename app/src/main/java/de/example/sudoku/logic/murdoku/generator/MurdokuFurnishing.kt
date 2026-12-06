@@ -42,6 +42,27 @@ internal object MurdokuFurnishing {
         return pool.filter { it.maxCells == 1 }
     }
 
+    /** floor_type 10 = Gras, 7 = hohes Gras, 12 = Wasser, 21 = Ziegel (siehe MurdokuBoardResources). */
+    const val FLOOR_GRASS = 10
+    const val FLOOR_GRASS_TALL = 7
+    const val FLOOR_WATER = 12
+    const val FLOOR_BRICK = 21
+
+    /**
+     * Boden-Textur für ein Gebiet nach seinem Raumnamen: Garten/Front Yard → Gras,
+     * Terrasse/Balkon/Porch → kein Gras (Ziegel), Bad → Wasser.
+     * Alle anderen → zyklisch aus dem Farbkonzept ([schemeFloors]).
+     */
+    fun floorForArea(areaNameIndex: Int, schemeFloors: List<Int>, region: Int): Int {
+        val name = AREA_NAMES.getOrElse(areaNameIndex) { "" }
+        return when (name) {
+            "Garten", "Front Yard" -> FLOOR_GRASS
+            "Terrasse", "Balkon", "Porch" -> FLOOR_BRICK
+            "Bad" -> FLOOR_WATER
+            else -> if (schemeFloors.isEmpty()) 0 else schemeFloors[region % schemeFloors.size]
+        }
+    }
+
     /**
      * Platziert Objekte auf dem Brett. [solutionCells] (Personen-Zellen der Lösung) meiden
      * nicht begehbare Objekte; begehbare Objekte dürfen auch dort stehen.

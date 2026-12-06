@@ -230,8 +230,9 @@ object MurdokuLevelJson {
         }
 
         // 2-Zellen-Objekte mit Anker-Sprite (Bett = Sprite 6, Auto = Sprite 22): immer genau
-        // 2 Zellen – Ankerzelle + eine Nachbarzelle, horizontal nach rechts, hilfsweise vertikal
-        // nach unten. Die belegte zweite Zelle darf nicht selbst zum Anker werden, sonst spreizt
+        // 2 Zellen – Ankerzelle + eine Nachbarzelle. BED_TOP (Sprite 7, obj_bed_top) immer
+        // vertikal nach UNTEN, sonst horizontal nach rechts, hilfsweise die andere Richtung.
+        // Die belegte zweite Zelle darf nicht selbst zum Anker werden, sonst spreizt
         // das Objekt über alle freien Zellen der Zeile.
         val twoCellTypes = setOf(MurdokuObject.BED.ordinal + 1, MurdokuObject.BED_TOP.ordinal + 1, MurdokuObject.CAR.ordinal + 1)
         val covered = BooleanArray(cells)
@@ -240,6 +241,7 @@ object MurdokuLevelJson {
             val r = i / size
             val c = i % size
             val second = when {
+                objects[i] == MurdokuObject.BED_TOP.ordinal + 1 && r < size - 1 && objects[i + size] == 0 -> i + size
                 c < size - 1 && objects[i + 1] == 0 -> i + 1
                 r < size - 1 && objects[i + size] == 0 -> i + size
                 else -> -1

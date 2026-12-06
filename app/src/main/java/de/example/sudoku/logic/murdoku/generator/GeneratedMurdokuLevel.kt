@@ -51,7 +51,10 @@ data class GeneratedMurdokuLevel(
         generated = true,
         generatedSeed = seed,
         difficulty = difficulty,
-        regionFloorTypes = scheme.floorsFor(regionCount),
+        // Boden-Textur folgt dem Raumnamen (Garten → Gras, Terrasse → kein Gras, Bad → Wasser)
+        regionFloorTypes = List(regionCount) { r ->
+            MurdokuFurnishing.floorForArea(regionNames.getOrElse(r) { -1 }, scheme.floorTypes, r)
+        },
         regionFillColors = scheme.fillsFor(regionCount),
         regionEdgeColors = scheme.edgesFor(regionCount),
         regionTextureColors = scheme.texturesFor(regionCount),

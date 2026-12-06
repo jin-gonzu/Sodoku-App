@@ -356,7 +356,7 @@ fun MurdokuBoard(
                 val y0 = rowRange.first * cell
                 val w = (colRange.last - colRange.first + 1) * cell
                 val h = (rowRange.last - rowRange.first + 1) * cell
-                val vertical = (rowRange.count()) > (colRange.count())
+                val vertical = (rowRange.count()) > (colRange.count()) || g.type == MurdokuObject.BED_TOP.ordinal + 1
                 val inset = 0.05f
                 val dstOffset = IntOffset((x0 + w * inset).toInt(), (y0 + h * inset).toInt())
                 val dstSize = IntSize((w * (1 - 2 * inset)).toInt(), (h * (1 - 2 * inset)).toInt())

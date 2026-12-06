@@ -96,8 +96,8 @@ internal object MurdokuGenerator {
         val victimPerson = victimOf(size)
         val suspects = (1 until size).toList()
 
-        // 1. Layout + Lösung (Gebiete mindestens 3 Zellen groß, siehe MurdokuBoardGen)
-        val roomCount = kotlin.math.max(3, kotlin.math.round(suspects.size * 0.7).toInt())
+        // 1. Layout + Lösung (mindestens 4 Gebiete, jedes mindestens 3 Zellen, siehe MurdokuBoardGen)
+        val roomCount = kotlin.math.max(4, kotlin.math.round(suspects.size * 0.7).toInt())
             .coerceAtMost(size * size / 3)
         val regions = MurdokuBoardGen.generateRegions(size, roomCount, rng)
         val regionNames = List(regions.max() + 1) { rng.nextInt(AREA_NAME_COUNT) }
@@ -177,6 +177,9 @@ internal object MurdokuGenerator {
         var current = clues
         for (clue in order) {
             if (System.currentTimeMillis() > deadlineMs) return null // Budget erschöpft
+            // Jeder Verdächtige braucht mindestens einen Clue – den letzten nie entfernen.
+            val remainingForSuspect = current.count { it.suspect == clue.suspect }
+            if (remainingForSuspect <= 1) continue
             val candidate = current - clue
             if (isUnique(size, regions, victimCell, objects, candidate)) current = candidate
         }

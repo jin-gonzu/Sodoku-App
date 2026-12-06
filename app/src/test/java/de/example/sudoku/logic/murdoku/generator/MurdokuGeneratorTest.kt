@@ -164,6 +164,25 @@ class MurdokuGeneratorTest {
     }
 
     @Test
+    fun `jede verdächtige Person hat mindestens einen Clue und es gibt mindestens 4 Gebiete`() {
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.VERY_HARD, seed = 66L, budgetMs = 10_000)
+        val suspects = (1 until level.size).filter { it != level.victimPerson }
+        for (s in suspects) {
+            assertTrue("Verdächtiger $s hat keinen Clue", level.clues.any { it.suspect == s })
+        }
+        assertTrue("mindestens 4 Gebiete erwartet", level.regions.distinct().size >= 4)
+    }
+
+    @Test
+    fun `Boden-Textur folgt dem Raumnamen`() {
+        // Indizes laut R.array.murdoku_area_names: 5=Bad, 8=Terrasse, 9=Garten
+        assertEquals(MurdokuFurnishing.FLOOR_WATER, MurdokuFurnishing.floorForArea(5, emptyList(), 0))
+        assertEquals(MurdokuFurnishing.FLOOR_GRASS, MurdokuFurnishing.floorForArea(9, emptyList(), 0))
+        val terrasse = MurdokuFurnishing.floorForArea(8, emptyList(), 0)
+        assertTrue("Terrasse darf kein Gras sein", terrasse != MurdokuFurnishing.FLOOR_GRASS && terrasse != MurdokuFurnishing.FLOOR_GRASS_TALL)
+    }
+
+    @Test
     fun `JSON-Roundtrip bleibt gleich`() {
         val level = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.VERY_HARD, seed = 5L, budgetMs = 10_000)
         val text = json.encodeToString(GeneratedMurdokuLevel.serializer(), level)
