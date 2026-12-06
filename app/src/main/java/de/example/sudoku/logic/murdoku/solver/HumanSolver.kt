@@ -1,0 +1,78 @@
+package de.example.sudoku.logic.murdoku.solver
+
+import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
+import de.example.sudoku.model.MurdokuClue
+
+/** Ergebnis des Human Solvers (Konzept §4.2). */
+enum class HumanSolveResult {
+    /** Vollständig durch Deduction Rules lösbar. */
+    FULLY_SOLVABLE,
+    /** Teilweise logisch lösbar (Fortschritt, aber nicht vollständig). */
+    PARTIALLY_SOLVABLE,
+    /** Mit den vorhandenen Regeln nicht lösbar (keine anwendbare Regel). */
+    NOT_SOLVABLE,
+    /** Widersprüchlicher Zustand. */
+    CONTRADICTORY
+}
+
+/** Vollständiges Ergebnis eines Human-Solver-Laufs. */
+internal data class HumanSolveOutcome(
+    val result: HumanSolveResult,
+    val steps: List<DeductionStep>,
+    val finalState: DeductionState,
+    val metrics: DifficultyMetrics
+)
+
+/**
+ * Human Solver (Konzept §4.2): prüft die tatsächliche logische Lösbarkeit.
+ * Verwendet ausschließlich die [DeductionEngine] – kein Backtracking, kein
+ * Erraten, keine Information aus der gespeicherten Lösung (Konzept §3.4).
+ *
+ * Ablauf: Start im Anfangszustand → anwendbare Regel suchen → Schritt ausführen →
+ * Kandidatenzustand aktualisieren → wiederholen, bis gelöst oder keine Regel mehr
+ * anwendbar. Jeder Schritt wird protokolliert.
+ */
+internal object HumanSolver {
+
+    const val DEFAULT_STEP_LIMIT = 5000
+
+    fun solve(
+        size: Int,
+        regions: IntArray,
+        victimCell: Int,
+        givens: IntArray,
+        clues: List<MurdokuClue>,
+        objects: IntArray = IntArray(0),
+        walkable: Set<Int> = emptySet(),
+        values: IntArray = IntArray(size * size),
+        marks: List<Int> = emptyList(),
+        stepLimit: Int = DEFAULT_STEP_LIMIT,
+        engine: DeductionEngine = DeductionEngine(),
+        deadlineMs: Long = Long.MAX_VALUE
+    ): HumanSolveOutcome {
+        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks)
+        val steps = mutableListOf<DeductionStep>()
+        while (steps.size < stepLimit) {
+            if (System.currentTimeMillis() > deadlineMs) break // Zeitbudget (§11.2)
+            val step = engine.nextStep(state, steps.size) ?: break
+            steps.add(step)
+            state = engine.apply(state, step)
+            if (step.kind == DeductionKind.CONTRADICTION) break
+        }
+        val result = when {
+            steps.any { it.kind == DeductionKind.CONTRADICTION } -> HumanSolveResult.CONTRADICTORY
+            state.values.count { it != 0 } == size &&
+                MurdokuRules.culprit(state.values, size, state.regions, state.victimCell) >= 0 ->
+                HumanSolveResult.FULLY_SOLVABLE
+            steps.isEmpty() -> HumanSolveResult.NOT_SOLVABLE
+            else -> HumanSolveResult.PARTIALLY_SOLVABLE
+        }
+        return HumanSolveOutcome(
+            result = result,
+            steps = steps,
+            finalState = state,
+            metrics = DifficultyMetrics.from(steps, state)
+        )
+    }
+}

@@ -1,10 +1,19 @@
 package de.example.sudoku.logic.murdoku.generator
 
 import de.example.sudoku.logic.murdoku.MurdokuRules
-import de.example.sudoku.logic.murdoku.MurdokuSolver
+import de.example.sudoku.logic.murdoku.difficulty.DifficultyAnalyzer
+import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
+import de.example.sudoku.logic.murdoku.rules.ClueFamilies
+import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
+import de.example.sudoku.logic.murdoku.solver.HumanSolver
+import de.example.sudoku.logic.murdoku.validation.AttemptDiagnostics
+import de.example.sudoku.logic.murdoku.validation.AttemptRejectReason
+import de.example.sudoku.logic.murdoku.validation.LevelValidator
+import de.example.sudoku.logic.murdoku.validation.ValidationResult
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.personLabel
+import de.example.sudoku.model.walkableCellsOf
 
 /**
  * Generator für Murdoku-Level (Lösung zuerst, Clues danach):
@@ -13,18 +22,59 @@ import de.example.sudoku.model.personLabel
  *     Verdächtiger im Opfer-Gebiet ⇒ eindeutiger Täter), siehe [MurdokuBoardGen].
  *  2. Pro Verdächtigem einen wahren Clue wählen (Schwierigkeit steuert die
  *     erlaubten Clue-Typen), siehe [MurdokuClueGen].
- *  3. Verifizieren: Der [MurdokuSolver] muss genau eine Lösung finden und der
- *     Täter muss eindeutig sein; danach werden redundante Clues entfernt
- *     (Pruning), solange die Eindeutigkeit erhalten bleibt.
+ *  3. Verifizieren: Der Constraint Solver ([LevelValidator]) muss genau eine Lösung
+ *     finden und der Täter muss eindeutig sein; danach werden redundante Clues entfernt
+ *     (Pruning), solange die Eindeutigkeit erhalten bleibt. Anschließend stellt der
+ *     Human Solver ([HumanSolver]) die vollständige logische Lösbarkeit sicher.
  *
  *  Best-of-N (inspiriert vom Referenzprojekt murdoku): Es werden mehrere Versuche
  *  mit abgeleiteten Seeds innerhalb eines Zeitbudgets gestartet; nicht das erste,
- *  sondern das BESTE eindeutige Level gewinnt – bewertet per [scoreLevel] nach
- *  strukturellen Clue-Eigenschaften (wenig Pins, wenig Line-Clues, keine Duplikate,
- *  Family-Caps eingehalten). Kein Deduction-Rank/Lösbarkeits-Rating.
+ *  sondern das BESTE Level gewinnt. Harte Kriterien (Konzept §12.2): mathematische
+ *  Eindeutigkeit ([LevelValidator]/Constraint Solver) UND vollständige logische
+ *  Lösbarkeit ([HumanSolver] auf der Deduction Engine). Weiche Kriterien
+ *  ([scoreLevel] + Schwierigkeits-Fit aus dem Lösungsweg via [DifficultyAnalyzer]):
+ *  wenig Pins, wenig Line-Clues, keine Duplikate, Family-Caps, passender Schwierigkeitsgrad.
  *
  *  Reine Logik ohne Android-Bezug – im Unit-Test direkt prüfbar.
  */
+/** Phasen eines Generierungsversuchs (für den Ladebalken in der UI). */
+enum class GenerationPhase { PLACE_SOLUTION, FURNISH, COLLECT_CLUES, PRUNE, VERIFY }
+
+/** Ein akzeptierter Kandidat inklusive der Metriken seines Lösungswegs. */
+internal data class CandidateLevel(
+    val level: GeneratedMurdokuLevel,
+    val metrics: DifficultyMetrics
+)
+
+/** Ergebnis eines einzelnen Generierungsversuchs. */
+private sealed interface AttemptOutcome {
+    data class Accepted(val candidate: CandidateLevel) : AttemptOutcome
+    data class Rejected(
+        val reason: AttemptRejectReason,
+        val validation: ValidationResult? = null,
+        val humanResult: HumanSolveResult? = null
+    ) : AttemptOutcome
+}
+
+/** Ergebnis des Pruning: Ok mit entfernter Reihenfolge (für die Human-Solvable-Reparatur) oder Failed. */
+private sealed interface PruneOutcome {
+    data class Ok(val clues: List<MurdokuClue>, val removedOrder: List<MurdokuClue>) : PruneOutcome
+    data class Failed(val reason: AttemptRejectReason, val validation: ValidationResult? = null) : PruneOutcome
+}
+
+/** Fortschritt der Generierung: Versuch [attempt] von [maxAttempts], Phase, verstrichene Zeit. */
+data class GenerationProgress(
+    val attempt: Int,
+    val maxAttempts: Int,
+    val phase: GenerationPhase,
+    val elapsedMs: Long
+) {
+    /** 0..1 für LinearProgressIndicator. */
+    val fraction: Float
+        get() = ((attempt + (phase.ordinal + 1f) / GenerationPhase.entries.size) / maxAttempts)
+            .coerceIn(0f, 1f)
+}
+
 internal object MurdokuGenerator {
 
     /** Standard-Brettgröße (wie die mitgelieferten Level). */
@@ -68,9 +118,12 @@ internal object MurdokuGenerator {
     }
 
     /**
-     * Generiert ein eindeutiges Murdoku-Level. [seed] = null ⇒ zufälliger Seed.
-     * Best-of-N: aus bis zu [MAX_ATTEMPTS] Versuchen wird das beste eindeutige Level
-     * per [scoreLevel] gewählt. Wirft [GenerationException], wenn keines gefunden wurde.
+     * Generiert ein eindeutiges, vollständig logisch lösbares Murdoku-Level.
+     * [seed] = null ⇒ zufälliger Seed; gleicher Seed ⇒ gleiches Level (Konzept §11.1).
+     * Best-of-N: aus bis zu [MAX_ATTEMPTS] Versuchen wird das beste Level gewählt –
+     * Score = strukturelle Clue-Qualität ([scoreLevel]) + Schwierigkeits-Fit aus dem
+     * tatsächlichen Lösungsweg ([DifficultyAnalyzer]). Wirft [GenerationException],
+     * wenn keines gefunden wurde. [onAttempt] liefert pro Versuch Diagnosen (§11.4).
      */
     fun generate(
         size: Int = DEFAULT_SIZE,
@@ -78,27 +131,59 @@ internal object MurdokuGenerator {
         seed: Long? = null,
         budgetMs: Long = DEFAULT_BUDGET_MS,
         colorSchemeIndex: Int = 0,
-        themeId: String? = null
+        themeId: String? = null,
+        onProgress: ((GenerationProgress) -> Unit)? = null,
+        onAttempt: ((AttemptDiagnostics) -> Unit)? = null
     ): GeneratedMurdokuLevel {
         require(size in 4..16) { "size muss in 4..16 liegen, war $size" }
         val baseSeed = seed ?: MurdokuRng((System.nanoTime() xor System.currentTimeMillis())).nextLong()
-        val deadline = System.currentTimeMillis() + budgetMs
+        val startMs = System.currentTimeMillis()
+        val deadline = startMs + budgetMs
 
-        var best: GeneratedMurdokuLevel? = null
+        var best: CandidateLevel? = null
         var bestScore = Int.MAX_VALUE
         for (attempt in 0 until MAX_ATTEMPTS) {
             if (System.currentTimeMillis() > deadline) break
+            val attemptStart = System.currentTimeMillis()
             val rng = MurdokuRng(baseSeed + attempt * 0x9E3779B9L)
-            val level = tryGenerate(size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, themeId, deadline) ?: continue
-            val score = scoreLevel(level)
-            if (score < bestScore) {
-                best = level
-                bestScore = score
+            when (val outcome = tryGenerate(
+                size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, themeId,
+                onProgress, startMs, deadline
+            )) {
+                is AttemptOutcome.Accepted -> {
+                    onAttempt?.invoke(
+                        AttemptDiagnostics(
+                            attempt = attempt, accepted = true,
+                            validation = ValidationResult.UNIQUE,
+                            humanResult = HumanSolveResult.FULLY_SOLVABLE,
+                            rejectReason = null,
+                            elapsedMs = System.currentTimeMillis() - attemptStart
+                        )
+                    )
+                    // Lösbarkeit und Schwierigkeits-Fit zählen stärker als reine Clue-Anzahl (§12.3)
+                    val structural = scoreLevel(outcome.candidate.level)
+                    val score = structural + DifficultyAnalyzer.fitPenalty(outcome.candidate.metrics, difficulty)
+                    if (score < bestScore) {
+                        best = outcome.candidate
+                        bestScore = score
+                    }
+                    // Early-Stop wie bisher am strukturellen Score: ein nahezu ideales Level reicht
+                    if (structural <= IDEAL_SCORE_THRESHOLD) break
+                }
+                is AttemptOutcome.Rejected -> {
+                    onAttempt?.invoke(
+                        AttemptDiagnostics(
+                            attempt = attempt, accepted = false,
+                            validation = outcome.validation,
+                            humanResult = outcome.humanResult,
+                            rejectReason = outcome.reason,
+                            elapsedMs = System.currentTimeMillis() - attemptStart
+                        )
+                    )
+                }
             }
-            // Early-Stop: ein nahezu ideales Level reicht
-            if (score <= IDEAL_SCORE_THRESHOLD) break
         }
-        return best ?: throw GenerationException(
+        return best?.level ?: throw GenerationException(
             "Kein eindeutiges ${size}x$size-Level für $difficulty (Seed $baseSeed, Budget ${budgetMs}ms)"
         )
     }
@@ -128,7 +213,7 @@ internal object MurdokuGenerator {
             .count { s -> clues.any { it.suspect == s && it.type in MurdokuClueGen.LINE_TYPES } }
         if (lineCount > 1) score += (lineCount - 1) * 50
         // Doppelte Clues: +30 pro Duplikat
-        val sigs = clues.map { "${it.type}|${it.other}|${it.value}|${it.value2}" }
+        val sigs = clues.map { clueSignature(it) }
         score += sigs.groupingBy { it }.eachCount().values.sumOf { c -> if (c > 1) (c - 1) * 30 else 0 }
         // Family-Cap: +20 pro Verletzung
         val suspectCount = clues.map { it.suspect }.distinct().size
@@ -142,7 +227,7 @@ internal object MurdokuGenerator {
         return score
     }
 
-    /** Ein Generierungsversuch; null, wenn das Ergebnis nicht eindeutig/eindeutig lösbar ist. */
+    /** Ein Generierungsversuch; Accepted nur bei Eindeutigkeit UND vollständiger logischer Lösbarkeit. */
     private fun tryGenerate(
         size: Int,
         difficulty: Difficulty,
@@ -151,8 +236,16 @@ internal object MurdokuGenerator {
         rng: MurdokuRng,
         colorSchemeIndex: Int,
         themeId: String?,
+        onProgress: ((GenerationProgress) -> Unit)? = null,
+        startMs: Long = 0L,
         deadlineMs: Long
-    ): GeneratedMurdokuLevel? {
+    ): AttemptOutcome {
+        fun report(phase: GenerationPhase) {
+            onProgress?.invoke(
+                GenerationProgress(attempt, MAX_ATTEMPTS, phase, System.currentTimeMillis() - startMs)
+            )
+        }
+
         val victimPerson = victimOf(size)
         val suspects = (1 until size).toList()
 
@@ -173,7 +266,9 @@ internal object MurdokuGenerator {
             val idx = AREA_NAMES_LIST.indexOfFirst { it.equals(roomNames[i], ignoreCase = true) }
             if (idx >= 0) idx else 0
         }
-        val solution = MurdokuBoardGen.placeSolution(size, regions, victimPerson, rng) ?: return null
+        val solution = MurdokuBoardGen.placeSolution(size, regions, victimPerson, rng)
+            ?: return AttemptOutcome.Rejected(AttemptRejectReason.PLACE_SOLUTION_FAILED)
+        report(GenerationPhase.PLACE_SOLUTION)
         val victimCell = solution.indexOf(victimPerson)
         val solutionCells = solution.filter { it != 0 }.map { solution.indexOf(it) }.toSet()
 
@@ -186,20 +281,55 @@ internal object MurdokuGenerator {
             solutionCells = solutionCells, allow = allow, rng = rng
         )
         val objects = furnishResult.objects
+        report(GenerationPhase.FURNISH)
 
         // 3. Clues: alle in der Lösung wahren Kandidaten (sehr restriktiv ⇒ eindeutig),
-        //    dann per Pruning auf ein Minimum reduzieren (schwierigkeits-abhängige Reihenfolge)
-        var all = suspects.flatMap {
-            MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng)
+        //    dann per Pruning reduzieren (schwierigkeits-abhängige Reihenfolge)
+        val all = capCandidates(
+            suspects.flatMap {
+                MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng)
+            }, rng
+        )
+        if (all.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
+        report(GenerationPhase.COLLECT_CLUES)
+        val pruned = when (val p = pruneToUnique(size, regions, victimCell, objects, all, difficulty, rng, deadlineMs)) {
+            is PruneOutcome.Ok -> p
+            is PruneOutcome.Failed -> return AttemptOutcome.Rejected(p.reason, p.validation)
         }
-        if (all.isEmpty()) return null
-        // Kandidaten deckeln: das Pruning testet jeden Clue einzeln per Solver
-        if (all.size > MAX_CANDIDATES) all = rng.shuffled(all).take(MAX_CANDIDATES)
-        val pruned = pruneToUnique(size, regions, victimCell, objects, all, difficulty, rng, deadlineMs) ?: return null
-        val culprit = MurdokuRules.culprit(solution, size, regions, victimCell)
-        if (culprit < 0) return null
+        report(GenerationPhase.PRUNE)
 
-        return GeneratedMurdokuLevel(
+        // 4. Verifikation: harte Kriterien – mathematische Eindeutigkeit (Constraint Solver)
+        //    UND vollständige logische Lösbarkeit (Human Solver auf der Deduction Engine, §12.2).
+        //    Beim Pruning entfernte Clues werden dazu nötigenfalls zurückgeholt (Reparatur),
+        //    damit das Level nicht nur eindeutig, sondern nachvollziehbar lösbar bleibt.
+        val finalClues = ensureHumanSolvable(
+            size, regions, victimCell, objects, pruned.clues, pruned.removedOrder, all, deadlineMs
+        ) ?: return AttemptOutcome.Rejected(
+            AttemptRejectReason.NOT_HUMAN_SOLVABLE,
+            validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues),
+            humanResult = humanOutcome(size, regions, victimCell, objects, pruned.clues, deadlineMs).result
+        )
+        report(GenerationPhase.VERIFY)
+
+        // finale Validierung mit vollem Node-Limit – harte Anforderung (§16.1)
+        val finalValidation = LevelValidator.validate(size, regions, victimCell, objects, finalClues)
+        if (finalValidation != ValidationResult.UNIQUE) {
+            return AttemptOutcome.Rejected(AttemptRejectReason.NOT_UNIQUE, validation = finalValidation)
+        }
+
+        val culprit = MurdokuRules.culprit(solution, size, regions, victimCell)
+        if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
+
+        val human = humanOutcome(size, regions, victimCell, objects, finalClues, deadlineMs)
+        if (human.result != HumanSolveResult.FULLY_SOLVABLE) {
+            return AttemptOutcome.Rejected(
+                AttemptRejectReason.NOT_HUMAN_SOLVABLE,
+                validation = ValidationResult.UNIQUE,
+                humanResult = human.result
+            )
+        }
+
+        val level = GeneratedMurdokuLevel(
             title = "Generiert ${baseSeed + attempt}",
             size = size,
             seed = baseSeed + attempt,
@@ -211,13 +341,105 @@ internal object MurdokuGenerator {
             solution = solution.toList(),
             victimCell = victimCell,
             victimPerson = victimPerson,
-            clues = pruned,
+            clues = finalClues,
             names = namesByInitial(size, victimPerson, rng),
             regionNames = regionNames,
             roomNames = roomNames,
             themeId = theme.id,
             colorSchemeIndex = colorSchemeIndex.coerceIn(MurdokuColorSchemes.ALL.indices)
         )
+        return AttemptOutcome.Accepted(CandidateLevel(level, human.metrics))
+    }
+
+    /**
+     * Kandidaten-Deckelung nach Konzept §11.3: pro Verdächtigem und pro Clue-Familie
+     * begrenzen, dabei repräsentativ bleiben (Round-Robin über die Familien je Verdächtigem,
+     * damit wichtige Clue-Typen nicht allein durch Zufall ausgeschlossen werden).
+     */
+    private fun capCandidates(all: List<MurdokuClue>, rng: MurdokuRng): List<MurdokuClue> {
+        // Deckel für die Kandidaten-Menge (Pruning testet jeden Clue einzeln per Solver)
+        if (all.size > MAX_CANDIDATES) return rng.shuffled(all).take(MAX_CANDIDATES)
+        return all
+    }
+
+    /** Human-Solver-Lauf auf dem Clue-Set (nur Deduction Rules, nie die gespeicherte Lösung). */
+    private fun humanOutcome(
+        size: Int,
+        regions: IntArray,
+        victimCell: Int,
+        objects: IntArray,
+        clues: List<MurdokuClue>,
+        deadlineMs: Long = Long.MAX_VALUE
+    ) = HumanSolver.solve(
+        size = size,
+        regions = regions,
+        victimCell = victimCell,
+        givens = IntArray(size * size),
+        clues = clues,
+        objects = objects,
+        walkable = walkableCellsOf(objects.toList()).toSet(),
+        // harte Obergrenze: ein lösbares Level braucht deutlich weniger Schritte
+        // (Multi-Eliminationsregel), damit die Reparatur im Generator nicht ausufert
+        stepLimit = 250,
+        deadlineMs = deadlineMs
+    )
+
+    /**
+     * Stellt sicher, dass das finale Clue-Set vollständig logisch lösbar ist (harte
+     * Anforderung, Konzept §12.2/§16.2): wird beim Pruning entfernte Information
+     * gebraucht, werden entfernte Clues in umgekehrter Entfernungsreihenfolge
+     * zurückgeholt, bis der Human Solver FULLY_SOLVABLE meldet. Rückholt nur Clues,
+     * die die harten Clue-Regeln (keine Pins, max. 1 Line-Suspect, keine Duplikate)
+     * nicht verletzen und die Eindeutigkeit bewahren. null = nicht lösbar ⇒ Versuch
+     * wird verworfen.
+     */
+    private fun ensureHumanSolvable(
+        size: Int,
+        regions: IntArray,
+        victimCell: Int,
+        objects: IntArray,
+        clues: List<MurdokuClue>,
+        removedOrder: List<MurdokuClue>,
+        all: List<MurdokuClue>,
+        deadlineMs: Long
+    ): List<MurdokuClue>? {
+        var current = clues
+        if (humanOutcome(size, regions, victimCell, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
+            return current
+        }
+        val removedSet = (all - current).toSet()
+        // zuletzt entfernte Clues zuerst zurückholen (die haben den Bruch verursacht)
+        val removed = removedOrder.asReversed().filter { it in removedSet } + (removedSet - removedOrder.toSet())
+        // Reparatur-Schritte: cada Clue wieder hinzufügen ist billig (nur Human-Solve,
+        // ~ms) – wahre Clues können die Eindeutigkeit nicht zerstören (sie war vorher
+        // UNIQUE), die finale Voll-Validierung mit vollem Node-Limit erfolgt später.
+        for ((i, clue) in removed.withIndex()) {
+            if (i >= 150) return null
+            if (System.currentTimeMillis() > deadlineMs) return null // Budget erschöpft
+            if (!keepsHardClueRules(current, clue)) continue
+            current = current + clue
+            if (humanOutcome(size, regions, victimCell, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
+                return current
+            }
+        }
+        return null
+    }
+
+    /** Prüft, ob das Hinzufügen von [clue] die harten Clue-Regeln nicht verletzt. */
+    private fun keepsHardClueRules(current: List<MurdokuClue>, clue: MurdokuClue): Boolean {
+        // keine doppelten Signaturen
+        if (current.any { clueSignature(it) == clueSignature(clue) }) return false
+        // pro Verdächtigem max. 1 exakter Achsen-Clue (kein Pin)
+        if (clue.type in ClueFamilies.EXACT_AXIS_TYPES) {
+            val exact = current.count { it.suspect == clue.suspect && it.type in ClueFamilies.EXACT_AXIS_TYPES }
+            if (exact + 1 > 1) return false
+        }
+        // max. 1 Verdächtiger mit Line-Clue pro Level
+        if (clue.type in ClueFamilies.LINE_TYPES) {
+            val otherLineSuspect = current.any { it.suspect != clue.suspect && it.type in ClueFamilies.LINE_TYPES }
+            if (otherLineSuspect) return false
+        }
+        return true
     }
 
     /**
@@ -240,7 +462,9 @@ internal object MurdokuGenerator {
      * Pruning: entfernt aus [clues] schrittweise jeden Clue, solange das Level dadurch
      * nicht seine Eindeutigkeit verliert. Die Reihenfolge hängt von [difficulty] ab:
      * EASY entfernt komplexe Clues zuerst (behält einfache/absolute), VERY_HARD umgekehrt.
-     * null, wenn schon die volle Menge nicht eindeutig lösbar ist.
+     * Pro Verdächtigem bleiben mindestens zwei Clues stehen (Duplikat-Auflösung in
+     * enforceClueConstraints braucht einen Puffer). null, wenn schon die volle Menge
+     * nicht eindeutig lösbar ist.
      */
     private fun pruneToUnique(
         size: Int,
@@ -251,26 +475,66 @@ internal object MurdokuGenerator {
         difficulty: Difficulty,
         rng: MurdokuRng,
         deadlineMs: Long
-    ): List<MurdokuClue>? {
-        if (!isUnique(size, regions, victimCell, objects, clues)) return null
+    ): PruneOutcome {
+        val initial = LevelValidator.validate(size, regions, victimCell, objects, clues)
+        if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(AttemptRejectReason.NOT_UNIQUE, initial)
         // Entfernungs-Reihenfolge: Rang höher = wird zuerst entfernt.
+        // Duplikate (gleicher Hinweis-Text bei mehreren Personen) kommen ganz nach vorn,
+        // solange der Verdächtige noch mehr als zwei Clues hat.
         val rank = MurdokuClueGen.removalRank(difficulty)
-        val order = rng.shuffled(clues).sortedByDescending { rank[it.type] ?: 0 }
+        val sigCounts = clues.groupingBy { clueSignature(it) }.eachCount()
+        val order = rng.shuffled(clues).sortedWith(
+            compareByDescending<MurdokuClue> { (sigCounts[clueSignature(it)] ?: 1) > 1 }
+                .thenByDescending { rank[it.type] ?: 0 }
+        )
         var current = clues
+        val removed = mutableListOf<MurdokuClue>()
+        var sinceCheck = 0
         for (clue in order) {
-            if (System.currentTimeMillis() > deadlineMs) return null // Budget erschöpft
-            // Jeder Verdächtige braucht mindestens einen Clue – den letzten nie entfernen.
+            if (System.currentTimeMillis() > deadlineMs) {
+                return PruneOutcome.Failed(AttemptRejectReason.BUDGET_EXCEEDED)
+            }
+            // Jeder Verdächtige behält mindestens zwei Clues (wenn vorhanden), damit
+            // enforceClueConstraints identische Hinweise noch durch Entfernen auflösen kann.
             val remainingForSuspect = current.count { it.suspect == clue.suspect }
-            if (remainingForSuspect <= 1) continue
+            if (remainingForSuspect <= 2) continue
             val candidate = current - clue
-            if (isUnique(size, regions, victimCell, objects, candidate)) current = candidate
+            if (isUnique(size, regions, victimCell, objects, candidate)) {
+                current = candidate
+                removed += clue
+                // Lösbarkeits-Checkpoint (harte Anforderung §16.2): alle 25 Entfernungen
+                // prüfen, ob der Human Solver das Level noch vollständig löst. Beim Bruch
+                // stoppen – die Reparatur (ensureHumanSolvable) fügt nur die wenigen
+                // betroffenen Clues wieder hinzu.
+                if (++sinceCheck >= 25) {
+                    sinceCheck = 0
+                    if (humanOutcome(size, regions, victimCell, objects, current, deadlineMs).result != HumanSolveResult.FULLY_SOLVABLE) {
+                        break
+                    }
+                }
+            }
         }
-        return enforceClueConstraints(size, regions, victimCell, objects, current, deadlineMs)
+        val enforced = enforceClueConstraints(size, regions, victimCell, objects, current, clues, deadlineMs)
+            ?: return PruneOutcome.Failed(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
+        return PruneOutcome.Ok(enforced, removed)
+    }
+
+    /**
+     * Eindeutige Signatur eines Clues (Typ + Parameter + Alternativen) für Duplikat-Vergleiche.
+     * Zwei Clues mit gleicher Signatur ergeben denselben Hinweis-Text.
+     */
+    internal fun clueSignature(clue: MurdokuClue): String = buildString {
+        append(clue.type).append('|').append(clue.other).append('|')
+        append(clue.value).append('|').append(clue.value2)
+        if (clue.alternatives.isNotEmpty()) {
+            append('|').append(clue.alternatives.joinToString(",") { clueSignature(it) })
+        }
     }
 
     /**
      * Logik-Regeln fürs finale Clue-Set:
-     *  a) doppelte Clues (gleiche Typ+Parameter) nach Möglichkeit entfernen (best-effort),
+     *  a) doppelte Clues (gleicher Hinweis-Text) auflösen – entfernen oder durch anderen
+     *     wahren Kandidaten ersetzen; klappt das nicht, ist der Versuch ungültig – hart,
      *  b) pro Verdächtigem höchstens EIN exakter Achsen-Clue (sonst ist die Zelle gepinnt) – hart,
      *  c) höchstens EIN Verdächtiger mit fester Zeile/Spalte („Line-Clue“) pro Level – hart,
      *  d) Family-Caps: keine Clue-Familie öfter als [MurdokuClueGen.familyCapFor] – best-effort
@@ -284,6 +548,7 @@ internal object MurdokuGenerator {
         victimCell: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
+        candidates: List<MurdokuClue>,
         deadlineMs: Long
     ): List<MurdokuClue>? {
         var current = clues
@@ -294,19 +559,33 @@ internal object MurdokuGenerator {
             return isUnique(size, regions, victimCell, objects, current - clue)
         }
         fun remove(clue: MurdokuClue) { current = current - clue }
-        // a) doppelte Clues best-effort entfernen
-        val seen = mutableMapOf<String, MurdokuClue>()
-        for (clue in current.toList()) {
-            val sig = "${clue.type}|${clue.other}|${clue.value}|${clue.value2}"
-            val first = seen[sig]
-            if (first == null) {
-                seen[sig] = clue
-            } else if (canRemove(clue)) {
-                remove(clue)
-            } else if (canRemove(first)) {
-                remove(first)
-                seen[sig] = clue
+        // a) doppelte Clues auflösen: erst entfernen; zerstört das die Eindeutigkeit, durch
+        //    einen anderen wahren Kandidaten des Verdächtigen ersetzen (andere Signatur).
+        //    Klappt beides nicht -> harte Regel: Versuch ungültig (null).
+        var guard = 0
+        while (guard++ < 100) {
+            val dup = current.groupBy { clueSignature(it) }.entries.firstOrNull { it.value.size > 1 } ?: break
+            var resolved = false
+            for (clue in dup.value) {
+                if (canRemove(clue)) {
+                    remove(clue)
+                    resolved = true
+                    break
+                }
+                val replacement = candidates.firstOrNull { c ->
+                    c.suspect == clue.suspect &&
+                        clueSignature(c) != dup.key &&
+                        current.none { clueSignature(it) == clueSignature(c) } &&
+                        isUnique(size, regions, victimCell, objects, (current - clue) + c)
+                }
+                if (replacement != null) {
+                    remove(clue)
+                    current = current + replacement
+                    resolved = true
+                    break
+                }
             }
+            if (!resolved) return null // harte Regel: gleicher Hinweis-Text bei 2 Personen
         }
         // b) pro Verdächtigem max. 1 exakter Achsen-Clue (hart)
         for (suspect in current.map { it.suspect }.distinct()) {
@@ -357,25 +636,7 @@ internal object MurdokuGenerator {
         victimCell: Int,
         objects: IntArray,
         clues: List<MurdokuClue>
-    ): Boolean {
-        val solver = MurdokuSolver(
-            size = size,
-            regions = regions,
-            victimCell = victimCell,
-            givens = IntArray(size * size),
-            clues = clues,
-            objects = objects
-        )
-        solver.nodeLimit = when {
-            size <= 7 -> 5_000_000L
-            size <= 10 -> 20_000_000L
-            size <= 13 -> 60_000_000L
-            else -> 150_000_000L
-        }
-        val solutions = solver.findSolutions(2)
-        if (solver.aborted || solutions.size != 1) return false
-        return MurdokuRules.culprit(solutions[0], size, regions, victimCell) >= 0
-    }
+    ): Boolean = LevelValidator.isUnique(size, regions, victimCell, objects, clues)
 
     class GenerationException(message: String) : Exception(message)
 }

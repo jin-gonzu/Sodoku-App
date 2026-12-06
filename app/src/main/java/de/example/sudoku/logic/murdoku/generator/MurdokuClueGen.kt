@@ -2,6 +2,8 @@ package de.example.sudoku.logic.murdoku.generator
 
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
+import de.example.sudoku.logic.murdoku.rules.ClueFamilies
+import de.example.sudoku.logic.murdoku.rules.ClueFamily
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
@@ -14,33 +16,11 @@ import de.example.sudoku.model.MurdokuClueType
  */
 internal object MurdokuClueGen {
 
-    /** Clue-Typen, die keine Objekte benötigen und damit immer verfügbar sind. */
-    private val ABSOLUTE_TYPES = listOf(
-        MurdokuClueType.IN_ROW, MurdokuClueType.IN_COL,
-        MurdokuClueType.TOP_ROW, MurdokuClueType.BOTTOM_ROW,
-        MurdokuClueType.FIRST_COL, MurdokuClueType.LAST_COL,
-        MurdokuClueType.IN_AREA, MurdokuClueType.NOT_IN_AREA,
-        MurdokuClueType.CORNER, MurdokuClueType.EDGE, MurdokuClueType.NOT_CORNER,
-        MurdokuClueType.NOT_AREA_OF_VICTIM,
-        MurdokuClueType.NOT_IN_ROW_OF_VICTIM, MurdokuClueType.NOT_IN_COL_OF_VICTIM
-    )
-
-    private val RELATIONAL_SIMPLE = listOf(
-        MurdokuClueType.NEXT_TO_VICTIM, MurdokuClueType.NOT_NEXT_TO_VICTIM,
-        MurdokuClueType.NEXT_TO, MurdokuClueType.SAME_AREA_AS, MurdokuClueType.DIFF_AREA_FROM,
-        MurdokuClueType.ALONE_IN_AREA, MurdokuClueType.ALONE_IN_AREA_WITH
-    )
-
-    private val RELATIONAL_HARD = listOf(
-        MurdokuClueType.NORTH_OF, MurdokuClueType.SOUTH_OF,
-        MurdokuClueType.EAST_OF, MurdokuClueType.WEST_OF,
-        MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET,
-        MurdokuClueType.SAME_DIAGONAL
-    )
-
-    private val COMPLEX_TYPES = listOf(
-        MurdokuClueType.COUNT_IN_AREA, MurdokuClueType.ANY_OF
-    )
+    // Single Source of Truth für Typ-Gruppen und Familien siehe [ClueFamilies] (Konzept §9.1)
+    private val ABSOLUTE_TYPES get() = ClueFamilies.ABSOLUTE_TYPES
+    private val RELATIONAL_SIMPLE get() = ClueFamilies.RELATIONAL_SIMPLE_TYPES
+    private val RELATIONAL_HARD get() = ClueFamilies.RELATIONAL_HARD_TYPES
+    private val COMPLEX_TYPES get() = ClueFamilies.COMPLEX_TYPES
 
     /**
      * Rang pro Clue-Typ fürs Pruning: höher = wird zuerst entfernt.
@@ -183,47 +163,26 @@ internal object MurdokuClueGen {
         (1..size).count { p -> solution.indexOf(p).let { it >= 0 && regions[it] == region } }
 
     /** Clue-Typen, die eine Achse exakt festlegen (Zeile oder Spalte) – „Line-Clues“. */
-    val LINE_TYPES: Set<MurdokuClueType> = setOf(
-        MurdokuClueType.IN_ROW, MurdokuClueType.IN_COL,
-        MurdokuClueType.TOP_ROW, MurdokuClueType.BOTTOM_ROW,
-        MurdokuClueType.FIRST_COL, MurdokuClueType.LAST_COL
-    )
+    val LINE_TYPES: Set<MurdokuClueType> get() = ClueFamilies.LINE_TYPES
 
     /** Clue-Typen, die eine Achse exakt pinnen (inkl. exakter Offset relativ zu einer Person). */
-    val EXACT_AXIS_TYPES: Set<MurdokuClueType> =
-        LINE_TYPES + setOf(MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET)
-
-    /**
-     * Clue-Familien für die Vielfaltssteuerung (inspiriert vom Referenzprojekt):
-     * Jede Familie darf im finalen Clue-Set höchstens [FAMILY_CAP] mal vorkommen,
-     * damit nicht alle Level dieselben Clue-Typen verwenden.
-     */
-    enum class ClueFamily {
-        ABSOLUTE, RELATIONAL_SIMPLE, RELATIONAL_HARD, COMPLEX, OBJECT
-    }
+    val EXACT_AXIS_TYPES: Set<MurdokuClueType> get() = ClueFamilies.EXACT_AXIS_TYPES
 
     /**
      * Maximale Anzahl Clues derselben Familie im finalen Set (weich – wird per Score
      * bestraft, nicht hart erzwungen). Mindestens 3, damit kleine Level genug Clues
      * verteilen können; bei vielen Suspects entsprechend höher.
      */
-    fun familyCapFor(suspectCount: Int): Int = maxOf(3, suspectCount)
+    fun familyCapFor(suspectCount: Int): Int = ClueFamilies.familyCapFor(suspectCount)
 
     /** Ordnet einen Clue-Typ seiner Familie zu. */
-    fun familyOf(type: MurdokuClueType): ClueFamily = when (type) {
-        in ABSOLUTE_TYPES -> ClueFamily.ABSOLUTE
-        in RELATIONAL_SIMPLE -> ClueFamily.RELATIONAL_SIMPLE
-        in RELATIONAL_HARD -> ClueFamily.RELATIONAL_HARD
-        in COMPLEX_TYPES -> ClueFamily.COMPLEX
-        else -> ClueFamily.OBJECT
-    }
+    fun familyOf(type: MurdokuClueType): ClueFamily = ClueFamilies.familyOf(type)
 
     /** Zählt, wie oft jede Familie im Clue-Set vorkommt. */
-    fun familyCounts(clues: List<MurdokuClue>): Map<ClueFamily, Int> =
-        clues.groupingBy { familyOf(it.type) }.eachCount()
+    fun familyCounts(clues: List<MurdokuClue>): Map<ClueFamily, Int> = ClueFamilies.familyCounts(clues)
 
     /** true, wenn keine Familie öfter als [familyCapFor] vorkommt. */
     fun familyCapOk(clues: List<MurdokuClue>, suspectCount: Int): Boolean =
-        familyCounts(clues).values.all { it <= familyCapFor(suspectCount) }
+        ClueFamilies.familyCapOk(clues, suspectCount)
 
 }

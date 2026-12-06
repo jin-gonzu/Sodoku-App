@@ -1,0 +1,127 @@
+package de.example.sudoku.logic.murdoku.solver
+
+import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
+import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuClueType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DeductionEngineTest {
+
+    // 5x5-Fixture wie im HintEngine-Test: p1 -> 0, p2 -> 7, p3 -> 14, p4 -> 16, p5(Opfer) -> 23
+    private val size = 5
+    private val regions = IntArray(25) { 0 }.also { it[16] = 1; it[23] = 1 }
+    private val victimCell = 23
+    private val givens = IntArray(25).also { it[victimCell] = 5 }
+
+    private val engine = DeductionEngine()
+
+    private fun state(
+        values: IntArray = IntArray(25),
+        clues: List<MurdokuClue> = emptyList(),
+        marks: List<Int> = List(25) { 0 }
+    ) = engine.initialState(size, regions, victimCell, givens, clues, IntArray(25), emptySet(), values, marks)
+
+    @Test
+    fun `initiale Kandidaten sind strukturell möglich und ohne Clue-Filter`() {
+        val s = state()
+        // Zelle 23 ist per Given an Person 5 gebunden und wird als platziert übernommen:
+        // Zeile 4 und Spalte 3 sind damit für p1 gesperrt
+        val expected = (0..24).filter { it != 23 && it / 5 != 4 && it % 5 != 3 }.toSet()
+        assertEquals(expected, s.candidates[1].toSet())
+    }
+
+    @Test
+    fun `Clue-Elimination schließt alle verletzenden Zellen aus und begründet sie mit dem Clue`() {
+        val s = state(clues = listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0)))
+        val step = engine.nextStep(s, 0)!!
+        assertEquals(DeductionKind.ELIMINATE, step.kind)
+        assertEquals("clue_elimination", step.ruleId)
+        assertEquals(1, step.affectedPerson)
+        // alle strukturellen Kandidaten außerhalb Zeile 0 werden ausgeschlossen
+        val base = (0..24).filter { it != 23 && it / 5 != 4 && it % 5 != 3 }
+        assertEquals(base.filter { it / 5 != 0 }.toSet(), step.eliminatedCells)
+        assertEquals(listOf(0), step.referencedClues)
+        assertTrue(step.explanation.isNotBlank())
+        assertEquals(1, step.difficultyWeight)
+    }
+
+    @Test
+    fun `apply ELIMINATE entfernt die Zellen aus der Kandidatenmenge`() {
+        val s = state(clues = listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0)))
+        val step = engine.nextStep(s, 0)!!
+        val next = engine.apply(s, step)
+        assertTrue(step.eliminatedCells.none { it in next.candidates[1] })
+        assertEquals(s.candidates[1].size - step.eliminatedCells.size, next.candidates[1].size)
+    }
+
+    @Test
+    fun `einzige effektive Kandidatenzelle ergibt PLACE`() {
+        val values = IntArray(25).also { it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5 }
+        val s = state(values, listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0)))
+        val step = engine.nextStep(s, 0)!!
+        assertEquals(DeductionKind.PLACE, step.kind)
+        assertEquals(setOf(0), step.remainingCells)
+        val next = engine.apply(s, step)
+        assertEquals(1, next.values[0])
+        assertEquals(setOf(0), next.candidates[1].toSet())
+    }
+
+    @Test
+    fun `widersprüchliche Clues ergeben CONTRADICTION`() {
+        val s = state(
+            clues = listOf(
+                MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0),
+                MurdokuClue(1, MurdokuClueType.IN_ROW, value = 1)
+            )
+        )
+        // p1 hat strukturell Kandidaten, aber clue-feasible keine mehr
+        val step = engine.nextStep(s, 0)!!
+        assertEquals(DeductionKind.CONTRADICTION, step.kind)
+        assertEquals(1, step.affectedPerson)
+    }
+
+    @Test
+    fun `Hidden Row - alle Kandidaten einer Person in einer Zeile schließt andere aus`() {
+        // p1 per Markierung auf die Zellen 0 und 2 (beide Zeile 0) eingeschränkt
+        val marks = List(25) { 0 }.toMutableList().also {
+            it[5] = 1 // p1 auf Zelle 5 markiert
+            it[7] = 1 // p1 auf Zelle 7 markiert
+        }
+        val values = IntArray(25).also { it[14] = 3; it[16] = 4; it[23] = 5 }
+        val s = state(values, listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0)), marks)
+        // p1: Basis {0,2}, beide in Zeile 0 -> kein Clue-Verstoß, kein Single -> hidden_row feuert für p2
+        val step = engine.nextStep(s, 0)!!
+        assertEquals("hidden_row", step.ruleId)
+        assertEquals(DeductionKind.ELIMINATE, step.kind)
+        assertEquals(2, step.affectedPerson)
+        assertEquals(setOf(0), step.eliminatedCells)
+        assertEquals(2, step.difficultyWeight)
+    }
+
+    @Test
+    fun `CulpritIdentified - genau eine Person kann im Opfer-Gebiet stehen`() {
+        // p4 steht platziert im Gebiet des Opfers (Zelle 16, Gebiet 1), Opfer auf 23.
+        // Regel direkt geprüft (im Engine-Verlauf feuern ggf. zuerst andere Regeln).
+        val values = IntArray(25).also { it[16] = 4; it[23] = 5 }
+        val s = state(values)
+        val step = CulpritIdentifiedRule.findStep(s, 0)!!
+        assertEquals(DeductionKind.CULPRIT_IDENTIFIED, step.kind)
+        assertEquals("culprit_identified", step.ruleId)
+        assertEquals(4, step.affectedPerson)
+        // nach Anwendung ist der Täter im Zustand markiert und die Regel feuert nicht erneut
+        val next = engine.apply(s, step)
+        assertEquals(4, next.culpritIdentified)
+        assertNull(CulpritIdentifiedRule.findStep(next, 1))
+    }
+
+    @Test
+    fun `vollständig platziertes Brett hat keinen ELIMINATE- oder PLACE-Schritt mehr`() {
+        val solution = IntArray(25).also { it[0] = 1; it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5 }
+        val s = state(solution)
+        val step = engine.nextStep(s, 0)
+        assertTrue(step == null || step.kind == DeductionKind.CULPRIT_IDENTIFIED)
+    }
+}

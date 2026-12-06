@@ -1,0 +1,100 @@
+package de.example.sudoku.logic.murdoku.solver
+
+import de.example.sudoku.logic.murdoku.rules.CandidateSets
+import de.example.sudoku.logic.murdoku.solver.rules.ClueEliminationRule
+import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
+import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
+import de.example.sudoku.logic.murdoku.solver.rules.HiddenAreaRule
+import de.example.sudoku.logic.murdoku.solver.rules.HiddenColRule
+import de.example.sudoku.logic.murdoku.solver.rules.HiddenRowRule
+import de.example.sudoku.logic.murdoku.solver.rules.SingleCandidateRule
+import de.example.sudoku.model.MurdokuClue
+
+/**
+ * Zentrale Deduction Engine (Konzept §3): gemeinsamer logischer Kern von
+ * Generator, Human Solver, Schwierigkeitsbewertung und Hint-System.
+ *
+ * Die Engine arbeitet ausschließlich auf [DeductionState] – nie auf der
+ * gespeicherten Lösung (Konzept §3.4). Jede Zustandsänderung ist ein
+ * begründeter [DeductionStep]. Die Engine wählt niemals willkürlich eine
+ * Position aus: Ein PLACE-Schritt ist nur zulässig, wenn genau ein Kandidat
+ * übrig ist.
+ */
+internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) {
+
+    /** Initialer Zustand aus den spielerisch sichtbaren Informationen. */
+    fun initialState(
+        size: Int,
+        regions: IntArray,
+        victimCell: Int,
+        givens: IntArray,
+        clues: List<MurdokuClue>,
+        objects: IntArray = IntArray(0),
+        walkable: Set<Int> = emptySet(),
+        values: IntArray = IntArray(size * size),
+        marks: List<Int> = emptyList()
+    ): DeductionState {
+        val cellCount = size * size
+        val obj = if (objects.size == cellCount) objects else IntArray(cellCount)
+        val giv = if (givens.size == cellCount) givens else IntArray(cellCount)
+        val vals = if (values.size == cellCount) values.copyOf() else IntArray(cellCount)
+        // Vorgaben sind feste Platzierungen
+        for (i in giv.indices) if (giv[i] != 0) vals[i] = giv[i]
+        return DeductionState(
+            size = size,
+            regions = regions,
+            victimCell = victimCell,
+            givens = giv,
+            clues = clues,
+            objects = obj,
+            walkable = walkable,
+            values = vals,
+            candidates = CandidateSets.initialCandidates(
+                size, regions, victimCell, giv, clues, obj, walkable, vals, marks
+            ),
+            marks = marks
+        )
+    }
+
+    /** Nächster anwendbarer Schritt (erste Regel, die feuert) oder null. */
+    fun nextStep(state: DeductionState, stepIndex: Int): DeductionStep? =
+        rules.firstNotNullOfOrNull { it.findStep(state, stepIndex) }
+
+    /** Wendet einen Schritt an und liefert den Folgezustand. */
+    fun apply(state: DeductionState, step: DeductionStep): DeductionState {
+        val next = state.copyState()
+        when (step.kind) {
+            DeductionKind.ELIMINATE -> {
+                next.candidates[step.affectedPerson].removeAll(step.eliminatedCells)
+            }
+            DeductionKind.PLACE -> {
+                val cell = step.remainingCells.first()
+                next.values[cell] = step.affectedPerson
+                next.candidates[step.affectedPerson] = mutableSetOf(cell)
+                for (q in 1..state.size) {
+                    if (q != step.affectedPerson) next.candidates[q].remove(cell)
+                }
+            }
+            DeductionKind.CULPRIT_IDENTIFIED -> {
+                return next.copy(culpritIdentified = step.affectedPerson)
+            }
+            DeductionKind.CONTRADICTION -> {
+                // Zustand bleibt – der Human Solver wertet den Widerspruch aus
+            }
+        }
+        return next
+    }
+
+    companion object {
+        /** Standard-Regelsatz: Widerspruch, Platzierung, direkte Ausschlüsse, Hidden Singles, Täter. */
+        fun defaultRules(): List<DeductionRule> = listOf(
+            ContradictionRule,
+            SingleCandidateRule,
+            ClueEliminationRule,
+            HiddenRowRule,
+            HiddenColRule,
+            HiddenAreaRule,
+            CulpritIdentifiedRule
+        )
+    }
+}

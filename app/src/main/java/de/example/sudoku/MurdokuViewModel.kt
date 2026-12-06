@@ -11,6 +11,7 @@ import de.example.sudoku.data.SavedMurdokuGame
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
+import de.example.sudoku.logic.murdoku.generator.GenerationProgress
 import de.example.sudoku.logic.murdoku.generator.MurdokuGenerator
 import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
@@ -55,6 +56,10 @@ class MurdokuViewModel(
 
     private val _state = MutableStateFlow(MurdokuState())
     val state: StateFlow<MurdokuState> = _state.asStateFlow()
+
+    /** Fortschritt der Level-Generierung (null = keine Generierung aktiv) – für den Ladebalken. */
+    private val _generationProgress = MutableStateFlow<GenerationProgress?>(null)
+    val generationProgress: StateFlow<GenerationProgress?> = _generationProgress.asStateFlow()
 
     /** Eigener Flow: die Sekunden-Ticks sollen nicht das ganze Brett neu zeichnen. */
     private val _elapsed = MutableStateFlow(0)
@@ -143,14 +148,20 @@ class MurdokuViewModel(
             updateStats(statKey(GameMode.MURDOKU, previous.difficulty)) { it.copy(streak = 0) }
         }
         _state.update { it.copy(isLoading = true, message = MurdokuMessage.Generating, activeHint = null) }
+        _generationProgress.value = null
 
         generationJob = viewModelScope.launch {
             val seed = System.nanoTime()
             val generated = withContext(Dispatchers.Default) {
                 runCatching {
-                    MurdokuGenerator.generate(size, difficulty, seed, colorSchemeIndex = colorSchemeIndex, themeId = themeId)
+                    MurdokuGenerator.generate(
+                        size, difficulty, seed,
+                        colorSchemeIndex = colorSchemeIndex, themeId = themeId,
+                        onProgress = { _generationProgress.value = it }
+                    )
                 }.getOrNull()
             }
+            _generationProgress.value = null
             if (generated == null) {
                 _state.update { it.copy(isLoading = false, message = MurdokuMessage.NewGame(difficulty)) }
                 return@launch

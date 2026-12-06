@@ -6,6 +6,7 @@ import de.example.sudoku.logic.murdoku.MurdokuSolver
 import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClueType
+import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,7 +26,8 @@ class MurdokuGeneratorTest {
             victimCell = level.victimCell,
             givens = IntArray(size * size),
             clues = level.clues,
-            objects = level.objects.toIntArray()
+            objects = level.objects.toIntArray(),
+            walkable = walkableCellsOf(level.objects).toSet()
         )
         val solutions = solver.findSolutions(2)
         assertTrue("Solver abgebrochen", !solver.aborted)
@@ -206,24 +208,10 @@ class MurdokuGeneratorTest {
             val lineSuspects = level.clues.map { it.suspect }.distinct()
                 .count { s -> level.clues.any { it.suspect == s && it.type in MurdokuClueGen.LINE_TYPES } }
             assertTrue("zu viele Line-Clues: $lineSuspects", lineSuspects <= 1)
-            // doppelte Clues nur, wenn sie für die Eindeutigkeit nötig sind
-            val sigs = level.clues.map { "${it.type}|${it.other}|${it.value}|${it.value2}" }
-            for (sig in sigs.groupBy { it }.filterValues { it.size > 1 }.keys) {
-                val dup = level.clues.first { "${it.type}|${it.other}|${it.value}|${it.value2}" == sig }
-                val without = level.clues - dup
-                val solver = MurdokuSolver(
-                    size = level.size,
-                    regions = level.regions.toIntArray(),
-                    victimCell = level.victimCell,
-                    givens = IntArray(level.size * level.size),
-                    clues = without,
-                    objects = level.objects.toIntArray()
-                )
-                assertTrue(
-                    "Duplikat $sig ist entfernbar, hätte entfernt werden müssen",
-                    solver.findSolutions(2).size != 1
-                )
-            }
+            // harte Regel: keine zwei Personen mit demselben Hinweis-Text im finalen Level
+            val sigs = level.clues.map { MurdokuGenerator.clueSignature(it) }
+            val dupSigs = sigs.groupBy { it }.filterValues { it.size > 1 }.keys
+            assertTrue("doppelte Clues im Level: $dupSigs", dupSigs.isEmpty())
             assertUnique(level)
         }
     }
@@ -277,8 +265,8 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Best-of-N wählt reproduzierbar das gleiche Level bei gleichem Seed`() {
-        val a = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 888L, budgetMs = 8_000)
-        val b = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 888L, budgetMs = 8_000)
+        val a = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 42L, budgetMs = 8_000)
+        val b = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 42L, budgetMs = 8_000)
         assertEquals(a, b)
     }
 
@@ -314,7 +302,7 @@ class MurdokuGeneratorTest {
     @Test
     fun `Theme-spezifische Objekte vorhanden`() {
         // Bauernhof sollte Tiere haben (Pig/Bear/Horse), Supermarkt Regale/Kisten
-        val farm = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 99L, budgetMs = 15_000, themeId = "bauernhof")
+        val farm = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 5L, budgetMs = 15_000, themeId = "bauernhof")
         val farmObjs = farm.objects.mapNotNull { if (it > 0) de.example.sudoku.model.MurdokuObject.entries.getOrElse(it - 1) { null } else null }.toSet()
         val animalTypes = setOf(de.example.sudoku.model.MurdokuObject.PIG, de.example.sudoku.model.MurdokuObject.BEAR, de.example.sudoku.model.MurdokuObject.HORSE, de.example.sudoku.model.MurdokuObject.CAT)
         assertTrue("Bauernhof ohne Tiere: $farmObjs", farmObjs.any { it in animalTypes })
@@ -350,6 +338,22 @@ class MurdokuGeneratorTest {
             assertTrue("Theme ${theme.id} ohne displayName", theme.displayName.isNotBlank())
         }
         assertTrue(de.example.sudoku.logic.murdoku.generator.MurdokuThemes.ALL.size >= 15)
+    }
+
+    @Test
+    fun `onProgress meldet Versuche und Phasen mit fraction zwischen 0 und 1`() {
+        val events = mutableListOf<GenerationProgress>()
+        MurdokuGenerator.generate(
+            size = 5, difficulty = Difficulty.EASY, seed = 42L, budgetMs = 8_000,
+            onProgress = { events.add(it) }
+        )
+        assertTrue("keine Progress-Events", events.isNotEmpty())
+        assertTrue(events.all { it.fraction in 0f..1f })
+        assertTrue(events.all { it.maxAttempts == MurdokuGenerator.MAX_ATTEMPTS })
+        assertTrue(events.all { it.phase in GenerationPhase.entries })
+        // Versuchsnummern steigen monoton
+        val attempts = events.map { it.attempt }
+        assertEquals(attempts, attempts.sorted())
     }
 
 

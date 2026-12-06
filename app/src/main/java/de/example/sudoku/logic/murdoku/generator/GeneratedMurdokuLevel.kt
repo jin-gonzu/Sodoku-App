@@ -34,7 +34,11 @@ data class GeneratedMurdokuLevel(
     /** Theme-ID (z. B. "wohnung", "bauernhof"), leer = zufällig. */
     val themeId: String = "",
     /** Index des Farbkonzepts in [MurdokuColorSchemes.ALL]. */
-    val colorSchemeIndex: Int = 0
+    val colorSchemeIndex: Int = 0,
+    /** Generator-Version, die das Level erzeugt hat (Konzept §11.1 Reproduzierbarkeit). */
+    val generatorVersion: Int = GENERATOR_VERSION,
+    /** Regel-Version der verwendeten Logik (Konzept §11.1). */
+    val ruleVersion: Int = RULE_VERSION
 ) {
     /** Wandelt das generierte Level in das allgemeine Level-Format der App um. */
     fun toBundled(): BundledMurdokuLevel {
@@ -90,5 +94,11 @@ data class GeneratedMurdokuLevel(
 
         /** Clue-Text der Opfer-Karte in generierten Leveln. */
         const val VICTIM_CLUE = "War alleine mit dem Mörder"
+
+        /** Aktuelle Generator-Version (Konzept §11.1: wird mit jedem Level gespeichert). */
+        const val GENERATOR_VERSION = 2
+
+        /** Aktuelle Regel-Version der Deduction/Clue-Logik. */
+        const val RULE_VERSION = 1
     }
 }

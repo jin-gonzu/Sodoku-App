@@ -31,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
+import de.example.sudoku.logic.murdoku.generator.GenerationPhase
 import de.example.sudoku.R
 import de.example.sudoku.model.personLabel
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -283,11 +285,52 @@ fun MurdokuContent(
                     violatedPersons = clueCheckPersons
                 )
                 if (s.isLoading) {
+                    val genProgress by vm.generationProgress.collectAsStateWithLifecycle()
                     Box(
                         Modifier.matchParentSize().background(Color.White.copy(alpha = 0.7f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        Card(
+                            Modifier.padding(24.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFFDDDDD8))
+                        ) {
+                            val p = genProgress
+                            val quips = stringArrayResource(R.array.murdoku_gen_quips)
+                            Column(
+                                Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val phaseText = when (p?.phase) {
+                                    GenerationPhase.PLACE_SOLUTION -> stringResource(R.string.murdoku_gen_phase_place)
+                                    GenerationPhase.FURNISH -> stringResource(R.string.murdoku_gen_phase_furnish)
+                                    GenerationPhase.COLLECT_CLUES -> stringResource(R.string.murdoku_gen_phase_clues)
+                                    GenerationPhase.PRUNE -> stringResource(R.string.murdoku_gen_phase_prune)
+                                    GenerationPhase.VERIFY -> stringResource(R.string.murdoku_gen_phase_verify)
+                                    null -> stringResource(R.string.msg_generating)
+                                }
+                                Text(phaseText, fontWeight = FontWeight.SemiBold, color = Color(0xFF1F1F1F))
+                                if (p != null) {
+                                    LinearProgressIndicator(
+                                        progress = { p.fraction },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Text(
+                                        stringResource(R.string.murdoku_gen_attempt, p.attempt + 1, p.maxAttempts),
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF6B6B66)
+                                    )
+                                    Text(
+                                        quips[((p.elapsedMs / 2500).toInt()).mod(quips.size)],
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF6B6B66)
+                                    )
+                                } else {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        }
                     }
                 }
             }

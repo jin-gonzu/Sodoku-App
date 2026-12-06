@@ -333,4 +333,22 @@
     <string name="settings_package">Paket: %1$s</string>
     <string name="settings_updates_title">Updates</string>
     <string name="settings_check_updates">Nach Updates suchen</string>
+
+    <!-- Ladebalken während der Level-Generierung -->
+    <string name="murdoku_gen_phase_place">Lösung wird platziert …</string>
+    <string name="murdoku_gen_phase_furnish">Räume werden möbliert …</string>
+    <string name="murdoku_gen_phase_clues">Hinweise werden gesammelt …</string>
+    <string name="murdoku_gen_phase_prune">Hinweise werden geprüft …</string>
+    <string name="murdoku_gen_phase_verify">Lösbarkeit wird verifiziert …</string>
+    <string name="murdoku_gen_attempt">Versuch %1$d/%2$d</string>
+    <string-array name="murdoku_gen_quips">
+        <item>Der Tatort wird inspiziert …</item>
+        <item>Verdächtige werden verhört …</item>
+        <item>Hinweise werden sortiert …</item>
+        <item>Spuren werden gesichert …</item>
+        <item>Der Täter wird eingekreist …</item>
+        <item>Akten werden gewälzt …</item>
+        <item>Kaffeepause für den Kommissar …</item>
+        <item>Licht aus, Spot an …</item>
+    </string-array>
 </resources>
