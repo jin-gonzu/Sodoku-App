@@ -231,8 +231,12 @@ class MurdokuViewModel(
         pushUndo(s)
         val wasMarked = s.isMarked(i, s.selectedPerson)
         val marks = MurdokuRules.toggleMark(s.marks, i, s.selectedPerson, s.cellCount)
+        // X-Markierung gesetzt: Notiz derselben Person auf diesem Feld entfernen.
+        val notes = if (wasMarked) s.notes
+            else MurdokuRules.clearNote(s.notes, i, s.selectedPerson, s.cellCount)
         _state.value = s.copy(
             marks = marks,
+            notes = notes,
             selectedCell = i,
             undoDepth = undoStack.size,
             activeHint = null,

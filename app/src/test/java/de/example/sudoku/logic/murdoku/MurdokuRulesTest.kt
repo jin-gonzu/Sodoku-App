@@ -129,4 +129,15 @@ class MurdokuRulesTest {
         val result = MurdokuRules.removeNotesForPerson(notes, 3, 25)
         assertEquals(notes, result)
     }
+
+    @Test
+    fun `clearNote löscht nur die Notiz der Person auf einer Zelle`() {
+        val notes = List(25) { 0 }.toMutableList().also {
+            it[5] = 3   // Person 1 + Person 2 auf Zelle 5
+            it[6] = 2   // Person 2 auf Zelle 6
+        }
+        val result = MurdokuRules.clearNote(notes, 5, 2, 25)
+        assertEquals(1, result[5]) // Person 1 bleibt, Person 2 entfernt
+        assertEquals(2, result[6]) // andere Zelle unberührt
+    }
 }

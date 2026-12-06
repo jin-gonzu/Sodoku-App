@@ -66,6 +66,15 @@ internal object MurdokuRules {
     fun isMarked(marks: List<Int>, cell: Int, person: Int): Boolean =
         (marks.getOrElse(cell) { 0 } shr (person - 1)) and 1 == 1
 
+    /** Löscht die Notiz von [person] auf genau einer Zelle (Bit p-1). */
+    fun clearNote(notes: List<Int>, cell: Int, person: Int, cellCount: Int): List<Int> {
+        val m = notes.toMutableList()
+        while (m.size < cellCount) m.add(0)
+        val bit = 1 shl (person - 1)
+        m[cell] = m[cell] and bit.inv()
+        return m
+    }
+
     /**
      * Entfernt ALLE Notizen von [person] auf dem gesamten Brett.
      * Bit p-1 wird in jeder Zelle gelöscht.
