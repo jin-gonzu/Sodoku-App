@@ -95,48 +95,38 @@ class MurdokuRulesTest {
     }
 
     @Test
-    fun `removeNotesForPerson entfernt Notiz aus Zeile Spalte Gebiet und eigener Zelle`() {
-        // 5x5, Zelle 12 (Zeile 2, Spalte 2). Gebiet 1 = {6, 12, 18}.
-        val size = 5
-        val regions = List(25) { 0 }.toMutableList().also {
-            it[6] = 1; it[12] = 1; it[18] = 1
-        }
-        // Notizen für Person 2 (Bit 1) auf: 12 (eigene), 10 (gleiche Zeile), 22 (gleiche Spalte), 6 (gleiches Gebiet)
+    fun `removeNotesForPerson entfernt alle Notizen der Person auf dem gesamten Brett`() {
+        // 5x5, Person 2 (Bit 1) auf mehreren Zellen verteilt.
         val notes = List(25) { 0 }.toMutableList().also {
-            it[12] = 2; it[10] = 2; it[22] = 2; it[6] = 2
+            it[0] = 2    // weit entfernt
+            it[12] = 2   // irgendwo in der Mitte
+            it[24] = 3   // Person 2 + Person 1
         }
-        val result = MurdokuRules.removeNotesForPerson(notes, 12, 2, size, regions)
-        assertEquals(0, result[12]) // eigene Zelle geleert
-        assertEquals(0, result[10]) // gleiche Zeile
-        assertEquals(0, result[22]) // gleiche Spalte
-        assertEquals(0, result[6])  // gleiches Gebiet
+        val result = MurdokuRules.removeNotesForPerson(notes, 2, 25)
+        assertEquals(0, result[0])
+        assertEquals(0, result[12])
+        assertEquals(1, result[24]) // nur Bit 0 (Person 1) bleibt
+        // alle anderen Zellen unverändert (waren 0)
+        assertEquals(25, result.size)
     }
 
     @Test
-    fun `removeNotesForPerson lässt andere Personen und entfernte Zellen unberührt`() {
-        // 5x5 mit unterschiedlichen Gebieten: Zelle 0 in Gebiet 0, Zelle 12 in Gebiet 1.
-        val size = 5
-        val regions = List(25) { 0 }.toMutableList().also { it[12] = 1 }
-        // Zelle 12 (Zeile 2, Spalte 2, Gebiet 1), Person 2.
+    fun `removeNotesForPerson lässt Notizen anderer Personen unberührt`() {
         val notes = List(25) { 0 }.toMutableList().also {
-            it[12] = 3   // beide Bits auf eigener Zelle
-            it[10] = 1   // nur Person 1 in gleicher Zeile
-            it[22] = 2   // nur Person 2 in gleicher Spalte
-            it[0] = 2    // Person 2 weit entfernt (Zeile 0, Spalte 0, Gebiet 0)
+            it[3] = 1   // nur Person 1
+            it[7] = 4   // nur Person 3
+            it[10] = 6  // Person 2 + Person 3
         }
-        val result = MurdokuRules.removeNotesForPerson(notes, 12, 2, size, regions)
-        assertEquals(1, result[12]) // Bit 0 (Person 1) bleibt, Bit 1 entfernt
-        assertEquals(1, result[10]) // Person 1 in Zeile unberührt
-        assertEquals(0, result[22]) // Person 2 in Spalte entfernt
-        assertEquals(2, result[0])  // Person 2 außerhalb der Peers unberührt
+        val result = MurdokuRules.removeNotesForPerson(notes, 2, 25)
+        assertEquals(1, result[3])  // Person 1 unberührt
+        assertEquals(4, result[7])  // Person 3 unberührt
+        assertEquals(4, result[10]) // Person 3 bleibt, Person 2 entfernt
     }
 
     @Test
     fun `removeNotesForPerson ist no-op wenn keine Notiz gesetzt`() {
-        val size = 5
-        val regions = List(25) { 0 }.toMutableList().also { it[12] = 1 }
         val notes = List(25) { 0 }
-        val result = MurdokuRules.removeNotesForPerson(notes, 12, 3, size, regions)
+        val result = MurdokuRules.removeNotesForPerson(notes, 3, 25)
         assertEquals(notes, result)
     }
 }
