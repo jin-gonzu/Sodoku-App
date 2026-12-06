@@ -285,8 +285,10 @@ class MurdokuViewModel(
         val wasPlacedElsewhere = oldCell >= 0
         // Verschieben: die Person verschwindet von ihrer alten Zelle (keine Dopplung).
         val newValues = MurdokuRules.applyPlacement(s.values, i, person)
+        val newNotes = MurdokuRules.removeNotesForPerson(s.notes, i, person, s.size, s.regions)
         val placed = s.copy(
             values = newValues,
+            notes = newNotes,
             selectedCell = i,
             // Platzieren der Opfer-Person = Positionieren des Opfers
             victimCell = if (person == s.victimPerson) i else s.victimCell,

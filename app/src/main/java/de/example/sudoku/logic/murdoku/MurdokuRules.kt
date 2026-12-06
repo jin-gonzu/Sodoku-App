@@ -65,4 +65,30 @@ internal object MurdokuRules {
 
     fun isMarked(marks: List<Int>, cell: Int, person: Int): Boolean =
         (marks.getOrElse(cell) { 0 } shr (person - 1)) and 1 == 1
+
+    /**
+     * Entfernt die Notiz von [person] aus [cell] und allen Peers (gleiche Zeile,
+     * Spalte oder Gebiet). Bit p-1 wird in jeder betroffenen Zelle gelöscht.
+     */
+    fun removeNotesForPerson(
+        notes: List<Int>,
+        cell: Int,
+        person: Int,
+        size: Int,
+        regions: List<Int>
+    ): List<Int> {
+        val cellCount = size * size
+        val m = notes.toMutableList()
+        while (m.size < cellCount) m.add(0)
+        val bit = 1 shl (person - 1)
+        val r = cell / size
+        val c = cell % size
+        val region = regions.getOrElse(cell) { -1 }
+        for (i in 0 until cellCount) {
+            if (i == cell || i / size == r || i % size == c || regions.getOrElse(i) { -1 } == region) {
+                m[i] = m[i] and bit.inv()
+            }
+        }
+        return m
+    }
 }
