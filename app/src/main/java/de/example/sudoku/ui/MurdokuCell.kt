@@ -7,7 +7,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -220,18 +222,43 @@ internal fun MurdokuCell(
                 }
             }
         }
-        // Notizen: kleine Buchstaben der auf diesem Feld gemerkten Personen (unten links)
+        // Notizen: kleine Buchstaben der auf diesem Feld gemerkten Personen (unten links) –
+        // jede Person in ihrer eigenen Farbe mit schwarzem Rand (wie die große Figur).
         if (noteMask != 0) {
             val letters = (1..size)
                 .filter { (noteMask shr (it - 1)) and 1 == 1 }
-                .joinToString("") { personLabel(it, victimPerson) }
-            Text(
-                letters,
-                modifier = Modifier.align(Alignment.BottomStart).padding(2.dp),
-                fontSize = (15 - size).coerceIn(7, 12).sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.note
-            )
+                .map { personLabel(it, victimPerson) }
+            Canvas(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(2.dp)
+                    .fillMaxWidth(0.7f)
+                    .fillMaxHeight(0.55f)
+            ) {
+                val textSize = with(density) { (22 - size).coerceIn(10, 18).sp.toPx() }
+                val letterWidth = textSize * 0.62f
+                val cy = this.size.height * 0.82f
+                letters.forEachIndexed { idx, label ->
+                    val cx = letterWidth * (idx + 0.5f)
+                    val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        style = android.graphics.Paint.Style.STROKE
+                        color = 0xFF000000.toInt()
+                        strokeWidth = textSize * 0.16f
+                        this.textSize = textSize
+                    }
+                    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        textAlign = android.graphics.Paint.Align.CENTER
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        style = android.graphics.Paint.Style.FILL
+                        color = personAvatarColor(label, false).toArgb()
+                        this.textSize = textSize
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(label, cx, cy, outline)
+                    drawContext.canvas.nativeCanvas.drawText(label, cx, cy, fill)
+                }
+            }
         }
 
         // Lade-Ring während des LongPress (zeigt, wie lange es noch dauert)
