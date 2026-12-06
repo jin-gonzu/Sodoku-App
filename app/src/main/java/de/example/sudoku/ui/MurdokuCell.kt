@@ -237,7 +237,7 @@ internal fun MurdokuCell(
             ) {
                 val textSize = with(density) { (22 - size).coerceIn(10, 18).sp.toPx() }
                 val letterWidth = textSize * 0.62f
-                val cy = this.size.height * 0.18f
+                val cy = this.size.height * 0.5f
                 letters.forEachIndexed { idx, label ->
                     val cx = letterWidth * (idx + 0.5f)
                     val outline = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
