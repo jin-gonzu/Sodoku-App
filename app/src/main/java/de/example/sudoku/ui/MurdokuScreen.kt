@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +36,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +48,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -240,7 +246,25 @@ fun MurdokuContent(
             )
         }
 
-            Box {
+            // Zoom/Pan fürs Board (große Level): Pinch = zoomen (1x-4x), Drag = verschieben,
+            // Doppel-Tipp = zurücksetzen. Taps/LongPress auf Zellen bleiben erhalten.
+            var zoom by remember { mutableStateOf(1f) }
+            var pan by remember { mutableStateOf(Offset.Zero) }
+            LaunchedEffect(s.levelTitle, s.size) { zoom = 1f; pan = Offset.Zero }
+            Box(
+                Modifier
+                    .graphicsLayer(
+                        scaleX = zoom, scaleY = zoom,
+                        translationX = pan.x, translationY = pan.y
+                    )
+                    .pointerInput(Unit) {
+                        detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero })
+                        detectTransformGestures { _, panChange, zoomChange, _ ->
+                            zoom = (zoom * zoomChange).coerceIn(1f, 4f)
+                            pan = if (zoom == 1f) Offset.Zero else pan + panChange
+                        }
+                    }
+            ) {
                 MurdokuBoard(
                     state = s,
                     showErrors = showErrors,
@@ -305,25 +329,6 @@ fun MurdokuContent(
                 color = Color(0xFF1F1F1F)
             )
             Spacer(Modifier.height(4.dp))
-            // Opfer-Person ist bekannt (Karte mit „V“); ob sie schon positioniert ist,
-            // zeigt der Brett-Zustand. Klick wählt das Opfer zum Platzieren aus.
-            if (s.victimPerson in 1..s.size) {
-                SuspectCard(
-                    label = personLabel(s.victimPerson, s.victimPerson),
-                    name = nameOf(s.victimPerson),
-                    isVictim = true,
-                    isSelected = s.victimPerson == s.selectedPerson,
-                    isPlaced = s.values.contains(s.victimPerson),
-                    clueTexts = clueTextsOf(s.victimPerson).ifEmpty {
-                        listOf(stringResource(R.string.murdoku_victim_card, personLabel(s.victimPerson, s.victimPerson), nameOf(s.victimPerson)))
-                    },
-                    onClick = {
-                        vm.selectPerson(s.victimPerson)
-                        onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus
-                    }
-                )
-            }
-            Spacer(Modifier.height(8.dp))
             // Verdächtigen-Karten: alphabetisch nach Name sortiert; Klick wählt die Person aus
             s.suspects.sortedBy { nameOf(it) }.forEach { person ->
                 val placed = s.values.contains(person)
@@ -340,6 +345,26 @@ fun MurdokuContent(
                     }
                 )
                 Spacer(Modifier.height(6.dp))
+            }
+            // Opfer-Karte steht unten (nach den alphabetisch sortierten Verdächtigen).
+            // Opfer-Person ist bekannt (Karte mit „V“); ob sie schon positioniert ist,
+            // zeigt der Brett-Zustand. Klick wählt das Opfer zum Platzieren aus.
+            if (s.victimPerson in 1..s.size) {
+                Spacer(Modifier.height(8.dp))
+                SuspectCard(
+                    label = personLabel(s.victimPerson, s.victimPerson),
+                    name = nameOf(s.victimPerson),
+                    isVictim = true,
+                    isSelected = s.victimPerson == s.selectedPerson,
+                    isPlaced = s.values.contains(s.victimPerson),
+                    clueTexts = clueTextsOf(s.victimPerson).ifEmpty {
+                        listOf(stringResource(R.string.murdoku_victim_card, personLabel(s.victimPerson, s.victimPerson), nameOf(s.victimPerson)))
+                    },
+                    onClick = {
+                        vm.selectPerson(s.victimPerson)
+                        onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus
+                    }
+                )
             }
         }
             } // Ende scrollbarer Mittelteil

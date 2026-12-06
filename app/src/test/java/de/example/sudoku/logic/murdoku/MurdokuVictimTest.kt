@@ -45,12 +45,11 @@ class MurdokuVictimTest {
     }
 
     @Test
-    fun `Level mit verstecktem Opfer ist erst nach Positionieren des Opfers geloest`() {
+    fun `Level mit Opfer ist erst nach Positionieren des Opfers geloest`() {
         // Opfer-Person ist bekannt (victimPerson gesetzt), aber noch nicht platziert (victimCell = -1)
         val base = MurdokuState(
             size = size,
             regions = regions.toList(),
-            victimHidden = true,
             victimCell = -1,
             victimPerson = 1,
             givens = values.toList(),
@@ -68,11 +67,10 @@ class MurdokuVictimTest {
     }
 
     @Test
-    fun `Level ohne versteckte Opfer-Karte bleibt unveraendert`() {
+    fun `Level mit positioniertem Opfer ist sofort geloest`() {
         val base = MurdokuState(
             size = size,
             regions = regions.toList(),
-            victimHidden = false,
             victimCell = 0,
             victimPerson = 1,
             givens = values.toList(),

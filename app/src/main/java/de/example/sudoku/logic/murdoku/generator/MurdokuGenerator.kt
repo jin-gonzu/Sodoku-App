@@ -4,6 +4,7 @@ import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.MurdokuSolver
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.personLabel
 
 /**
  * Generator für Murdoku-Level (Lösung zuerst, Clues danach):
@@ -32,9 +33,18 @@ internal object MurdokuGenerator {
     /** Maximale Versuche pro Generierung (harte Grenze ist das Zeitbudget). */
     const val MAX_ATTEMPTS = 5_000
 
-    /** Indizes in R.array.murdoku_names / R.array.murdoku_area_names. */
-    private const val NAME_COUNT = 30
+    /** Deckel für die Kandidaten-Menge pro Versuch (Pruning testet jeden Clue per Solver). */
+    private const val MAX_CANDIDATES = 200
+
+    /** Indizes in R.array.murdoku_area_names. */
     private const val AREA_NAME_COUNT = 22
+
+    /** Namen in exakt der Reihenfolge von R.array.murdoku_names (Index = names-Eintrag). */
+    private val NAMES = listOf(
+        "Anna", "Ben", "Carla", "David", "Emma", "Felix", "Greta", "Hannah", "Ida", "Jonas",
+        "Klara", "Leon", "Lina", "Moritz", "Nele", "Otto", "Paula", "Quirin", "Rosa", "Sam",
+        "Tara", "Ulli", "Vincent", "Wiebke", "Alexander", "Bella", "Carol", "Dalia", "Evangeline", "Viraj"
+    )
 
     /** Das Opfer ist die letzte Person; die Verdächtigen sind 1..size-1. */
     private fun victimOf(size: Int): Int = size
@@ -55,7 +65,8 @@ internal object MurdokuGenerator {
         size: Int = DEFAULT_SIZE,
         difficulty: Difficulty = Difficulty.EASY,
         seed: Long? = null,
-        budgetMs: Long = DEFAULT_BUDGET_MS
+        budgetMs: Long = DEFAULT_BUDGET_MS,
+        colorSchemeIndex: Int = 0
     ): GeneratedMurdokuLevel {
         require(size in 4..9) { "size muss in 4..9 liegen, war $size" }
         val baseSeed = seed ?: MurdokuRng((System.nanoTime() xor System.currentTimeMillis())).nextLong()
@@ -64,7 +75,7 @@ internal object MurdokuGenerator {
         for (attempt in 0 until MAX_ATTEMPTS) {
             if (System.currentTimeMillis() > deadline) break
             val rng = MurdokuRng(baseSeed + attempt * 0x9E3779B9L)
-            val level = tryGenerate(size, difficulty, baseSeed, attempt, rng) ?: continue
+            val level = tryGenerate(size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, deadline) ?: continue
             return level
         }
         throw GenerationException(
@@ -78,7 +89,9 @@ internal object MurdokuGenerator {
         difficulty: Difficulty,
         baseSeed: Long,
         attempt: Int,
-        rng: MurdokuRng
+        rng: MurdokuRng,
+        colorSchemeIndex: Int,
+        deadlineMs: Long
     ): GeneratedMurdokuLevel? {
         val victimPerson = victimOf(size)
         val suspects = (1 until size).toList()
@@ -87,14 +100,23 @@ internal object MurdokuGenerator {
         val roomCount = kotlin.math.max(3, kotlin.math.round(suspects.size * 0.7).toInt())
             .coerceAtMost(size * size / 3)
         val regions = MurdokuBoardGen.generateRegions(size, roomCount, rng)
+        val regionNames = List(regions.max() + 1) { rng.nextInt(AREA_NAME_COUNT) }
         val solution = MurdokuBoardGen.placeSolution(size, regions, victimPerson, rng) ?: return null
         val victimCell = solution.indexOf(victimPerson)
+        val solutionCells = solution.filter { it != 0 }.map { solution.indexOf(it) }.toSet()
 
-        // 2. Clues: alle in der Lösung wahren Kandidaten (sehr restriktiv ⇒ eindeutig),
+        // 2. Objekte möblieren (nicht-begehbare meiden die Lösungszellen)
+        val objects = MurdokuFurnishing.furnish(size, regions, regionNames, solutionCells, rng)
+
+        // 3. Clues: alle in der Lösung wahren Kandidaten (sehr restriktiv ⇒ eindeutig),
         //    dann per Pruning auf ein Minimum reduzieren (schwierigkeits-abhängige Reihenfolge)
-        val all = suspects.flatMap { MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, rng) }
+        var all = suspects.flatMap {
+            MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng)
+        }
         if (all.isEmpty()) return null
-        val pruned = pruneToUnique(size, regions, victimCell, all, difficulty, rng) ?: return null
+        // Kandidaten deckeln: das Pruning testet jeden Clue einzeln per Solver
+        if (all.size > MAX_CANDIDATES) all = rng.shuffled(all).take(MAX_CANDIDATES)
+        val pruned = pruneToUnique(size, regions, victimCell, objects, all, difficulty, rng, deadlineMs) ?: return null
         val culprit = MurdokuRules.culprit(solution, size, regions, victimCell)
         if (culprit < 0) return null
 
@@ -104,15 +126,32 @@ internal object MurdokuGenerator {
             seed = baseSeed + attempt,
             difficulty = difficultyTag(difficulty),
             regions = regions.toList(),
-            objects = List(size * size) { 0 },
+            objects = objects.toList(),
             givens = List(size * size) { 0 },
             solution = solution.toList(),
             victimCell = victimCell,
             victimPerson = victimPerson,
             clues = pruned,
-            names = List(size) { rng.nextInt(NAME_COUNT) },
-            regionNames = List(regions.max() + 1) { rng.nextInt(AREA_NAME_COUNT) }
+            names = namesByInitial(size, victimPerson, rng),
+            regionNames = regionNames,
+            colorSchemeIndex = colorSchemeIndex.coerceIn(MurdokuColorSchemes.ALL.indices)
         )
+    }
+
+    /**
+     * Namen so wählen, dass der Anfangsbuchstabe zum Buchstabensymbol der Person passt
+     * (A, B, C … bzw. „V“ fürs Opfer). Ergebnis: Index pro Person in R.array.murdoku_names.
+     */
+    private fun namesByInitial(size: Int, victimPerson: Int, rng: MurdokuRng): List<Int> {
+        val used = mutableSetOf<Int>()
+        return List(size) { p ->
+            val label = personLabel(p + 1, victimPerson)
+            val candidates = NAMES.withIndex()
+                .filter { (idx, name) -> name.first().uppercase() == label && idx !in used }
+            val (idx, _) = rng.pick(candidates)
+            used += idx
+            idx
+        }
     }
 
     /**
@@ -125,18 +164,21 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        objects: IntArray,
         clues: List<MurdokuClue>,
         difficulty: Difficulty,
-        rng: MurdokuRng
+        rng: MurdokuRng,
+        deadlineMs: Long
     ): List<MurdokuClue>? {
-        if (!isUnique(size, regions, victimCell, clues)) return null
+        if (!isUnique(size, regions, victimCell, objects, clues)) return null
         // Entfernungs-Reihenfolge: Rang höher = wird zuerst entfernt.
         val rank = MurdokuClueGen.removalRank(difficulty)
         val order = rng.shuffled(clues).sortedByDescending { rank[it.type] ?: 0 }
         var current = clues
         for (clue in order) {
+            if (System.currentTimeMillis() > deadlineMs) return null // Budget erschöpft
             val candidate = current - clue
-            if (isUnique(size, regions, victimCell, candidate)) current = candidate
+            if (isUnique(size, regions, victimCell, objects, candidate)) current = candidate
         }
         return current
     }
@@ -146,6 +188,7 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        objects: IntArray,
         clues: List<MurdokuClue>
     ): Boolean {
         val solver = MurdokuSolver(
@@ -154,7 +197,7 @@ internal object MurdokuGenerator {
             victimCell = victimCell,
             givens = IntArray(size * size),
             clues = clues,
-            objects = IntArray(size * size)
+            objects = objects
         )
         solver.nodeLimit = 5_000_000L
         val solutions = solver.findSolutions(2)

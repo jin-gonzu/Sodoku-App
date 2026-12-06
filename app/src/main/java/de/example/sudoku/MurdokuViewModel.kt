@@ -105,7 +105,7 @@ class MurdokuViewModel(
 
     // ---------------------------------------------------------------- Spielablauf
 
-    fun newGame(difficulty: Difficulty) = startNewGame(difficulty)
+    fun newGame(difficulty: Difficulty, colorSchemeIndex: Int = 0) = startNewGame(difficulty, colorSchemeIndex)
 
     /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
     fun loadLevel(level: BundledMurdokuLevel) {
@@ -124,7 +124,7 @@ class MurdokuViewModel(
         save()
     }
 
-    private fun startNewGame(difficulty: Difficulty) {
+    private fun startNewGame(difficulty: Difficulty, colorSchemeIndex: Int = 0) {
         generationJob?.cancel()
         _clueCheckPersons.value = emptySet()
         val previous = _state.value
@@ -138,7 +138,7 @@ class MurdokuViewModel(
             val seed = System.nanoTime()
             val generated = withContext(Dispatchers.Default) {
                 runCatching {
-                    MurdokuGenerator.generate(MurdokuGenerator.DEFAULT_SIZE, difficulty, seed)
+                    MurdokuGenerator.generate(MurdokuGenerator.DEFAULT_SIZE, difficulty, seed, colorSchemeIndex = colorSchemeIndex)
                 }.getOrNull()
             }
             if (generated == null) {
@@ -348,8 +348,8 @@ class MurdokuViewModel(
             values = s.givens,
             marks = List(s.cellCount) { 0 },
             notes = List(s.cellCount) { 0 },
-            // Bei versteckter Opfer-Karte ist das Opfer in den Vorgaben nicht platziert
-            victimCell = if (s.victimHidden) -1 else s.victimCell,
+            // Das Opfer ist zu Spielbeginn nicht platziert – der Spieler setzt es selbst.
+            victimCell = -1,
             undoDepth = undoStack.size,
             activeHint = null,
             message = MurdokuMessage.ResetDone

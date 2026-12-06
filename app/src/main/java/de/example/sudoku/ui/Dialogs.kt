@@ -63,7 +63,7 @@ fun NewGameDialog(
 }
 
 @Composable
-private fun RadioRow(selected: Boolean, label: String, onClick: () -> Unit) {
+internal fun RadioRow(selected: Boolean, label: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)

@@ -35,13 +35,10 @@ data class MurdokuState(
     val regionNames: List<Int> = emptyList(),
     /**
      * Opfer-Zelle/-Person. Die Person ist stets bekannt; victimCell = -1 bedeutet
-     * „noch nicht positioniert“ (bei Levels mit versteckter Opfer-Karte,
-     * [victimHidden]): der User platziert das Opfer im Spiel selbst.
+     * „noch nicht positioniert“ – das Opfer wird immer vom User im Spiel platziert.
      */
     val victimCell: Int = -1,
     val victimPerson: Int = -1,
-    /** true, wenn das Opfer nicht initial positioniert ist, sondern vom User platziert wird. */
-    val victimHidden: Boolean = false,
     val givens: List<Int> = emptyList(),
     val clues: List<MurdokuClue> = emptyList(),
     /** Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1). Nicht-begehbare Objekt-Felder sind blockiert. */
@@ -131,10 +128,12 @@ data class MurdokuState(
 
     /**
      * Gelöst = alle platziert, keine Konflikte und alle Clues erfüllt (eindeutige Lösung).
-     * Bei Levels mit versteckter Opfer-Karte ([victimHidden]) zusätzlich: Opfer gesetzt.
+     * Ist eine Opfer-Person gesetzt ([victimPerson] in 1..size), muss das Opfer
+     * außerdem platziert sein ([victimSet]).
      */
     val finished: Boolean by lazy(LazyThreadSafetyMode.NONE) {
-        !isLoading && allPlaced && conflicts.isEmpty() && cluesHold && (!victimHidden || victimSet)
+        !isLoading && allPlaced && conflicts.isEmpty() && cluesHold &&
+            (victimPerson !in 1..size || victimSet)
     }
 
     val cluesHold: Boolean by lazy(LazyThreadSafetyMode.NONE) {

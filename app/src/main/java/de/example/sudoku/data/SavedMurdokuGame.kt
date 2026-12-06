@@ -16,8 +16,6 @@ data class SavedMurdokuGame(
     val regions: List<Int>,
     val victimCell: Int,
     val victimPerson: Int,
-    /** true = Opfer-Karte versteckt; Opfer ist erst gesetzt, wenn victimCell/victimPerson >= 0. */
-    val victimHidden: Boolean = false,
     val givens: List<Int>,
     val clues: List<MurdokuClue>,
     /** Objekt pro Feld (0 = keins); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
@@ -70,11 +68,8 @@ data class SavedMurdokuGame(
         require(notes.isEmpty() || notes.size == cells)
         require((givens + solution + values + marks + notes).all { it >= 0 })
         require((givens + solution + values).all { it in 0..size })
-        // Bei versteckter Opfer-Karte darf das Opfer noch ungesetzt sein (-1).
-        require(
-            if (victimHidden) victimCell in -1 until cells && victimPerson in -1..size
-            else victimCell in 0 until cells && victimPerson in 1..size
-        )
+        // Das Opfer ist zu Spielbeginn nicht positioniert (-1), der Spieler setzt es selbst.
+        require(victimCell in -1 until cells && victimPerson in -1..size)
         require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
         require(names.isEmpty() || names.size == size)
         require(regionNames.isEmpty() || regionNames.all { it >= 0 })
@@ -87,7 +82,6 @@ data class SavedMurdokuGame(
             regionNames = regionNames,
             victimCell = victimCell,
             victimPerson = victimPerson,
-            victimHidden = victimHidden,
             givens = givens,
             clues = clues,
             objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
@@ -128,7 +122,6 @@ data class SavedMurdokuGame(
             regions = s.regions,
             victimCell = s.victimCell,
             victimPerson = s.victimPerson,
-            victimHidden = s.victimHidden,
             givens = s.givens,
             clues = s.clues,
             objects = s.objects,

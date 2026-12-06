@@ -52,7 +52,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private enum class AppScreen { HOME, GAME, MURDOKU_LEVELS, STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG }
+private enum class AppScreen {
+    HOME, GAME, MURDOKU_LEVELS, MURDOKU_OWN_LEVELS, MURDOKU_BUNDLED_LEVELS,
+    STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG
+}
 
 /** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
 private enum class GameKind { SUDOKU, MURDOKU }
@@ -69,7 +72,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     // Debug-Ansichten. Asynchron auf Dispatchers.Default laden (parallel pro Datei), damit der
     // App-Start nicht blockiert; bis dahin zeigen die Murdoku-Screens eine Ladeanzeige.
     var murdokuLevels by remember { mutableStateOf<List<BundledMurdokuLevel>>(emptyList()) }
-    LaunchedEffect(context) {
+    var murdokuLevelsVersion by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(context, murdokuLevelsVersion) {
         murdokuLevels = withContext(Dispatchers.Default) {
             // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher).
             MurdokuLevelJson.loadFromAssetsAsync(context) +
@@ -81,10 +85,22 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var currentScreen by rememberSaveable { mutableStateOf(AppScreen.HOME) }
     var gameKind by rememberSaveable { mutableStateOf(GameKind.SUDOKU) }
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
+    var showMurdokuGenerateDialog by rememberSaveable { mutableStateOf(false) }
+    var murdokuSchemeIndex by rememberSaveable { mutableStateOf(0) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
     var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
+
+    /** Level aus einer Liste starten: als neuen Murdoku-Fall laden und ins Spiel wechseln. */
+    fun startMurdokuLevel(level: BundledMurdokuLevel) {
+        gameKind = GameKind.MURDOKU
+        vm.setLastKind(GameKind.MURDOKU.name)
+        murdokuVm.loadLevel(level)
+        noteMode = false
+        murdokuTool = MurdokuTool.PLACE
+        currentScreen = AppScreen.GAME
+    }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
     val timerPaused = currentScreen != AppScreen.GAME || showNewGameDialog
@@ -186,24 +202,39 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                 AppScreen.MURDOKU_LEVELS -> {
                     if (murdokuLevels.isEmpty()) {
                         MurdokuLevelsLoading()
-                    } else MurdokuLevelSelect(
-                        levels = murdokuLevels,
-                        onLevelClick = { level ->
-                            // Level aus der Liste starten: als neuen Murdoku-Fall laden und ins Spiel wechseln.
-                            gameKind = GameKind.MURDOKU
-                            vm.setLastKind(GameKind.MURDOKU.name)
-                            murdokuVm.loadLevel(level)
-                            noteMode = false
-                            murdokuTool = MurdokuTool.PLACE
-                            currentScreen = AppScreen.GAME
-                        },
-                        generateEnabled = true,
-                        onGenerateClick = {
-                            gameKind = GameKind.MURDOKU
-                            showNewGameDialog = true
-                        },
+                    } else MurdokuModeMenu(
+                        onOwnLevels = { currentScreen = AppScreen.MURDOKU_OWN_LEVELS },
+                        onBundledLevels = { currentScreen = AppScreen.MURDOKU_BUNDLED_LEVELS },
                         onDebugClick = { murdokuDebugLevel = -1; currentScreen = AppScreen.MURDOKU_DEBUG },
                         onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG }
+                    )
+                }
+                AppScreen.MURDOKU_OWN_LEVELS -> {
+                    if (murdokuLevels.isEmpty()) {
+                        MurdokuLevelsLoading()
+                    } else MurdokuOwnLevelsPage(
+                        levels = murdokuLevels.filter { it.generated },
+                        onLevelClick = { level -> startMurdokuLevel(level) },
+                        onGenerateClick = {
+                            gameKind = GameKind.MURDOKU
+                            showMurdokuGenerateDialog = true
+                        },
+                        onDeleteLevel = { level ->
+                            if (level.generatedSeed >= 0) {
+                                GeneratedLevelStore.delete(context, level.generatedSeed, level.size)
+                                murdokuLevelsVersion++
+                            }
+                        },
+                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                    )
+                }
+                AppScreen.MURDOKU_BUNDLED_LEVELS -> {
+                    if (murdokuLevels.isEmpty()) {
+                        MurdokuLevelsLoading()
+                    } else MurdokuBundledLevelsPage(
+                        levels = murdokuLevels.filter { !it.generated },
+                        onLevelClick = { level -> startMurdokuLevel(level) },
+                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
                 AppScreen.MURDOKU_DEBUG -> {
@@ -266,6 +297,24 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                 }
             }
         }
+    }
+
+    if (showMurdokuGenerateDialog) {
+        MurdokuGenerateDialog(
+            initialDifficulty = murdokuState.difficulty,
+            initialSchemeIndex = murdokuSchemeIndex,
+            onConfirm = { difficulty, schemeIndex ->
+                murdokuSchemeIndex = schemeIndex
+                murdokuVm.newGame(difficulty, schemeIndex)
+                gameKind = GameKind.MURDOKU
+                vm.setLastKind(GameKind.MURDOKU.name)
+                noteMode = false
+                murdokuTool = MurdokuTool.PLACE
+                showMurdokuGenerateDialog = false
+                currentScreen = AppScreen.GAME
+            },
+            onDismiss = { showMurdokuGenerateDialog = false }
+        )
     }
 
     if (showNewGameDialog) {

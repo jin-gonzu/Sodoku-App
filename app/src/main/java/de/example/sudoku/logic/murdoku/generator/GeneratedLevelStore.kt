@@ -24,19 +24,36 @@ object GeneratedLevelStore {
         File(context.filesDir, DIR).apply { mkdirs() }
 
     /** Dateiname für ein Level: gen-<seed>-<size>x<size>.json */
-    private fun fileFor(context: Context, level: GeneratedMurdokuLevel): File =
-        File(dir(context), "gen-${level.seed}-${level.size}x${level.size}.json")
+    private fun fileFor(dir: File, seed: Long, size: Int): File =
+        File(dir, "gen-$seed-${size}x$size.json")
 
     /** Speichert [level] als JSON; vorhandene Datei mit gleichem Seed wird überschrieben. */
     fun save(context: Context, level: GeneratedMurdokuLevel) {
+        saveTo(dir(context), level)
+    }
+
+    /** Wie [save], aber mit explizitem Verzeichnis (testbar ohne Android). */
+    fun saveTo(dir: File, level: GeneratedMurdokuLevel) {
         runCatching {
-            fileFor(context, level).writeText(json.encodeToString(GeneratedMurdokuLevel.serializer(), level))
+            dir.mkdirs()
+            fileFor(dir, level.seed, level.size)
+                .writeText(json.encodeToString(GeneratedMurdokuLevel.serializer(), level))
         }
     }
 
+    /** Löscht das gespeicherte Level mit [seed] und [size]; true, wenn eine Datei entfernt wurde. */
+    fun delete(context: Context, seed: Long, size: Int): Boolean = delete(dir(context), seed, size)
+
+    /** Wie [delete], aber mit explizitem Verzeichnis (testbar ohne Android). */
+    fun delete(dir: File, seed: Long, size: Int): Boolean =
+        fileFor(dir, seed, size).delete()
+
     /** Lädt alle gespeicherten generierten Level (ungültige Dateien werden übersprungen). */
-    fun loadAll(context: Context): List<GeneratedMurdokuLevel> {
-        val files = dir(context).listFiles()?.filter { it.extension == "json" } ?: return emptyList()
+    fun loadAll(context: Context): List<GeneratedMurdokuLevel> = loadAll(dir(context))
+
+    /** Wie [loadAll], aber mit explizitem Verzeichnis (testbar ohne Android). */
+    fun loadAll(dir: File): List<GeneratedMurdokuLevel> {
+        val files = dir.listFiles()?.filter { it.extension == "json" } ?: return emptyList()
         return files.mapNotNull { f ->
             runCatching { json.decodeFromString<GeneratedMurdokuLevel>(f.readText()) }.getOrNull()
         }.sortedByDescending { it.seed }

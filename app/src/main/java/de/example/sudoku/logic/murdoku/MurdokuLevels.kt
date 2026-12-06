@@ -36,10 +36,12 @@ data class BundledMurdokuLevel(
     val bundledGivens: List<Int> = emptyList(),
     /** Lösung pro Feld (generierte Level), leer = unbekannt. */
     val bundledSolution: List<Int> = emptyList(),
-    /** Opfer-Zelle (generierte Level), -1 = nicht gesetzt. */
-    val bundledVictimCell: Int = -1,
-    /** Opfer-Person (generierte Level), -1 = nicht gesetzt. */
+    /** Opfer-Person (generierte Level), -1 = keine; die Position setzt immer der Spieler. */
     val bundledVictimPerson: Int = -1,
+    /** true = selbst generiertes Level (JSON im App-Speicher), false = mitgeliefertes Asset-Level. */
+    val generated: Boolean = false,
+    /** Seed des generierten Levels (nur wenn [generated]), sonst -1 – Dateischlüssel fürs Löschen. */
+    val generatedSeed: Long = -1,
     /* --- Visuelle Angaben (optional, z. B. aus JSON-Level-Import) --- */
     /** Boden-Textur pro Region (Index in die Textur-Liste des Boards), leer = Standard-Mapping. */
     val regionFloorTypes: List<Int> = emptyList(),
@@ -82,7 +84,8 @@ fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
     givens = if (bundledGivens.size == size * size) bundledGivens else List(size * size) { 0 },
     solution = if (bundledSolution.size == size * size) bundledSolution else List(size * size) { 0 },
     values = List(size * size) { 0 },
-    victimCell = bundledVictimCell,
+    // Das Opfer startet immer unpositioniert – der Spieler platziert es im Spiel.
+    victimCell = -1,
     victimPerson = bundledVictimPerson,
     clues = if (structuredClues.isNotEmpty()) {
         structuredClues

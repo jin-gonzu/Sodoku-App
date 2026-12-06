@@ -14,6 +14,15 @@
     <string name="cd_home">Startseite</string>
     <string name="murdoku_levels_title">Murdoku – Level wählen</string>
     <string name="murdoku_level_generate">Eigenes Level generieren</string>
+    <string name="murdoku_generate_title">Murdoku-Level generieren</string>
+    <string name="murdoku_generate_scheme">Farbkonzept</string>
+    <string name="murdoku_own_levels_title">Eigene Level</string>
+    <string name="murdoku_bundled_levels_title">Bereits vorhandene Level</string>
+    <string name="murdoku_no_own_levels">Noch keine eigenen Level generiert.</string>
+    <string name="murdoku_back">Zurück</string>
+    <string name="murdoku_delete_level_title">Level löschen?</string>
+    <string name="murdoku_delete_level_msg">„%1$s“ wird dauerhaft gelöscht.</string>
+    <string name="murdoku_delete">Löschen</string>
     <string name="murdoku_diff_all">Alle</string>
     <string name="murdoku_diff_very_easy">Sehr leicht</string>
     <string name="murdoku_diff_expert">Experte</string>

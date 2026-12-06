@@ -8,18 +8,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,19 +85,108 @@ private fun HomeChoiceButton(title: String, description: String, onClick: () -> 
 }
 
 /**
- * Level-Auswahl im Murdoku-Modus: feste Level (per JSON-Import, Layout/Optik) plus
- * „Eigenes Level generieren“ und Debug-Ansichten.
- * [generateEnabled] = false graut den Generieren-Button aus (bis selbst generierte
- * Level das Opfer ebenfalls vom User setzen lassen).
+ * Menü im Murdoku-Modus: eigene (generierte) Level vs. bereits vorhandene Level
+ * (Assets) sind getrennte Seiten; dazu Debug-Ansichten.
  */
 @Composable
-fun MurdokuLevelSelect(
+fun MurdokuModeMenu(
+    onOwnLevels: () -> Unit,
+    onBundledLevels: () -> Unit,
+    onDebugClick: () -> Unit,
+    onObjectDebugClick: () -> Unit
+) {
+    val colors = LocalSudokuColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.murdoku_levels_title),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.title
+        )
+        Button(onClick = onOwnLevels, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_own_levels_title))
+        }
+        Button(onClick = onBundledLevels, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_bundled_levels_title))
+        }
+        OutlinedButton(onClick = onDebugClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Debug-Ansicht")
+        }
+        OutlinedButton(onClick = onObjectDebugClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Objekt-Debug")
+        }
+    }
+}
+
+/**
+ * Seite „Eigene Level“: selbst generierte Level (als JSON persistiert, löschbar)
+ * plus Button zum Generieren eines neuen Levels.
+ */
+@Composable
+fun MurdokuOwnLevelsPage(
     levels: List<BundledMurdokuLevel>,
     onLevelClick: (BundledMurdokuLevel) -> Unit,
     onGenerateClick: () -> Unit,
-    onDebugClick: () -> Unit,
-    onObjectDebugClick: () -> Unit = onDebugClick,
-    generateEnabled: Boolean = false
+    onDeleteLevel: (BundledMurdokuLevel) -> Unit,
+    onBack: () -> Unit
+) {
+    val colors = LocalSudokuColors.current
+    var pendingDelete by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(R.string.murdoku_own_levels_title),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.title
+        )
+        if (levels.isEmpty()) {
+            Text(
+                stringResource(R.string.murdoku_no_own_levels),
+                fontSize = 13.sp,
+                color = colors.info
+            )
+        }
+        levels.forEach { level ->
+            MurdokuLevelCard(
+                level = level,
+                onClick = onLevelClick,
+                onDelete = { pendingDelete = level }
+            )
+        }
+        Button(onClick = onGenerateClick, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_level_generate))
+        }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_back))
+        }
+    }
+    pendingDelete?.let { level ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.murdoku_delete_level_title)) },
+            text = { Text(stringResource(R.string.murdoku_delete_level_msg, level.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    onDeleteLevel(level)
+                }) { Text(stringResource(R.string.murdoku_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.dialog_cancel)) }
+            }
+        )
+    }
+}
+
+/**
+ * Seite „Bereits vorhandene Level“: feste Level aus den Assets (per JSON-Import),
+ * mit Schwierigkeits-Filter.
+ */
+@Composable
+fun MurdokuBundledLevelsPage(
+    levels: List<BundledMurdokuLevel>,
+    onLevelClick: (BundledMurdokuLevel) -> Unit,
+    onBack: () -> Unit
 ) {
     val colors = LocalSudokuColors.current
     // Schwierigkeits-Filter: null = alle Level. Vorhandene Stufen in fester Reihenfolge.
@@ -103,7 +199,7 @@ fun MurdokuLevelSelect(
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            stringResource(R.string.murdoku_levels_title),
+            stringResource(R.string.murdoku_bundled_levels_title),
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.title
@@ -122,31 +218,49 @@ fun MurdokuLevelSelect(
                 ) { selectedDifficulty = if (selectedDifficulty == d) null else d }
             }
         }
-        visibleLevels.forEach { level ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, colors.padBorder),
-                onClick = { onLevelClick(level) }
-            ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
-                    Text(
-                        "${level.size}×${level.size} · ${stringResource(difficultyLabelRes(level.difficulty))}",
-                        fontSize = 13.sp,
-                        color = colors.info
+        visibleLevels.forEach { level -> MurdokuLevelCard(level, onLevelClick) }
+        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_back))
+        }
+    }
+}
+
+@Composable
+private fun MurdokuLevelCard(
+    level: BundledMurdokuLevel,
+    onClick: (BundledMurdokuLevel) -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    val colors = LocalSudokuColors.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, colors.padBorder),
+        onClick = { onClick(level) }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
+                Text(
+                    "${level.size}×${level.size} · ${stringResource(difficultyLabelRes(level.difficulty))}",
+                    fontSize = 13.sp,
+                    color = colors.info
+                )
+            }
+            if (onDelete != null) {
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = stringResource(R.string.murdoku_delete_level_title),
+                        tint = colors.info
                     )
                 }
             }
-        }
-        Button(onClick = onGenerateClick, enabled = generateEnabled, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.murdoku_level_generate))
-        }
-        OutlinedButton(onClick = onDebugClick, modifier = Modifier.fillMaxWidth()) {
-            Text("Debug-Ansicht")
-        }
-        OutlinedButton(onClick = onObjectDebugClick, modifier = Modifier.fillMaxWidth()) {
-            Text("Objekt-Debug")
         }
     }
 }

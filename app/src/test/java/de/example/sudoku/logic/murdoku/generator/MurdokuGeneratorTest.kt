@@ -3,9 +3,11 @@ package de.example.sudoku.logic.murdoku.generator
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.MurdokuSolver
+import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -22,7 +24,7 @@ class MurdokuGeneratorTest {
             victimCell = level.victimCell,
             givens = IntArray(size * size),
             clues = level.clues,
-            objects = IntArray(size * size)
+            objects = level.objects.toIntArray()
         )
         val solutions = solver.findSolutions(2)
         assertTrue("Solver abgebrochen", !solver.aborted)
@@ -64,9 +66,45 @@ class MurdokuGeneratorTest {
         for (clue in level.clues) {
             assertTrue(
                 "Clue $clue muss in der Lösung gelten",
-                MurdokuClueEval.holds(clue, solution, level.size, regions, level.victimCell, IntArray(level.size * level.size))
+                MurdokuClueEval.holds(clue, solution, level.size, regions, level.victimCell, level.objects.toIntArray())
             )
         }
+    }
+
+    @Test
+    fun `Namensinitial passt zum Buchstabensymbol und Opfer hat Clue`() {
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 33L, budgetMs = 10_000)
+        val names = listOf(
+            "Anna", "Ben", "Carla", "David", "Emma", "Felix", "Greta", "Hannah", "Ida", "Jonas",
+            "Klara", "Leon", "Lina", "Moritz", "Nele", "Otto", "Paula", "Quirin", "Rosa", "Sam",
+            "Tara", "Ulli", "Vincent", "Wiebke", "Alexander", "Bella", "Carol", "Dalia", "Evangeline", "Viraj"
+        )
+        for (p in 1..level.size) {
+            val label = de.example.sudoku.model.personLabel(p, level.victimPerson)
+            val name = names[level.names[p - 1]]
+            assertEquals("Person $p: Label $label vs Name $name", label, name.first().uppercase())
+        }
+        val bundled = level.toBundled()
+        assertEquals(GeneratedMurdokuLevel.VICTIM_CLUE, bundled.clueTexts[level.victimPerson - 1])
+    }
+
+    @Test
+    fun `Objekte sind gesetzt und blockieren keine Lösungszellen`() {
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = 44L, budgetMs = 10_000)
+        val solution = level.solution.toIntArray()
+        assertTrue("mindestens ein Objekt erwartet", level.objects.any { it != 0 })
+        val solutionCells = solution.withIndex().filter { it.value != 0 }.map { it.index }.toSet()
+        for (cell in solutionCells) {
+            val obj = level.objects[cell]
+            if (obj != 0) {
+                // Objekt auf einer Lösungszelle muss begehbar sein
+                assertTrue(
+                    "Objekt $obj auf Lösungszelle $cell muss begehbar sein",
+                    de.example.sudoku.model.MurdokuObject.entries[obj - 1].walkable
+                )
+            }
+        }
+        assertUnique(level)
     }
 
     @Test
@@ -88,6 +126,41 @@ class MurdokuGeneratorTest {
             p != level.victimPerson && level.regions[solution.indexOf(p)] == victimRegion
         }
         assertEquals(1, inRegion)
+    }
+
+    @Test
+    fun `generiertes Level startet mit unpositioniertem Opfer`() {
+        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.EASY, seed = 11L, budgetMs = 10_000)
+        val state = level.toBundled().toState()
+        assertTrue("generiertes Level als eigenes markiert", level.toBundled().generated)
+        assertEquals("Opfer-Person ist bekannt", level.victimPerson, state.victimPerson)
+        assertEquals("Opfer ist zu Beginn NICHT positioniert", -1, state.victimCell)
+        assertFalse("ohne platziertes Opfer nicht finished", state.finished)
+    }
+
+    @Test
+    fun `zehn Farbkonzepte mit Objektfarben vorhanden`() {
+        assertEquals(10, MurdokuColorSchemes.ALL.size)
+        for (scheme in MurdokuColorSchemes.ALL) {
+            assertTrue("Schema ${scheme.name}: Füllfarben leer", scheme.fillColors.isNotEmpty())
+            assertTrue("Schema ${scheme.name}: Objektfarben leer", scheme.objectColors.isNotEmpty() || scheme.name == "Lake fishing")
+        }
+    }
+
+    @Test
+    fun `Farbkonzept wird zyklisch auf Regionen abgebildet`() {
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.EASY, seed = 21L, budgetMs = 10_000, colorSchemeIndex = 2)
+        val bundled = level.toBundled()
+        val regionCount = level.regions.max() + 1
+        val scheme = MurdokuColorSchemes.ALL[2]
+        assertEquals(regionCount, bundled.regionFillColors.size)
+        assertEquals(regionCount, bundled.regionEdgeColors.size)
+        assertEquals(scheme.fillColors[0], bundled.regionFillColors[0])
+        assertEquals(scheme.objectColors, bundled.objectColors)
+        // zyklisch: Region scheme.size bekommt wieder Farbe 0
+        if (regionCount > scheme.fillColors.size) {
+            assertEquals(scheme.fillColors[0], bundled.regionFillColors[scheme.fillColors.size])
+        }
     }
 
     @Test

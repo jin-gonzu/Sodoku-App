@@ -1,0 +1,104 @@
+package de.example.sudoku.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.generator.MurdokuColorSchemes
+import de.example.sudoku.model.Difficulty
+
+/**
+ * Dialog zum Generieren eines eigenen Murdoku-Levels: Schwierigkeit und Farbkonzept
+ * (aus den Asset-Levels extrahiert, siehe [MurdokuColorSchemes]). Modus ist immer Murdoku.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MurdokuGenerateDialog(
+    initialDifficulty: Difficulty,
+    initialSchemeIndex: Int,
+    onConfirm: (Difficulty, Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var difficulty by rememberSaveable { mutableStateOf(initialDifficulty) }
+    var schemeIndex by rememberSaveable { mutableStateOf(initialSchemeIndex.coerceIn(MurdokuColorSchemes.ALL.indices)) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.murdoku_generate_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.dialog_difficulty))
+                Difficulty.entries.forEach { d ->
+                    RadioRow(selected = difficulty == d, label = stringResource(d.labelRes)) { difficulty = d }
+                }
+                Text(stringResource(R.string.murdoku_generate_scheme), modifier = Modifier.padding(top = 8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    MurdokuColorSchemes.ALL.forEachIndexed { index, scheme ->
+                        val selected = index == schemeIndex
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .selectable(selected = selected, onClick = { schemeIndex = index }, role = Role.RadioButton)
+                                .padding(6.dp)
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                scheme.fillColors.take(4).forEach { c ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Color(c))
+                                    )
+                                }
+                            }
+                            Text(scheme.name, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(difficulty, schemeIndex) }) { Text(stringResource(R.string.dialog_start)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) }
+        }
+    )
+}

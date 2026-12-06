@@ -140,7 +140,6 @@ class GameRepositoryTest {
             regionNames = listOf(2, 5),
             victimCell = 23,
             victimPerson = 5,
-            victimHidden = true,
             givens = List(cells) { 0 }.toMutableList().also { it[23] = 5 }.toList(),
             clues = listOf(de.example.sudoku.model.MurdokuClue(1, de.example.sudoku.model.MurdokuClueType.IN_ROW, value = 0)),
             objects = List(cells) { 0 }.toMutableList().also { it[0] = 3 }.toList(),
@@ -169,7 +168,6 @@ class GameRepositoryTest {
         assertEquals(state.values, restored.values)
         assertEquals(state.marks, restored.marks)
         assertEquals(state.notes, restored.notes)
-        assertTrue(restored.victimHidden)
         assertTrue(restored.isNoted(5, 2))
         assertEquals(state.names, restored.names)
         assertEquals(state.clues, restored.clues)

@@ -70,6 +70,7 @@ internal object MurdokuClueGen {
         size: Int,
         regions: IntArray,
         victimPerson: Int,
+        objects: IntArray,
         rng: MurdokuRng
     ): List<MurdokuClue> {
         val cell = solution.indexOf(suspect)
@@ -135,9 +136,38 @@ internal object MurdokuClueGen {
             val count = countInRegion(solution, regions, size, region)
             raw += MurdokuClue(suspect, MurdokuClueType.COUNT_IN_AREA, other = region, value = count, value2 = count)
         }
+        // Objekt-Clues (NEXT_TO_OBJECT: other = Objekt-Zelle; *_OBJECT_TYPE: other/value = Objekttyp ordinal+1)
+        if (objects.size == size * size) {
+            val myType = objects[cell]
+            if (myType != 0) {
+                raw += MurdokuClue(suspect, MurdokuClueType.ON_OBJECT, other = myType)
+                raw += MurdokuClue(suspect, MurdokuClueType.ALONE_ON_OBJECT, other = myType)
+            }
+            for (oc in 0 until size * size) {
+                val t = objects[oc]
+                if (t == 0) continue
+                if (myType != t) raw += MurdokuClue(suspect, MurdokuClueType.NOT_ON_OBJECT, other = t)
+                if (MurdokuGeometry.beside(cell, oc, size, regions)) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT, other = oc)
+                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = t)
+                    raw += MurdokuClue(suspect, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = t)
+                } else {
+                    raw += MurdokuClue(suspect, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = t)
+                }
+            }
+            // Objektzahl pro Gebiet: other = Gebiet, value = Objekttyp, value2 = Mindestanzahl
+            for (region in regions.distinct()) {
+                for (t in objects.distinct()) {
+                    if (t == 0) continue
+                    val count = (0 until size * size).count { regions[it] == region && objects[it] == t }
+                    if (count > 0) {
+                        raw += MurdokuClue(suspect, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = region, value = t, value2 = count)
+                    }
+                }
+            }
+        }
 
         // Nur Clues behalten, die in der Lösung tatsächlich wahr sind.
-        val objects = IntArray(size * size)
         return raw.filter {
             MurdokuClueEval.holds(it, solution, size, regions, victimCell, objects)
         }.let { valid ->
