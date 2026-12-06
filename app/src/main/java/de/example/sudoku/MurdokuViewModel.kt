@@ -11,6 +11,7 @@ import de.example.sudoku.data.SavedMurdokuGame
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
+import de.example.sudoku.logic.murdoku.MurdokuHintEngine
 import de.example.sudoku.logic.murdoku.generator.GenerationProgress
 import de.example.sudoku.logic.murdoku.generator.MurdokuGenerator
 import de.example.sudoku.logic.murdoku.toState
@@ -410,6 +411,30 @@ class MurdokuViewModel(
 
     fun dismissClueCheck() {
         _clueCheck.value = null
+    }
+
+    /**
+     * Gestufter Hinweis (Konzept §8.1): Stufe 1..5, zyklisch weitergeschaltet.
+     * Verwendet ausschließlich die Deduction Engine ([MurdokuHintEngine.nextStagedHint]) –
+     * derselbe logische Schritt wie Human Solver und Generator, nie die gespeicherte Lösung.
+     */
+    fun requestHint() {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val stage = ((s.stagedHint?.stage ?: 0) % 5) + 1
+        val hint = MurdokuHintEngine.nextStagedHint(
+            values = s.values.toIntArray(),
+            size = s.size,
+            regions = s.regions.toIntArray(),
+            victimCell = s.victimCell,
+            givens = s.givens.toIntArray(),
+            clues = s.clues,
+            objects = s.objects.toIntArray(),
+            walkable = s.walkable.toSet(),
+            marks = s.marks,
+            stage = stage
+        )
+        _state.update { it.copy(stagedHint = hint, hints = it.hints + 1, activeHint = null) }
     }
 
     // ---------------------------------------------------------------- Undo

@@ -356,10 +356,17 @@ internal object MurdokuGenerator {
      * begrenzen, dabei repräsentativ bleiben (Round-Robin über die Familien je Verdächtigem,
      * damit wichtige Clue-Typen nicht allein durch Zufall ausgeschlossen werden).
      */
-    private fun capCandidates(all: List<MurdokuClue>, rng: MurdokuRng): List<MurdokuClue> {
-        // Deckel für die Kandidaten-Menge (Pruning testet jeden Clue einzeln per Solver)
-        if (all.size > MAX_CANDIDATES) return rng.shuffled(all).take(MAX_CANDIDATES)
-        return all
+    /**
+     * Deckel für die Kandidaten-Menge (Pruning testet jeden Clue einzeln per Solver).
+     * Zufällige Auswahl: zwei stratifizierte Varianten (pro Verdächtigem/Familie bzw.
+     * absolute Clues zuerst, Konzept §11.3) wurden gemessen und verworfen – das Abschneiden
+     * vor dem Pruning entfernt Ersetzungskandidaten, die enforceClueConstraints braucht,
+     * und senkt die Akzeptanzrate drastisch (0 bzw. 6 akzeptierte Versuche bei Seed 55/7x7
+     * statt zuverlässig akzeptierter Level mit Zufallsauswahl).
+     */
+    internal fun capCandidates(all: List<MurdokuClue>, rng: MurdokuRng): List<MurdokuClue> {
+        if (all.size <= MAX_CANDIDATES) return all
+        return rng.shuffled(all).take(MAX_CANDIDATES)
     }
 
     /** Human-Solver-Lauf auf dem Clue-Set (nur Deduction Rules, nie die gespeicherte Lösung). */

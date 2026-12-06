@@ -421,6 +421,22 @@ fun MurdokuContent(
                 if (tool != MurdokuTool.PLACE) onToolChange(MurdokuTool.PLACE)
                 block()
             }
+            // Gestufter Hinweis (Stufe 1..5, Konzept §8.1) – Text aus dem DeductionStep der Engine
+            s.stagedHint?.let { h ->
+                val hintText = when (h.stage) {
+                    1 -> stringResource(R.string.murdoku_hint_stage1, nameOf(h.person))
+                    2 -> buildString {
+                        appendLine(stringResource(R.string.murdoku_hint_stage2))
+                        h.clueIndices.mapNotNull { s.clues.getOrNull(it) }
+                            .forEach { appendLine("• " + it.asText(s.victimPerson, s.objects, regionLabels)) }
+                    }
+                    3 -> h.explanation
+                    4 -> stringResource(R.string.murdoku_hint_stage4) + " " + h.cells.joinToString(", ")
+                    else -> stringResource(R.string.murdoku_hint_stage5, h.ruleId, h.difficultyWeight) +
+                        "\n" + h.explanation
+                }
+                Text(hintText, fontSize = 12.5.sp, color = Color(0xFF444442))
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -472,6 +488,20 @@ fun MurdokuContent(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(stringResource(R.string.btn_check_clues), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = { runOther(vm::requestHint) },
+                    enabled = actionEnabled,
+                    border = BorderStroke(1.dp, Color(0xFF1F1F1F)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFF1F1F1F)
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        stringResource(R.string.btn_hint) + (s.stagedHint?.let { " ${it.stage}/5" } ?: ""),
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold
+                    )
                 }
                 if (s.solutionHints.isNotEmpty()) {
                     MurdokuActionButton(

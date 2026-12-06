@@ -45,6 +45,10 @@
     <string name="btn_game">Spiel</string>
     <string name="btn_undo">↶ Zurück</string>
     <string name="btn_hint">✦ Hinweis</string>
+    <string name="murdoku_hint_stage1">Stufe 1 – Betrachte Person %1$s und ihre Hinweise</string>
+    <string name="murdoku_hint_stage2">Stufe 2 – Kombiniere diese Hinweise:</string>
+    <string name="murdoku_hint_stage4">Stufe 4 – betroffene Zellen:</string>
+    <string name="murdoku_hint_stage5">Stufe 5 – Regel %1$s (Gewicht %2$d)</string>
     <string name="btn_hint_apply">✦ Anwenden</string>
     <string name="btn_hint_more">✦ Mehr erfahren (%1$d/4)</string>
     <string name="btn_hint_next">✦ Nächster Schritt (%1$d/4)</string>

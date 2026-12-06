@@ -3,6 +3,7 @@ package de.example.sudoku.model
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuHint
 import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.logic.murdoku.StagedHint
 
 /**
  * Murdoku: Personen-IDs laufen von 1 bis size. Eine davon ist das Opfer
@@ -64,6 +65,8 @@ data class MurdokuState(
     val isLoading: Boolean = true,
     val message: MurdokuMessage = MurdokuMessage.Generating,
     val activeHint: MurdokuHint? = null,
+    /** Gestufter Hinweis (Stufe 1..5, Konzept §8.1), null = keiner aktiv. */
+    val stagedHint: StagedHint? = null,
     /** Titel eines festen (mitgelieferten) Levels, leer bei generierten Fällen. */
     val levelTitle: String = "",
     /** Original-Clues als Freitext pro Person (Index person-1), z. B. 1:1 von murdoku.com übernommen. */

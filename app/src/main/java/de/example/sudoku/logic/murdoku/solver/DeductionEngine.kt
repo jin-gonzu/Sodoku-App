@@ -7,7 +7,10 @@ import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenAreaRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenColRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenRowRule
+import de.example.sudoku.logic.murdoku.solver.rules.NakedPairRule
+import de.example.sudoku.logic.murdoku.solver.rules.PointingRule
 import de.example.sudoku.logic.murdoku.solver.rules.SingleCandidateRule
+import de.example.sudoku.logic.murdoku.solver.rules.SubsetRule
 import de.example.sudoku.model.MurdokuClue
 
 /**
@@ -86,7 +89,7 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
     }
 
     companion object {
-        /** Standard-Regelsatz: Widerspruch, Platzierung, direkte Ausschlüsse, Hidden Singles, Täter. */
+        /** Standard-Regelsatz: Widerspruch, Platzierung, direkte Ausschlüsse, Hidden Singles, fortgeschrittene Regeln, Täter. */
         fun defaultRules(): List<DeductionRule> = listOf(
             ContradictionRule,
             SingleCandidateRule,
@@ -94,6 +97,9 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             HiddenRowRule,
             HiddenColRule,
             HiddenAreaRule,
+            PointingRule,
+            NakedPairRule,
+            SubsetRule,
             CulpritIdentifiedRule
         )
     }

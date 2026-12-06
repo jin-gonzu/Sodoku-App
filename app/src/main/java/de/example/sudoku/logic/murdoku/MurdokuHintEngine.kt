@@ -66,6 +66,27 @@ internal object MurdokuHintEngine {
         return step
     }
 
+    /**
+     * Nächster Hinweis in der Stufe [stage] (1..5, Konzept §8.1) – derselbe
+     * Deduction Step wie [nextDeductionStep], nur gestuft aufbereitet.
+     */
+    fun nextStagedHint(
+        values: IntArray,
+        size: Int,
+        regions: IntArray,
+        victimCell: Int,
+        givens: IntArray,
+        clues: List<MurdokuClue>,
+        objects: IntArray = IntArray(0),
+        walkable: Set<Int> = emptySet(),
+        marks: List<Int> = emptyList(),
+        stage: Int
+    ): StagedHint? {
+        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks)
+            ?: return null
+        return StagedHintBuilder.build(step, stage)
+    }
+
     fun nextHint(
         values: IntArray,
         size: Int,
