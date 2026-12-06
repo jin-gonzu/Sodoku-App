@@ -98,14 +98,19 @@ class MurdokuViewModel(
                 _state.value = restored
             } else {
                 // Kein oder beschädigter Spielstand: neuer Fall statt leerem Brett.
-                startNewGame(Difficulty.EASY)
+                startNewGame(Difficulty.EASY, size = MurdokuGenerator.DEFAULT_SIZE)
             }
         }
     }
 
     // ---------------------------------------------------------------- Spielablauf
 
-    fun newGame(difficulty: Difficulty, colorSchemeIndex: Int = 0) = startNewGame(difficulty, colorSchemeIndex)
+    fun newGame(
+        difficulty: Difficulty,
+        colorSchemeIndex: Int = 0,
+        size: Int = MurdokuGenerator.DEFAULT_SIZE,
+        themeId: String? = null
+    ) = startNewGame(difficulty, colorSchemeIndex, size, themeId)
 
     /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
     fun loadLevel(level: BundledMurdokuLevel) {
@@ -124,7 +129,12 @@ class MurdokuViewModel(
         save()
     }
 
-    private fun startNewGame(difficulty: Difficulty, colorSchemeIndex: Int = 0) {
+    private fun startNewGame(
+        difficulty: Difficulty,
+        colorSchemeIndex: Int = 0,
+        size: Int = MurdokuGenerator.DEFAULT_SIZE,
+        themeId: String? = null
+    ) {
         generationJob?.cancel()
         _clueCheckPersons.value = emptySet()
         val previous = _state.value
@@ -138,7 +148,7 @@ class MurdokuViewModel(
             val seed = System.nanoTime()
             val generated = withContext(Dispatchers.Default) {
                 runCatching {
-                    MurdokuGenerator.generate(MurdokuGenerator.DEFAULT_SIZE, difficulty, seed, colorSchemeIndex = colorSchemeIndex)
+                    MurdokuGenerator.generate(size, difficulty, seed, colorSchemeIndex = colorSchemeIndex, themeId = themeId)
                 }.getOrNull()
             }
             if (generated == null) {

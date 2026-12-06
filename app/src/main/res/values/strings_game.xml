@@ -16,6 +16,9 @@
     <string name="murdoku_level_generate">Eigenes Level generieren</string>
     <string name="murdoku_generate_title">Murdoku-Level generieren</string>
     <string name="murdoku_generate_scheme">Farbkonzept</string>
+    <string name="murdoku_generate_size">Brettgröße</string>
+    <string name="murdoku_generate_theme">Setting</string>
+    <string name="murdoku_generate_theme_random">Zufällig</string>
     <string name="murdoku_own_levels_title">Eigene Level</string>
     <string name="murdoku_bundled_levels_title">Bereits vorhandene Level</string>
     <string name="murdoku_no_own_levels">Noch keine eigenen Level generiert.</string>

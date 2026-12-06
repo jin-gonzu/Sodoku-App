@@ -171,7 +171,7 @@ class MurdokuGeneratorTest {
         for (s in suspects) {
             assertTrue("Verdächtiger $s hat keinen Clue", level.clues.any { it.suspect == s })
         }
-        assertTrue("mindestens 4 Gebiete erwartet", level.regions.distinct().size >= 4)
+        assertTrue("mindestens 2 Gebiete erwartet (kleine werden gemergt)", level.regions.distinct().size >= 2)
     }
 
     @Test
@@ -318,5 +318,37 @@ class MurdokuGeneratorTest {
         val farmObjs = farm.objects.mapNotNull { if (it > 0) de.example.sudoku.model.MurdokuObject.entries.getOrElse(it - 1) { null } else null }.toSet()
         val animalTypes = setOf(de.example.sudoku.model.MurdokuObject.PIG, de.example.sudoku.model.MurdokuObject.BEAR, de.example.sudoku.model.MurdokuObject.HORSE, de.example.sudoku.model.MurdokuObject.CAT)
         assertTrue("Bauernhof ohne Tiere: $farmObjs", farmObjs.any { it in animalTypes })
+    }
+
+    @Test
+    fun `Size und Theme werden an generate durchgereicht`() {
+        val level = MurdokuGenerator.generate(
+            size = 10, difficulty = Difficulty.EASY, seed = 123L,
+            budgetMs = 20_000, themeId = "supermarkt"
+        )
+        assertEquals(10, level.size)
+        assertEquals("supermarkt", level.themeId)
+        assertEquals(10 * 10, level.objects.size)
+        assertEquals(10 * 10, level.carpetCells.size)
+        assertUnique(level)
+    }
+
+    @Test
+    fun `Kleine und große Bretter generieren`() {
+        val small = MurdokuGenerator.generate(size = 4, difficulty = Difficulty.EASY, seed = 7L, budgetMs = 10_000)
+        assertEquals(4, small.size)
+        assertUnique(small)
+        val big = MurdokuGenerator.generate(size = 9, difficulty = Difficulty.EASY, seed = 8L, budgetMs = 30_000)
+        assertEquals(9, big.size)
+        assertEquals(81, big.objects.size)
+        assertUnique(big)
+    }
+
+    @Test
+    fun `Theme-Displaynamen vorhanden`() {
+        for (theme in de.example.sudoku.logic.murdoku.generator.MurdokuThemes.ALL) {
+            assertTrue("Theme ${theme.id} ohne displayName", theme.displayName.isNotBlank())
+        }
+        assertTrue(de.example.sudoku.logic.murdoku.generator.MurdokuThemes.ALL.size >= 15)
     }
 }

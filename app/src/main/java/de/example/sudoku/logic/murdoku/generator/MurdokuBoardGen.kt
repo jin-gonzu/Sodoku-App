@@ -8,8 +8,14 @@ import de.example.sudoku.logic.murdoku.MurdokuGeometry
  */
 internal object MurdokuBoardGen {
 
-    /** Mindestgröße eines Gebiets, damit es eine Person aufnehmen kann. */
-    private const val MIN_REGION_SIZE = 3
+    /** Mindestgröße eines Gebiets, damit es eine Person aufnehmen kann.
+     *  Skaliert mit der Brettgröße (bei 16×16 sonst zu viele Mikro-Räume). */
+    private fun minRegionSize(size: Int): Int = when {
+        size <= 7 -> 3
+        size <= 10 -> 4
+        size <= 13 -> 5
+        else -> 6
+    }
 
     /**
      * Partitioniert das size×size-Gitter in zusammenhängende Gebiete:
@@ -39,17 +45,17 @@ internal object MurdokuBoardGen {
                 region[cell] = nb?.let { region[it] } ?: 0
             }
         }
-        mergeSmallRegions(region, size)
+        mergeSmallRegions(region, size, minRegionSize(size))
         return remapContiguous(region)
     }
 
     /** Gegliedert werden Gebiete unter [MIN_REGION_SIZE] Zellen in ein zufälliges Nachbargebiet. */
-    private fun mergeSmallRegions(region: IntArray, size: Int) {
+    private fun mergeSmallRegions(region: IntArray, size: Int, minSize: Int) {
         val n = region.size
         var guard = 0
         while (guard++ < n) {
             val counts = region.asList().groupingBy { it }.eachCount()
-            val small = counts.filter { it.value < MIN_REGION_SIZE }.minByOrNull { it.value }?.key ?: break
+            val small = counts.filter { it.value < minSize }.minByOrNull { it.value }?.key ?: break
             // Ein Nachbargebiet des kleinen Gebiets finden.
             var target = -1
             for (cell in 0 until n) {

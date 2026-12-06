@@ -87,6 +87,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var showNewGameDialog by rememberSaveable { mutableStateOf(false) }
     var showMurdokuGenerateDialog by rememberSaveable { mutableStateOf(false) }
     var murdokuSchemeIndex by rememberSaveable { mutableStateOf(0) }
+    var murdokuGenSize by rememberSaveable { mutableStateOf(7) }
+    var murdokuGenThemeId by rememberSaveable { mutableStateOf<String?>(null) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
     var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
@@ -303,9 +305,13 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         MurdokuGenerateDialog(
             initialDifficulty = murdokuState.difficulty,
             initialSchemeIndex = murdokuSchemeIndex,
-            onConfirm = { difficulty, schemeIndex ->
+            initialSize = murdokuGenSize,
+            initialThemeId = murdokuGenThemeId,
+            onConfirm = { difficulty, schemeIndex, size, themeId ->
                 murdokuSchemeIndex = schemeIndex
-                murdokuVm.newGame(difficulty, schemeIndex)
+                murdokuGenSize = size
+                murdokuGenThemeId = themeId
+                murdokuVm.newGame(difficulty, schemeIndex, size, themeId)
                 gameKind = GameKind.MURDOKU
                 vm.setLastKind(GameKind.MURDOKU.name)
                 noteMode = false

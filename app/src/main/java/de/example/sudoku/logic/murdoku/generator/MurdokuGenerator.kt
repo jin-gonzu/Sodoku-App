@@ -37,7 +37,7 @@ internal object MurdokuGenerator {
     const val MAX_ATTEMPTS = 200
 
     /** Deckel für die Kandidaten-Menge pro Versuch (Pruning testet jeden Clue per Solver). */
-    private const val MAX_CANDIDATES = 200
+    private const val MAX_CANDIDATES = 400
 
     /** Indizes in R.array.murdoku_area_names. */
     private const val AREA_NAME_COUNT = 22
@@ -80,7 +80,7 @@ internal object MurdokuGenerator {
         colorSchemeIndex: Int = 0,
         themeId: String? = null
     ): GeneratedMurdokuLevel {
-        require(size in 4..9) { "size muss in 4..9 liegen, war $size" }
+        require(size in 4..16) { "size muss in 4..16 liegen, war $size" }
         val baseSeed = seed ?: MurdokuRng((System.nanoTime() xor System.currentTimeMillis())).nextLong()
         val deadline = System.currentTimeMillis() + budgetMs
 
@@ -366,7 +366,12 @@ internal object MurdokuGenerator {
             clues = clues,
             objects = objects
         )
-        solver.nodeLimit = 5_000_000L
+        solver.nodeLimit = when {
+            size <= 7 -> 5_000_000L
+            size <= 10 -> 20_000_000L
+            size <= 13 -> 60_000_000L
+            else -> 150_000_000L
+        }
         val solutions = solver.findSolutions(2)
         if (solver.aborted || solutions.size != 1) return false
         return MurdokuRules.culprit(solutions[0], size, regions, victimCell) >= 0
