@@ -183,6 +183,66 @@ internal object MurdokuGenerator {
             val candidate = current - clue
             if (isUnique(size, regions, victimCell, objects, candidate)) current = candidate
         }
+        return enforceClueConstraints(size, regions, victimCell, objects, current, deadlineMs)
+    }
+
+    /**
+     * Logik-Regeln fürs finale Clue-Set:
+     *  a) doppelte Clues (gleiche Typ+Parameter) nach Möglichkeit entfernen (best-effort),
+     *  b) pro Verdächtigem höchstens EIN exakter Achsen-Clue (sonst ist die Zelle gepinnt) – hart,
+     *  c) höchstens EIN Verdächtiger mit fester Zeile/Spalte („Line-Clue“) pro Level – hart.
+     * Hart = lässt sich eine Regel nicht erzwingen, ohne Eindeutigkeit oder Mindest-Clue
+     * zu verlieren, ist der ganze Versuch ungültig (null → nächster Seed).
+     */
+    private fun enforceClueConstraints(
+        size: Int,
+        regions: IntArray,
+        victimCell: Int,
+        objects: IntArray,
+        clues: List<MurdokuClue>,
+        deadlineMs: Long
+    ): List<MurdokuClue>? {
+        var current = clues
+        fun canRemove(clue: MurdokuClue): Boolean {
+            if (System.currentTimeMillis() > deadlineMs) return false
+            // Jeder Verdächtige behält mindestens einen Clue.
+            if (current.count { it.suspect == clue.suspect } <= 1) return false
+            return isUnique(size, regions, victimCell, objects, current - clue)
+        }
+        fun remove(clue: MurdokuClue) { current = current - clue }
+        // a) doppelte Clues best-effort entfernen
+        val seen = mutableMapOf<String, MurdokuClue>()
+        for (clue in current.toList()) {
+            val sig = "${clue.type}|${clue.other}|${clue.value}|${clue.value2}"
+            val first = seen[sig]
+            if (first == null) {
+                seen[sig] = clue
+            } else if (canRemove(clue)) {
+                remove(clue)
+            } else if (canRemove(first)) {
+                remove(first)
+                seen[sig] = clue
+            }
+        }
+        // b) pro Verdächtigem max. 1 exakter Achsen-Clue (hart)
+        for (suspect in current.map { it.suspect }.distinct()) {
+            val exact = current.filter { it.suspect == suspect && it.type in MurdokuClueGen.EXACT_AXIS_TYPES }
+            for (clue in exact.drop(1)) {
+                if (!canRemove(clue)) return null
+                remove(clue)
+            }
+        }
+        // c) max. 1 Line-Clue pro Level (hart)
+        val lineSuspects = current.map { it.suspect }.distinct()
+            .filter { s -> current.any { it.suspect == s && it.type in MurdokuClueGen.LINE_TYPES } }
+        for (suspect in lineSuspects.drop(1)) {
+            val lines = current.filter { it.suspect == suspect && it.type in MurdokuClueGen.LINE_TYPES }
+            // mindestens ein anderer Clue des Verdächtigen muss bleiben
+            for (clue in lines) {
+                if (!canRemove(clue)) return null
+                remove(clue)
+            }
+        }
         return current
     }
 

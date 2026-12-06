@@ -49,9 +49,12 @@ internal object MurdokuFurnishing {
     const val FLOOR_BRICK = 21
 
     /**
-     * Boden-Textur für ein Gebiet nach seinem Raumnamen: Garten/Front Yard → Gras,
-     * Terrasse/Balkon/Porch → kein Gras (Ziegel), Bad → Wasser.
-     * Alle anderen → zyklisch aus dem Farbkonzept ([schemeFloors]).
+     * Boden-Textur für ein Gebiet nach seinem Raumnamen (floor_type-IDs siehe
+     * MurdokuBoardResources: 0 Holz, 2 Rocks, 3 Holz kaputt, 4 Diamond, 6 Stein,
+     * 9/16/25/29 Fliesen, 10 Gras, 12 Wasser, 15/17 Teppich, 18 großes Holz,
+     * 21 Ziegel, 24 Beton).
+     * Garten/Front Yard → Gras, Terrasse/Balkon/Porch → kein Gras (Ziegel),
+     * Bad → Wasser. Unbekannte Namen → zyklisch aus dem Farbkonzept ([schemeFloors]).
      */
     fun floorForArea(areaNameIndex: Int, schemeFloors: List<Int>, region: Int): Int {
         val name = AREA_NAMES.getOrElse(areaNameIndex) { "" }
@@ -59,6 +62,18 @@ internal object MurdokuFurnishing {
             "Garten", "Front Yard" -> FLOOR_GRASS
             "Terrasse", "Balkon", "Porch" -> FLOOR_BRICK
             "Bad" -> FLOOR_WATER
+            "Küche", "Kitchen" -> 16 // kleine Fliesen
+            "Schlafzimmer", "Bedroom" -> 15 // Teppich
+            "Wohnzimmer" -> 18 // großes Holz
+            "Arbeitszimmer" -> 0 // Holzdielen
+            "Esszimmer", "Dining Room" -> 4 // Diamond
+            "Flur" -> 21 // Ziegel
+            "Keller" -> 24 // Beton
+            "Garage" -> 6 // gepflastert
+            "Dachboden" -> 3 // kaputtes Holz (nie Gras/Rocks)
+            "Bibliothek" -> 0 // Holzdielen (nie Rocks/Gras)
+            "Musikzimmer" -> 18 // großes Holz
+            "Abstellraum" -> 3 // kaputtes Holz
             else -> if (schemeFloors.isEmpty()) 0 else schemeFloors[region % schemeFloors.size]
         }
     }

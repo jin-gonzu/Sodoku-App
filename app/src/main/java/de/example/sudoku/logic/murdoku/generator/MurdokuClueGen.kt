@@ -78,8 +78,6 @@ internal object MurdokuClueGen {
         if (cell < 0 || victimCell < 0) return emptyList()
         val r = MurdokuGeometry.rowOf(cell, size)
         val c = MurdokuGeometry.colOf(cell, size)
-        val rv = MurdokuGeometry.rowOf(victimCell, size)
-        val cv = MurdokuGeometry.colOf(victimCell, size)
         val myRegion = regions[cell]
 
         val raw = mutableListOf<MurdokuClue>()
@@ -98,8 +96,9 @@ internal object MurdokuClueGen {
         else raw += MurdokuClue(suspect, MurdokuClueType.NOT_CORNER)
         if (MurdokuGeometry.isEdge(cell, size)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
         if (myRegion != regions[victimCell]) raw += MurdokuClue(suspect, MurdokuClueType.NOT_AREA_OF_VICTIM)
-        if (r != rv) raw += MurdokuClue(suspect, MurdokuClueType.NOT_IN_ROW_OF_VICTIM)
-        if (c != cv) raw += MurdokuClue(suspect, MurdokuClueType.NOT_IN_COL_OF_VICTIM)
+        // NOT_IN_ROW_OF_VICTIM / NOT_IN_COL_OF_VICTIM weglassen: wegen „eine Person pro
+        // Zeile/Spalte“ steht nie jemand in der Zeile/Spalte des Opfers – der Clue wäre
+        // immer wahr und damit inhaltslos.
         if (MurdokuGeometry.beside(cell, victimCell, size, regions)) {
             raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_VICTIM)
         } else {
@@ -182,5 +181,16 @@ internal object MurdokuClueGen {
 
     private fun countInRegion(solution: IntArray, regions: IntArray, size: Int, region: Int): Int =
         (1..size).count { p -> solution.indexOf(p).let { it >= 0 && regions[it] == region } }
+
+    /** Clue-Typen, die eine Achse exakt festlegen (Zeile oder Spalte) – „Line-Clues“. */
+    val LINE_TYPES: Set<MurdokuClueType> = setOf(
+        MurdokuClueType.IN_ROW, MurdokuClueType.IN_COL,
+        MurdokuClueType.TOP_ROW, MurdokuClueType.BOTTOM_ROW,
+        MurdokuClueType.FIRST_COL, MurdokuClueType.LAST_COL
+    )
+
+    /** Clue-Typen, die eine Achse exakt pinnen (inkl. exakter Offset relativ zu einer Person). */
+    val EXACT_AXIS_TYPES: Set<MurdokuClueType> =
+        LINE_TYPES + setOf(MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET)
 
 }

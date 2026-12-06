@@ -5,6 +5,7 @@ import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.MurdokuSolver
 import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
+import de.example.sudoku.model.MurdokuClueType
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,6 +181,53 @@ class MurdokuGeneratorTest {
         assertEquals(MurdokuFurnishing.FLOOR_GRASS, MurdokuFurnishing.floorForArea(9, emptyList(), 0))
         val terrasse = MurdokuFurnishing.floorForArea(8, emptyList(), 0)
         assertTrue("Terrasse darf kein Gras sein", terrasse != MurdokuFurnishing.FLOOR_GRASS && terrasse != MurdokuFurnishing.FLOOR_GRASS_TALL)
+        // Indizes: 12=Dachboden, 13=Bibliothek – nie Gras oder Rocks
+        val dachboden = MurdokuFurnishing.floorForArea(12, listOf(10, 2), 0)
+        assertTrue("Dachboden darf kein Gras/Rocks sein", dachboden != MurdokuFurnishing.FLOOR_GRASS && dachboden != MurdokuFurnishing.FLOOR_GRASS_TALL && dachboden != 2)
+        val bibliothek = MurdokuFurnishing.floorForArea(13, listOf(2, 10), 0)
+        assertTrue("Bibliothek darf kein Rocks/Gras sein", bibliothek != 2 && bibliothek != MurdokuFurnishing.FLOOR_GRASS && bibliothek != MurdokuFurnishing.FLOOR_GRASS_TALL)
+    }
+
+    @Test
+    fun `keine inhaltslosen Opfer-Zeile-Spalte-Clues und keine Zell-Pins`() {
+        for (seed in listOf(101L, 202L, 303L)) {
+            val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = seed, budgetMs = 10_000)
+            // Opfer-Zeile/-Spalte ist wegen einer Person pro Zeile/Spalte immer tabu
+            for (clue in level.clues) {
+                assertTrue(
+                    "inhaltsloser Clue ${clue.type}",
+                    clue.type != MurdokuClueType.NOT_IN_ROW_OF_VICTIM && clue.type != MurdokuClueType.NOT_IN_COL_OF_VICTIM
+                )
+            }
+            // pro Verdächtigem max. 1 exakter Achsen-Clue
+            for (s in level.clues.map { it.suspect }.distinct()) {
+                val exact = level.clues.count { it.suspect == s && it.type in MurdokuClueGen.EXACT_AXIS_TYPES }
+                assertTrue("Verdächtiger $s hat $exact exakte Achsen-Clues", exact <= 1)
+            }
+            // max. 1 Line-Clue pro Level
+            val lineSuspects = level.clues.map { it.suspect }.distinct()
+                .count { s -> level.clues.any { it.suspect == s && it.type in MurdokuClueGen.LINE_TYPES } }
+            assertTrue("zu viele Line-Clues: $lineSuspects", lineSuspects <= 1)
+            // doppelte Clues nur, wenn sie für die Eindeutigkeit nötig sind
+            val sigs = level.clues.map { "${it.type}|${it.other}|${it.value}|${it.value2}" }
+            for (sig in sigs.groupBy { it }.filterValues { it.size > 1 }.keys) {
+                val dup = level.clues.first { "${it.type}|${it.other}|${it.value}|${it.value2}" == sig }
+                val without = level.clues - dup
+                val solver = MurdokuSolver(
+                    size = level.size,
+                    regions = level.regions.toIntArray(),
+                    victimCell = level.victimCell,
+                    givens = IntArray(level.size * level.size),
+                    clues = without,
+                    objects = level.objects.toIntArray()
+                )
+                assertTrue(
+                    "Duplikat $sig ist entfernbar, hätte entfernt werden müssen",
+                    solver.findSolutions(2).size != 1
+                )
+            }
+            assertUnique(level)
+        }
     }
 
     @Test
