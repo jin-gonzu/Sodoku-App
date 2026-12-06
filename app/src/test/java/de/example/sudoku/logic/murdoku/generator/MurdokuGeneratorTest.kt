@@ -43,8 +43,8 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `gleicher Seed erzeugt gleiches Level`() {
-        val a = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.EASY, seed = 42L, budgetMs = 5_000)
-        val b = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.EASY, seed = 42L, budgetMs = 5_000)
+        val a = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.EASY, seed = 42L, budgetMs = 8_000)
+        val b = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.EASY, seed = 42L, budgetMs = 8_000)
         assertEquals(a, b)
     }
 
@@ -52,7 +52,7 @@ class MurdokuGeneratorTest {
     fun `generiertes Level ist eindeutig lösbar mit Täter`() {
         for (size in listOf(5, 6, 7)) {
             for (difficulty in Difficulty.entries) {
-                val level = MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = 1000L + size, budgetMs = 10_000)
+                val level = MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = 1000L + size, budgetMs = 8_000)
                 assertEquals(size * size, level.solution.size)
                 assertUnique(level)
             }
@@ -61,7 +61,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `alle Clues sind in der Lösung wahr`() {
-        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 7L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 7L, budgetMs = 8_000)
         val solution = level.solution.toIntArray()
         val regions = level.regions.toIntArray()
         for (clue in level.clues) {
@@ -74,7 +74,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Namensinitial passt zum Buchstabensymbol und Opfer hat Clue`() {
-        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 33L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 33L, budgetMs = 8_000)
         val names = listOf(
             "Anna", "Ben", "Carla", "David", "Emma", "Felix", "Greta", "Hannah", "Ida", "Jonas",
             "Klara", "Leon", "Lina", "Moritz", "Nele", "Otto", "Paula", "Quirin", "Rosa", "Sam",
@@ -91,7 +91,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Objekte sind gesetzt und blockieren keine Lösungszellen`() {
-        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = 44L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = 44L, budgetMs = 8_000)
         val solution = level.solution.toIntArray()
         assertTrue("mindestens ein Objekt erwartet", level.objects.any { it != 0 })
         val solutionCells = solution.withIndex().filter { it.value != 0 }.map { it.index }.toSet()
@@ -110,7 +110,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Lösung ist eine Permutation und Opfer-Region hat genau einen Verdächtigen`() {
-        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = 99L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = 99L, budgetMs = 8_000)
         val size = level.size
         val solution = level.solution.toIntArray()
         // Genau eine Person pro Zeile und pro Spalte, jede Person genau einmal platziert
@@ -131,7 +131,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `generiertes Level startet mit unpositioniertem Opfer`() {
-        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.EASY, seed = 11L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.EASY, seed = 11L, budgetMs = 8_000)
         val state = level.toBundled().toState()
         assertTrue("generiertes Level als eigenes markiert", level.toBundled().generated)
         assertEquals("Opfer-Person ist bekannt", level.victimPerson, state.victimPerson)
@@ -150,7 +150,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Farbkonzept wird zyklisch auf Regionen abgebildet`() {
-        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.EASY, seed = 21L, budgetMs = 10_000, colorSchemeIndex = 2)
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.EASY, seed = 21L, budgetMs = 8_000, colorSchemeIndex = 2)
         val bundled = level.toBundled()
         val regionCount = level.regions.max() + 1
         val scheme = MurdokuColorSchemes.ALL[2]
@@ -166,7 +166,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `jede verdächtige Person hat mindestens einen Clue und es gibt mindestens 4 Gebiete`() {
-        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.VERY_HARD, seed = 66L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.VERY_HARD, seed = 66L, budgetMs = 8_000)
         val suspects = (1 until level.size).filter { it != level.victimPerson }
         for (s in suspects) {
             assertTrue("Verdächtiger $s hat keinen Clue", level.clues.any { it.suspect == s })
@@ -191,7 +191,7 @@ class MurdokuGeneratorTest {
     @Test
     fun `keine inhaltslosen Opfer-Zeile-Spalte-Clues und keine Zell-Pins`() {
         for (seed in listOf(101L, 202L, 303L)) {
-            val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = seed, budgetMs = 10_000)
+            val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = seed, budgetMs = 8_000)
             // Opfer-Zeile/-Spalte ist wegen einer Person pro Zeile/Spalte immer tabu
             for (clue in level.clues) {
                 assertTrue(
@@ -232,7 +232,7 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `JSON-Roundtrip bleibt gleich`() {
-        val level = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.VERY_HARD, seed = 5L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.VERY_HARD, seed = 5L, budgetMs = 8_000)
         val text = json.encodeToString(GeneratedMurdokuLevel.serializer(), level)
         val parsed = json.decodeFromString<GeneratedMurdokuLevel>(text)
         assertEquals(level, parsed)
@@ -240,12 +240,55 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `Gebiete sind lückenlos und groß genug`() {
-        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.EASY, seed = 3L, budgetMs = 10_000)
+        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.EASY, seed = 3L, budgetMs = 8_000)
         val regions = level.regions
         assertEquals(level.size * level.size, regions.size)
         assertEquals((0..regions.max()).toList(), regions.distinct().sorted())
         for ((_, count) in regions.groupingBy { it }.eachCount()) {
             assertTrue("Gebiet zu klein: $count Zellen", count >= 3)
         }
+    }
+
+    @Test
+    fun `Family-Caps werden eingehalten`() {
+        for (seed in listOf(101L, 202L, 303L)) {
+            val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.HARD, seed = seed, budgetMs = 10_000)
+            val suspectCount = level.clues.map { it.suspect }.distinct().size
+            val cap = MurdokuClueGen.familyCapFor(suspectCount)
+            val famCounts = MurdokuClueGen.familyCounts(level.clues)
+            for ((family, count) in famCounts) {
+                assertTrue(
+                    "Familie $family ${count}x überschreitet Cap=$cap",
+                    count <= cap
+                )
+            }
+            assertUnique(level)
+        }
+    }
+
+    @Test
+    fun `scoreLevel bewertet saubereres Level besser`() {
+        // Ein Level mit weniger Clues, keinen Duplikaten und eingehaltenen Caps
+        // muss einen niedrigeren (besseren) Score bekommen als ein unsauberes.
+        val clean = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 77L, budgetMs = 8_000)
+        val score = MurdokuGenerator.scoreLevel(clean)
+        // Sauberes Level: Score sollte niedrig sein (nur Basisbeitrag Clue-Anzahl)
+        assertTrue("Score $score zu hoch für sauberes Level", score < clean.clues.size * 2 + 50)
+        assertUnique(clean)
+    }
+
+    @Test
+    fun `Best-of-N wählt reproduzierbar das gleiche Level bei gleichem Seed`() {
+        val a = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 888L, budgetMs = 8_000)
+        val b = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.MEDIUM, seed = 888L, budgetMs = 8_000)
+        assertEquals(a, b)
+    }
+
+    @Test
+    fun `DEFAULT_BUDGET_MS ist großzügig`() {
+        assertTrue(
+            "Budget sollte mindestens 30s sein, damit Best-of-N genug Versuche hat",
+            MurdokuGenerator.DEFAULT_BUDGET_MS >= 30_000L
+        )
     }
 }

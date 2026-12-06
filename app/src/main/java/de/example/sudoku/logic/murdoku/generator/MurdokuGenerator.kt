@@ -17,8 +17,11 @@ import de.example.sudoku.model.personLabel
  *     Täter muss eindeutig sein; danach werden redundante Clues entfernt
  *     (Pruning), solange die Eindeutigkeit erhalten bleibt.
  *
- *  Best-of-N: Es werden mehrere Versuche mit abgeleiteten Seeds innerhalb eines
- *  Zeitbudgets gestartet; das erste eindeutig lösbare Level gewinnt.
+ *  Best-of-N (inspiriert vom Referenzprojekt murdoku): Es werden mehrere Versuche
+ *  mit abgeleiteten Seeds innerhalb eines Zeitbudgets gestartet; nicht das erste,
+ *  sondern das BESTE eindeutige Level gewinnt – bewertet per [scoreLevel] nach
+ *  strukturellen Clue-Eigenschaften (wenig Pins, wenig Line-Clues, keine Duplikate,
+ *  Family-Caps eingehalten). Kein Deduction-Rank/Lösbarkeits-Rating.
  *
  *  Reine Logik ohne Android-Bezug – im Unit-Test direkt prüfbar.
  */
@@ -27,11 +30,11 @@ internal object MurdokuGenerator {
     /** Standard-Brettgröße (wie die mitgelieferten Level). */
     const val DEFAULT_SIZE = 7
 
-    /** Default-Zeitbudget pro Generierung in Millisekunden. */
-    const val DEFAULT_BUDGET_MS = 15_000L
+    /** Default-Zeitbudget pro Generierung in Millisekunden (darf länger dauern). */
+    const val DEFAULT_BUDGET_MS = 60_000L
 
     /** Maximale Versuche pro Generierung (harte Grenze ist das Zeitbudget). */
-    const val MAX_ATTEMPTS = 5_000
+    const val MAX_ATTEMPTS = 200
 
     /** Deckel für die Kandidaten-Menge pro Versuch (Pruning testet jeden Clue per Solver). */
     private const val MAX_CANDIDATES = 200
@@ -59,7 +62,8 @@ internal object MurdokuGenerator {
 
     /**
      * Generiert ein eindeutiges Murdoku-Level. [seed] = null ⇒ zufälliger Seed.
-     * Wirft [GenerationException], wenn innerhalb des Budgets kein Level gefunden wurde.
+     * Best-of-N: aus bis zu [MAX_ATTEMPTS] Versuchen wird das beste eindeutige Level
+     * per [scoreLevel] gewählt. Wirft [GenerationException], wenn keines gefunden wurde.
      */
     fun generate(
         size: Int = DEFAULT_SIZE,
@@ -72,15 +76,62 @@ internal object MurdokuGenerator {
         val baseSeed = seed ?: MurdokuRng((System.nanoTime() xor System.currentTimeMillis())).nextLong()
         val deadline = System.currentTimeMillis() + budgetMs
 
+        var best: GeneratedMurdokuLevel? = null
+        var bestScore = Int.MAX_VALUE
         for (attempt in 0 until MAX_ATTEMPTS) {
             if (System.currentTimeMillis() > deadline) break
             val rng = MurdokuRng(baseSeed + attempt * 0x9E3779B9L)
             val level = tryGenerate(size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, deadline) ?: continue
-            return level
+            val score = scoreLevel(level)
+            if (score < bestScore) {
+                best = level
+                bestScore = score
+            }
+            // Early-Stop: ein nahezu ideales Level reicht
+            if (score <= IDEAL_SCORE_THRESHOLD) break
         }
-        throw GenerationException(
+        return best ?: throw GenerationException(
             "Kein eindeutiges ${size}x$size-Level für $difficulty (Seed $baseSeed, Budget ${budgetMs}ms)"
         )
+    }
+
+    /** Score-Schwelle, ab der ein Level als gut genug gilt und die Suche frühzeitig stoppt. */
+    private const val IDEAL_SCORE_THRESHOLD = 0
+
+    /**
+     * Bewertet ein fertiges Level anhand struktureller Clue-Eigenschaften.
+     * Niedrigerer Score = besser. Kein Deduction-Rank – nur Vielfalt und Sauberkeit:
+     *  - Pins (inRow+inCol beim selben Suspect): stark bestraft
+     *  - Line-Clues: bestraft (koordinatenhaft, langweilig)
+     *  - Doppelte Clues: bestraft
+     *  - Family-Cap-Verletzungen: bestraft
+     *  - Gesamtzahl Clues: leicht bestraft (prägnantere Level bevorzugt)
+     */
+    internal fun scoreLevel(level: GeneratedMurdokuLevel): Int {
+        val clues = level.clues
+        var score = 0
+        // Pins: pro Suspect max 1 exact-axis, jeder weitere +100
+        for (s in clues.map { it.suspect }.distinct()) {
+            val exact = clues.count { it.suspect == s && it.type in MurdokuClueGen.EXACT_AXIS_TYPES }
+            if (exact > 1) score += (exact - 1) * 100
+        }
+        // Line-Clues: jeder über dem ersten +50
+        val lineCount = clues.map { it.suspect }.distinct()
+            .count { s -> clues.any { it.suspect == s && it.type in MurdokuClueGen.LINE_TYPES } }
+        if (lineCount > 1) score += (lineCount - 1) * 50
+        // Doppelte Clues: +30 pro Duplikat
+        val sigs = clues.map { "${it.type}|${it.other}|${it.value}|${it.value2}" }
+        score += sigs.groupingBy { it }.eachCount().values.sumOf { c -> if (c > 1) (c - 1) * 30 else 0 }
+        // Family-Cap: +20 pro Verletzung
+        val suspectCount = clues.map { it.suspect }.distinct().size
+        val cap = MurdokuClueGen.familyCapFor(suspectCount)
+        val famCounts = MurdokuClueGen.familyCounts(clues)
+        for ((_, count) in famCounts) {
+            if (count > cap) score += (count - cap) * 20
+        }
+        // Clue-Anzahl: +2 pro Clue (prägnant bevorzugt)
+        score += clues.size * 2
+        return score
     }
 
     /** Ein Generierungsversuch; null, wenn das Ergebnis nicht eindeutig/eindeutig lösbar ist. */
@@ -190,7 +241,9 @@ internal object MurdokuGenerator {
      * Logik-Regeln fürs finale Clue-Set:
      *  a) doppelte Clues (gleiche Typ+Parameter) nach Möglichkeit entfernen (best-effort),
      *  b) pro Verdächtigem höchstens EIN exakter Achsen-Clue (sonst ist die Zelle gepinnt) – hart,
-     *  c) höchstens EIN Verdächtiger mit fester Zeile/Spalte („Line-Clue“) pro Level – hart.
+     *  c) höchstens EIN Verdächtiger mit fester Zeile/Spalte („Line-Clue“) pro Level – hart,
+     *  d) Family-Caps: keine Clue-Familie öfter als [MurdokuClueGen.familyCapFor] – best-effort
+     *     (inspiriert vom Referenzprojekt; sorgt für Abwechslung der Clue-Typen).
      * Hart = lässt sich eine Regel nicht erzwingen, ohne Eindeutigkeit oder Mindest-Clue
      * zu verlieren, ist der ganze Versuch ungültig (null → nächster Seed).
      */
@@ -242,6 +295,26 @@ internal object MurdokuGenerator {
                 if (!canRemove(clue)) return null
                 remove(clue)
             }
+        }
+        // d) Family-Caps (best-effort, nicht hart): keine Familie öfter als familyCapFor(suspects).
+        //    Wird nur soweit durchgesetzt, wie es die Eindeutigkeit erlaubt –
+        //    ein Verstoß wird stattdessen per scoreLevel bestraft (Best-of-N wählt saubereres Level).
+        val suspectCount = current.map { it.suspect }.distinct().size
+        val cap = MurdokuClueGen.familyCapFor(suspectCount)
+        for (guard in 0 until 200) {
+            if (MurdokuClueGen.familyCapOk(current, suspectCount)) break
+            val overFamily = MurdokuClueGen.familyCounts(current)
+                .filter { it.value > cap }
+                .maxByOrNull { it.value }?.key ?: break
+            var fixed = false
+            for (clue in current.filter { MurdokuClueGen.familyOf(it.type) == overFamily }) {
+                if (canRemove(clue)) {
+                    remove(clue)
+                    fixed = true
+                    break
+                }
+            }
+            if (!fixed) break // best-effort: Verstoß bleibt, wird per Score bestraft
         }
         return current
     }

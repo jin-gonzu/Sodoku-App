@@ -193,4 +193,37 @@ internal object MurdokuClueGen {
     val EXACT_AXIS_TYPES: Set<MurdokuClueType> =
         LINE_TYPES + setOf(MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET)
 
+    /**
+     * Clue-Familien für die Vielfaltssteuerung (inspiriert vom Referenzprojekt):
+     * Jede Familie darf im finalen Clue-Set höchstens [FAMILY_CAP] mal vorkommen,
+     * damit nicht alle Level dieselben Clue-Typen verwenden.
+     */
+    enum class ClueFamily {
+        ABSOLUTE, RELATIONAL_SIMPLE, RELATIONAL_HARD, COMPLEX, OBJECT
+    }
+
+    /**
+     * Maximale Anzahl Clues derselben Familie im finalen Set (weich – wird per Score
+     * bestraft, nicht hart erzwungen). Mindestens 3, damit kleine Level genug Clues
+     * verteilen können; bei vielen Suspects entsprechend höher.
+     */
+    fun familyCapFor(suspectCount: Int): Int = maxOf(3, suspectCount)
+
+    /** Ordnet einen Clue-Typ seiner Familie zu. */
+    fun familyOf(type: MurdokuClueType): ClueFamily = when (type) {
+        in ABSOLUTE_TYPES -> ClueFamily.ABSOLUTE
+        in RELATIONAL_SIMPLE -> ClueFamily.RELATIONAL_SIMPLE
+        in RELATIONAL_HARD -> ClueFamily.RELATIONAL_HARD
+        in COMPLEX_TYPES -> ClueFamily.COMPLEX
+        else -> ClueFamily.OBJECT
+    }
+
+    /** Zählt, wie oft jede Familie im Clue-Set vorkommt. */
+    fun familyCounts(clues: List<MurdokuClue>): Map<ClueFamily, Int> =
+        clues.groupingBy { familyOf(it.type) }.eachCount()
+
+    /** true, wenn keine Familie öfter als [familyCapFor] vorkommt. */
+    fun familyCapOk(clues: List<MurdokuClue>, suspectCount: Int): Boolean =
+        familyCounts(clues).values.all { it <= familyCapFor(suspectCount) }
+
 }

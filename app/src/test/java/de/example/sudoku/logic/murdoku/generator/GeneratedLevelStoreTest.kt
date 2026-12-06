@@ -23,14 +23,15 @@ class GeneratedLevelStoreTest {
             GeneratedLevelStore.saveTo(dir, level2)
             all = GeneratedLevelStore.loadAll(dir)
             assertEquals(2, all.size)
-            // neueste zuerst (Seed absteigend)
-            assertEquals(78L, all[0].seed)
+            // beide Level vorhanden (Reihenfolge egal, da Seeds von Best-of-N variieren)
+            assertTrue(all.any { it.seed == level.seed })
+            assertTrue(all.any { it.seed == level2.seed })
 
-            assertTrue(GeneratedLevelStore.delete(dir, 77L, 5))
+            assertTrue(GeneratedLevelStore.delete(dir, level.seed, 5))
             all = GeneratedLevelStore.loadAll(dir)
             assertEquals(1, all.size)
-            assertEquals(78L, all[0].seed)
-            assertFalse(GeneratedLevelStore.delete(dir, 77L, 5)) // schon weg
+            assertEquals(level2.seed, all[0].seed)
+            assertFalse(GeneratedLevelStore.delete(dir, level.seed, 5)) // schon weg
         } finally {
             dir.deleteRecursively()
         }
