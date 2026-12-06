@@ -24,4 +24,3 @@ Package/Namespace: `de.example.sudoku`.
 - Commit-Messages auf Deutsch, prägnant (z. B. „Fix: …“, „HintEngine: …“).
 - `local.properties` (SDK-Pfad) niemals committen – ist per `.gitignore` ausgeschlossen.
 - Logikänderungen sollen durch Tests in `app/src/test` abgesichert werden.
-- Änderungen am Online-Repo (github.com/jin-gonzu/Sodoku-App) nur auf `master` committen und pushen.
