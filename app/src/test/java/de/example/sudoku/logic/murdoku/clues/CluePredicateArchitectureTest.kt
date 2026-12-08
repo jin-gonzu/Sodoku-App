@@ -47,6 +47,8 @@ class CluePredicateArchitectureTest {
             alternatives = listOf(MurdokuClue(1, MurdokuClueType.CORNER), MurdokuClue(1, MurdokuClueType.EDGE))
         )
         MurdokuClueType.NEXT_TO_OBJECT_AT -> MurdokuClue(1, type, other = 1)
+        MurdokuClueType.PERSONS_ON_OBJECT -> MurdokuClue(0, type, other = 1, value = 1, value2 = 1)
+        MurdokuClueType.EMPTY_AREAS -> MurdokuClue(0, type, value = 1, value2 = 1)
     }
 
     private val textCtx = object : ClueTextContext {

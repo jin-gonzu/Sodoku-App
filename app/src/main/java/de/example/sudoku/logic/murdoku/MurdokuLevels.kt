@@ -106,7 +106,8 @@ fun BundledMurdokuLevel.requireValid() {
     require((bundledGivens + bundledSolution).all { it in 0..size })
     require(bundledVictimPerson in -1..size)
     require(bundledVictimCell in -1 until cells)
-    require(structuredClues.all { it.suspect in 1..size && it.suspect != bundledVictimPerson })
+    // Brett-Clues (suspect = 0, Referenz: boardClues) sind erlaubt – sie gelten brettweit.
+    require(structuredClues.all { it.isBoardClue || (it.suspect in 1..size && it.suspect != bundledVictimPerson) })
     require(personNames.isEmpty() || personNames.size >= size)
     require(clueTexts.isEmpty() || clueTexts.size >= size)
 }

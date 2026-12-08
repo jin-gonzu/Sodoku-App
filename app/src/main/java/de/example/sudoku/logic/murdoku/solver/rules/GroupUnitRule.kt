@@ -17,6 +17,11 @@ import de.example.sudoku.logic.murdoku.solver.DeductionStep
  * sind der Spezialfall k = 1. Sound per Schubfachprinzip: jede der k Personen
  * MUSS in einer der k Zeilen stehen (alle ihre Kandidaten liegen dort), also
  * belegen sie alle k Zeilen.
+ *
+ * Damit deckt diese Regel auch objectPigeonhole des Referenzprojekts auf
+ * Einheiten-Ebene ab: Personen, die per ON_OBJECT-Clue auf die Zellen eines
+ * Objekttyps confined sind, bilden hier die nicht-angreifende Gruppe (die
+ * feinere Zellen-Ebene braucht das Merkmals-Vokabular der Referenz nicht).
  */
 internal object GroupUnitRule : DeductionRule {
     override val id = "group_unit"

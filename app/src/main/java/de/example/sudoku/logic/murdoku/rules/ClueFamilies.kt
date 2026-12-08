@@ -85,9 +85,11 @@ internal object ClueFamilies {
         clues.groupingBy { familyOf(it.type) }.eachCount()
 
     /**
-     * Maximale Anzahl Clues derselben Familie im finalen Set (weich – wird per Score
-     * bestraft, nicht hart erzwungen). Mindestens 3, damit kleine Level genug Clues
-     * verteilen können; bei vielen Suspects entsprechend höher.
+     * Maximale Anzahl Clues derselben Familie im finalen Set. Die Referenz kappt
+     * FEINE Familien (1× Zeile/Richtung, 2× je Typ) – unsere Familien sind GROB
+     * (5 statt ~20), deshalb ist der Cap hier auf unsere Granularitaet kalibriert:
+     * max(3, Verdächtigenzahl) wirkt auf unserer Stufe wie 1–2 auf ihrer.
+     * Hart erzwungen ueber die Cap-Reparatur im Generator (Issue #59).
      */
     fun familyCapFor(suspectCount: Int): Int = maxOf(3, suspectCount)
 

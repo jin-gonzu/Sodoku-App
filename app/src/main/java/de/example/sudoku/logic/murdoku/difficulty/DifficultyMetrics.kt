@@ -13,10 +13,12 @@ import de.example.sudoku.logic.murdoku.solver.DeductionStep
  * Technik-Rang (analog TECHNIQUE_RANK im Referenzprojekt): Jeder Lösungsweg braucht
  * einen Rang 1–4, der die anspruchsvollste Technik benennt, ohne die es NICHT weitergeht:
  *  - Rang 1: direkte Deduktion (einzige Kandidatenzelle, Clue-Ausschluss)
- *  - Rang 2: versteckte Single / Pointing (Zeilen-/Spalten-/Gebiets-Querverweis)
- *  - Rang 3: Ketten-Techniken (Naked Pair / Naked Subset – mehrere Personen kreuzreferenzieren)
- *  - Rang 4: Mord-Regel – der Täter muss über Gebiets-Schlussfolgerung identifiziert
- *    werden, BEVOR alle Verdächtigen platziert sind (im Referenzprojekt Rang 5).
+ *  - Rang 2: versteckte Single / Pointing (Zeilen-/Spalten-Querverweis)
+ *  - Rang 3: Ketten-Techniken (Naked Pair / Naked Subset / Group Unit – mehrere
+ *    Personen kreuzreferenzieren; im Referenzprojekt Rang 3)
+ *  - Rang 4: Gebiets-/Brett-Schluss (Raum-Zählung, Brett-Clues, Alone-Reservierung;
+ *    im Referenzprojekt Rang 4) – sowie die Mord-Regel, wenn der Täter vor der
+ *    letzten Platzierung identifiziert werden muss (Referenz: murderRule Rang 5).
  */
 internal data class DifficultyMetrics(
     /** Anzahl aller Deduction Steps. */

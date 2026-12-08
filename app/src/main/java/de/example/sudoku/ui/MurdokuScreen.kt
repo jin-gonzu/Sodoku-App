@@ -116,6 +116,12 @@ fun MurdokuContent(
         else s.clues.filter { it.suspect == person }.map { it.asText(s.size, s.victimPerson, s.objects, regionLabels) }
     }
 
+    // Brett-Clues (Referenz: boardClues) gelten brettweit – eigenes Panel über den
+    // Verdächtigen-Karten, sie gehören zu keinem Verdächtigen.
+    @Composable
+    fun boardClueTexts(): List<String> =
+        s.clues.filter { it.isBoardClue }.map { it.asText(s.size, s.victimPerson, s.objects, regionLabels) }
+
     var showSolutionHints by rememberSaveable { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
 
@@ -384,6 +390,27 @@ fun MurdokuContent(
                 color = Color(0xFF1F1F1F)
             )
             Spacer(Modifier.height(4.dp))
+            // Brett-weite Fall-Notizen (Referenz: boardClues) über den Verdächtigen-Karten.
+            val boardTexts = boardClueTexts()
+            if (boardTexts.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.murdoku_board_clues_title),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF1F1F1F)
+                )
+                Spacer(Modifier.height(2.dp))
+                for (text in boardTexts) {
+                    Text(
+                        text,
+                        fontSize = 12.sp,
+                        color = Color(0xFF3F3F3F),
+                        lineHeight = 15.sp
+                    )
+                    Spacer(Modifier.height(2.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+            }
             // Verdächtigen-Karten: alphabetisch nach Name sortiert; Klick wählt die Person aus
             s.suspects.sortedBy { nameOf(it) }.forEach { person ->
                 val placed = s.values.contains(person)

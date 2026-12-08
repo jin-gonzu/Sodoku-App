@@ -77,7 +77,20 @@ enum class MurdokuClueType {
      * derselben Instanz des Typs [MurdokuClue.value] (ordinal+1) stehen.
      * Hinten angefügt (Ordinal-Stabilität).
      */
-    NEXT_TO_SAME_OBJECT_AS
+    NEXT_TO_SAME_OBJECT_AS,
+    /**
+     * Globaler Brett-Clue (Referenz: countOnObject): Genau [MurdokuClue.value]
+     * Personen stehen auf einem Objekt des Typs [MurdokuClue.other] (ordinal+1).
+     * Brett-Clues haben keinen Verdächtigen (suspect = 0) – sie gelten brettweit.
+     * Hinten angefügt (Ordinal-Stabilität).
+     */
+    PERSONS_ON_OBJECT,
+    /**
+     * Globaler Brett-Clue (Referenz: emptyRooms): Genau [MurdokuClue.value]
+     * Gebiete enthalten keine einzige Person. Brett-Clue, suspect = 0.
+     * Hinten angefügt (Ordinal-Stabilität).
+     */
+    EMPTY_AREAS
 }
 
 @Serializable
@@ -89,4 +102,12 @@ data class MurdokuClue(
     val value2: Int = -1,
     /** Alternativen bei [MurdokuClueType.ANY_OF] (sonst leer). */
     val alternatives: List<MurdokuClue> = emptyList()
-)
+) {
+    /**
+     * Globaler Brett-Clue (Referenz: boardClues): kein Verdächtiger (suspect = 0),
+     * gilt brettweit. Alle Stellen, die pro Verdächtigem filtern, überspringen
+     * Brett-Clues; Solver, Validator und Deduction werten sie wie jeden Clue aus.
+     */
+    val isBoardClue: Boolean
+        get() = suspect == 0 && (type == MurdokuClueType.PERSONS_ON_OBJECT || type == MurdokuClueType.EMPTY_AREAS)
+}

@@ -4,12 +4,14 @@ import de.example.sudoku.logic.murdoku.rules.CandidateSets
 import de.example.sudoku.logic.murdoku.solver.rules.ClueEliminationRule
 import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
 import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
+import de.example.sudoku.logic.murdoku.solver.rules.BoardClueRule
 import de.example.sudoku.logic.murdoku.solver.rules.GroupUnitRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenColRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenRowRule
 import de.example.sudoku.logic.murdoku.solver.rules.NakedPairRule
 import de.example.sudoku.logic.murdoku.solver.rules.PointingRule
 import de.example.sudoku.logic.murdoku.solver.rules.RoomCountRule
+import de.example.sudoku.logic.murdoku.solver.rules.RoomReasoningRule
 import de.example.sudoku.logic.murdoku.solver.rules.SingleCandidateRule
 import de.example.sudoku.logic.murdoku.solver.rules.SubsetRule
 import de.example.sudoku.model.MurdokuClue
@@ -104,6 +106,8 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             SubsetRule,
             GroupUnitRule,
             RoomCountRule,
+            BoardClueRule,
+            RoomReasoningRule,
             CulpritIdentifiedRule
         )
     }

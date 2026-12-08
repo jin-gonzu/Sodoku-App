@@ -35,14 +35,15 @@ class DifficultyAnalyzerTest {
     )
 
     @Test
-    fun `Rang 1 ist EASY, Rang 2 MEDIUM, Rang 3 HARD`() {
+    fun `Rang 1-2 ist EASY, Rang 3 MEDIUM, Rang 4 HARD`() {
         assertEquals(Difficulty.EASY, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 1)))
-        assertEquals(Difficulty.MEDIUM, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 2)))
-        assertEquals(Difficulty.HARD, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 3)))
+        assertEquals(Difficulty.EASY, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 2)))
+        assertEquals(Difficulty.MEDIUM, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 3)))
+        assertEquals(Difficulty.HARD, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 4)))
     }
 
     @Test
-    fun `Mord-Regel vor dem Ende ist Rang 4 und VERY_HARD`() {
+    fun `Mord-Regel vor dem Ende ist VERY_HARD`() {
         val m = metrics(maxTechniqueRank = 2, murderRuleEarly = true)
         assertEquals(4, DifficultyAnalyzer.techniqueRank(m))
         assertEquals(Difficulty.VERY_HARD, DifficultyAnalyzer.classify(m))
@@ -51,8 +52,8 @@ class DifficultyAnalyzerTest {
     @Test
     fun `Ziel-Ränge folgen der Klassenordnung`() {
         assertEquals(1, DifficultyAnalyzer.targetRankOf(Difficulty.EASY))
-        assertEquals(2, DifficultyAnalyzer.targetRankOf(Difficulty.MEDIUM))
-        assertEquals(3, DifficultyAnalyzer.targetRankOf(Difficulty.HARD))
+        assertEquals(3, DifficultyAnalyzer.targetRankOf(Difficulty.MEDIUM))
+        assertEquals(4, DifficultyAnalyzer.targetRankOf(Difficulty.HARD))
         assertEquals(4, DifficultyAnalyzer.targetRankOf(Difficulty.VERY_HARD))
     }
 
@@ -60,7 +61,7 @@ class DifficultyAnalyzerTest {
     fun `fitPenalty ist 0 bei passender Klasse und wächst pro Stufe um 1000`() {
         val easy = metrics(maxTechniqueRank = 1)
         assertEquals(0, DifficultyAnalyzer.fitPenalty(easy, Difficulty.EASY))
-        val hard = metrics(maxTechniqueRank = 3)
+        val hard = metrics(maxTechniqueRank = 4)
         assertEquals(1000, DifficultyAnalyzer.fitPenalty(hard, Difficulty.MEDIUM))
         assertEquals(2000, DifficultyAnalyzer.fitPenalty(hard, Difficulty.EASY))
         assertTrue(DifficultyAnalyzer.fitPenalty(hard, Difficulty.EASY) > DifficultyAnalyzer.fitPenalty(hard, Difficulty.MEDIUM))

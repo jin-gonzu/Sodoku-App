@@ -303,6 +303,33 @@ class MurdokuGeneratorTest {
     }
 
     @Test
+    fun `Brett-Clues fuer Hard sind wahr und das Prune haelt nur Benoetigte`() {
+        // Referenz: trueBoardClues/offerHardBoardClues/pruneClues – Hard-Leveln wird
+        // vorab ein Angebot wahrer Brett-Clues mitgegeben; das Prune wirft jeden,
+        // den das Raetsel nicht braucht. Die uebrig bleibenden muessen in der
+        // Loesung gelten (alle sind per trueBoardClues wahr) und das Level bleibt
+        // eindeutig und vollstaendig logisch loesbar.
+        val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.HARD, seed = 1234L, budgetMs = 15_000)
+        val solution = level.solution.toIntArray()
+        val regions = level.regions.toIntArray()
+        val objects = level.objects.toIntArray()
+        val boardClues = level.clues.filter { it.isBoardClue }
+        for (clue in boardClues) {
+            assertTrue(
+                "Brett-Clue $clue muss in der Loesung gelten",
+                MurdokuClueEval.holds(clue, solution, level.size, regions, level.victimCell, objects)
+            )
+        }
+        // Nur die beiden bekannten Brett-Clue-Typen sind zulaessig
+        assertTrue(
+            boardClues.all {
+                it.type == MurdokuClueType.PERSONS_ON_OBJECT || it.type == MurdokuClueType.EMPTY_AREAS
+            }
+        )
+        assertUnique(level)
+    }
+
+    @Test
     fun `onProgress meldet Versuche und Phasen mit fraction zwischen 0 und 1`() {
         val events = mutableListOf<GenerationProgress>()
         MurdokuGenerator.generate(

@@ -121,4 +121,119 @@ class PortedDeductionRulesTest {
         assertNull(GroupUnitRule.findStep(s, 0))
         assertNull(RoomCountRule.findStep(s, 0))
     }
+
+    // --- BoardClueRule (Referenz: BoardCountTechnique/EmptyRoomsTechnique) ------
+
+    @Test
+    fun `BoardClueRule schließt volles Objekt für andere aus`() {
+        // „Genau 1 Person steht auf Objekt-Typ 1“ – Person 1 steht schon auf einer
+        // Typ-1-Zelle (Zelle 0), also darf Person 2 (Kandidat Zelle 5, ebenfalls
+        // Typ 1) dort nicht mehr stehen.
+        val objects = IntArray(16).also { it[0] = 1; it[5] = 1 }
+        val s = DeductionState(
+            size = 4, regions = IntArray(16), victimCell = -1, victimPerson = 0,
+            givens = IntArray(16),
+            clues = listOf(MurdokuClue(0, MurdokuClueType.PERSONS_ON_OBJECT, other = 1, value = 1, value2 = 1)),
+            objects = objects, walkable = emptySet(),
+            values = IntArray(16).also { it[0] = 1 },
+            candidates = Array(5) { p ->
+                when (p) {
+                    2 -> mutableSetOf(5, 10)
+                    3 -> mutableSetOf(6)
+                    4 -> mutableSetOf(7)
+                    else -> mutableSetOf()
+                }
+            },
+            marks = emptyList()
+        )
+        val step = BoardClueRule.findStep(s, 0)
+        assertEquals(2, step?.affectedPerson)
+        assertEquals(setOf(5), step?.eliminatedCells)
+    }
+
+    @Test
+    fun `BoardClueRule confinet den letzten möglichen Beleger eines leeren Gebiets`() {
+        // „Genau 1 Gebiet ist leer“ (von 4). Person 1 belegt sicher Gebiet 0, die
+        // Verdächtigen 2 und 3 decken Gebiete 1 und 2 ab, das Opfer (Person 4)
+        // belegt nie allein – Gebiet 3 ist sicher leer. Gebiet 1 kann nur Person 2
+        // erreichen, also steht Person 2 sicher dort.
+        val regions = IntArray(16) { it / 4 }
+        val s = DeductionState(
+            size = 4, regions = regions, victimCell = -1, victimPerson = 4,
+            givens = IntArray(16),
+            clues = listOf(MurdokuClue(0, MurdokuClueType.EMPTY_AREAS, value = 1, value2 = 1)),
+            objects = IntArray(16), walkable = emptySet(),
+            values = IntArray(16).also { it[0] = 1 },
+            candidates = Array(5) { p ->
+                when (p) {
+                    2 -> mutableSetOf(4, 9)
+                    3 -> mutableSetOf(8, 9)
+                    4 -> mutableSetOf(12, 13)
+                    else -> mutableSetOf()
+                }
+            },
+            marks = emptyList()
+        )
+        val step = BoardClueRule.findStep(s, 0)
+        assertEquals("Person 2 muss auf Gebiet 1 confined werden", 2, step?.affectedPerson)
+        assertEquals(setOf(9), step?.eliminatedCells)
+    }
+
+    // --- RoomReasoningRule (Referenz: RoomReasoningTechnique, alone/alone-with) --
+
+    @Test
+    fun `RoomReasoningRule reserviert das sichere Gebiet eines Allein-Verdächtigen`() {
+        // Person 1 („allein im Gebiet“) kann nur noch in Gebiet 0 – niemand sonst
+        // darf dorthin, Person 2 verliert ihre Gebiet-0-Kandidaten.
+        val regions = IntArray(16) { if (it < 4) 0 else 1 }
+        val s = DeductionState(
+            size = 4, regions = regions, victimCell = -1, victimPerson = 0,
+            givens = IntArray(16),
+            clues = listOf(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA)),
+            objects = IntArray(16), walkable = emptySet(),
+            values = IntArray(16),
+            candidates = Array(5) { p ->
+                when (p) {
+                    1 -> mutableSetOf(0, 1)
+                    2 -> mutableSetOf(0, 5)
+                    3 -> mutableSetOf(6)
+                    4 -> mutableSetOf(7)
+                    else -> mutableSetOf()
+                }
+            },
+            marks = emptyList()
+        )
+        val step = RoomReasoningRule.findStep(s, 0)
+        assertEquals(2, step?.affectedPerson)
+        assertEquals(setOf(0), step?.eliminatedCells)
+    }
+
+    @Test
+    fun `RoomReasoningRule erlaubt dem Allein-mit-Partner den Zutritt`() {
+        // Person 1 („allein mit Person 3“) sicher in Gebiet 0: nur Person 3 darf
+        // bleiben, Person 2 scheidet aus; Person 3 wird NICHT ausgeschlossen.
+        val regions = IntArray(16) { if (it < 4) 0 else 1 }
+        val s = DeductionState(
+            size = 4, regions = regions, victimCell = -1, victimPerson = 0,
+            givens = IntArray(16),
+            clues = listOf(MurdokuClue(1, MurdokuClueType.ALONE_IN_AREA_WITH, other = 3)),
+            objects = IntArray(16), walkable = emptySet(),
+            values = IntArray(16),
+            candidates = Array(5) { p ->
+                when (p) {
+                    1 -> mutableSetOf(0, 1)
+                    2 -> mutableSetOf(0, 5)
+                    3 -> mutableSetOf(2, 6)
+                    4 -> mutableSetOf(3, 7)
+                    else -> mutableSetOf()
+                }
+            },
+            marks = emptyList()
+        )
+        val step = RoomReasoningRule.findStep(s, 0)
+        // Person 2 (nicht Partner) fliegt aus Gebiet 0; Person 3 und 4 werden von
+        // diesem Schritt nicht getroffen (4 ist Opfer-frei hier: victimPerson 0).
+        assertEquals(2, step?.affectedPerson)
+        assertEquals(setOf(0), step?.eliminatedCells)
+    }
 }

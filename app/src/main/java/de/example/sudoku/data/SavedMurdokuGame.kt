@@ -73,7 +73,8 @@ data class SavedMurdokuGame(
         // Opfer: -1 = noch nicht positioniert (Asset-Level, Spieler platziert es);
         // generierte Level haben es als Vorgabe fest am Tatort (victimCell >= 0).
         require(victimCell in -1 until cells && victimPerson in -1..size)
-        require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
+        // Brett-Clues (suspect = 0) gelten brettweit und gehören zu keinem Verdächtigen.
+        require(clues.all { it.isBoardClue || (it.suspect in 1..size && it.suspect != victimPerson) })
         require(names.isEmpty() || names.size == size)
         require(regionNames.isEmpty() || regionNames.all { it >= 0 })
         require(selectedCell in -1 until cells)

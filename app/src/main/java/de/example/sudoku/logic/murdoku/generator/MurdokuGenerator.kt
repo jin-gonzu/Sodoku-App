@@ -17,6 +17,7 @@ import de.example.sudoku.logic.murdoku.validation.LevelValidator
 import de.example.sudoku.logic.murdoku.validation.ValidationResult
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuClueType
 import de.example.sudoku.model.personLabel
 import kotlinx.coroutines.CancellationException
 import de.example.sudoku.model.walkableCellsOf
@@ -28,6 +29,11 @@ import de.example.sudoku.model.walkableCellsOf
  *  1. Gebiete partitionieren und eine gültige Lösung platzieren (genau ein
  *     Verdächtiger im Opfer-Gebiet ⇒ eindeutiger Täter), siehe [MurdokuBoardGen].
  *  2. Semantische Möblierung nach Archetyp-Rezepten, siehe [MurdokuFurnishing].
+ *  2b. Brett-Clues (Referenz: boardClues): HARD startet mit einem Angebot wahrer
+ *      Brett-Clues („genau N Personen auf Objekt T“ / „genau N Gebiete sind leer“),
+ *      auf dem die Konstruktion lehnt; MEDIUM zieht sich 35 % einen Bonus, und das
+ *      Prune behaelt nur die benoetigten (Referenz: offerHardBoardClues,
+ *      bonusBoardClue, pruneClues). EASY bleibt sauber.
  *  3. Clues KONSTRUKTIV aufbauen mit dem Human Solver als Orakel im Loop
  *     (Referenz: constructLogicClues):
  *       a. TIGHTEN – pro Verdächtigem ein Start-Clue (meist engster, ~1/3–1/2
@@ -234,7 +240,8 @@ internal object MurdokuGenerator {
                             validation = ValidationResult.UNIQUE,
                             humanResult = HumanSolveResult.FULLY_SOLVABLE,
                             rejectReason = null,
-                            elapsedMs = System.currentTimeMillis() - attemptStart
+                            elapsedMs = System.currentTimeMillis() - attemptStart,
+                            maxRank = DifficultyAnalyzer.techniqueRank(outcome.candidate.metrics)
                         )
                     )
                     // Lösbarkeit und Schwierigkeits-Fit zählen stärker als reine Clue-Anzahl (§12.3)
@@ -282,6 +289,9 @@ internal object MurdokuGenerator {
      * Versuche prinzipiell nicht verbessern.
      */
     internal fun isIdeal(level: GeneratedMurdokuLevel, metrics: DifficultyMetrics, difficulty: Difficulty): Boolean {
+        // Referenz: pins === 0 && countLineClues === 0 – Pin-Paare sind per Konstruktion
+        // ausgeschlossen, Line-Clues duerfen im Ideal-Level gar nicht vorkommen.
+        if (level.clues.any { !it.isBoardClue && it.type in MurdokuClueGen.LINE_TYPES }) return false
         if (!isStructurallyClean(level)) return false
         if (isHardTarget(difficulty)) {
             return DifficultyAnalyzer.classify(metrics).ordinal >= Difficulty.MEDIUM.ordinal &&
@@ -304,7 +314,12 @@ internal object MurdokuGenerator {
         metrics: DifficultyMetrics,
         difficulty: Difficulty
     ): Int {
-        if (!isHardTarget(difficulty)) return 0
+        if (!isHardTarget(difficulty)) {
+            // Referenz breadthPenalty (startCoverage): Easy/Medium bevorzugen ein
+            // engeres Start-Brett (mehr Zellen durch Clues abgedeckt) – offene
+            // Kandidaten erhoehen den Score proportional zur Durchschnitts-Domain.
+            return kotlin.math.round(startBreadth(level) * 4).toInt()
+        }
         return -ClueFamilies.hardClueSuspects(level.clues) * 200 -
             metrics.chainSteps * 150 -
             kotlin.math.round(startBreadth(level) * 3).toInt()
@@ -364,7 +379,9 @@ internal object MurdokuGenerator {
      *  - Family-Cap-Verletzungen: bestraft
      */
     internal fun scoreLevel(level: GeneratedMurdokuLevel): Int {
-        val clues = level.clues
+        // Brett-Clues (suspect = 0) sind keine Verdächtigen-Clues – Pins, Line-Clues,
+        // Duplikate und Family-Caps werten nur die Hinweise der Verdächtigen.
+        val clues = level.clues.filter { !it.isBoardClue }
         var score = 0
         // Pins: pro Suspect max 1 exact-axis, jeder weitere +100
         for (s in clues.map { it.suspect }.distinct()) {
@@ -453,7 +470,17 @@ internal object MurdokuGenerator {
         val all = capCandidates(raw, rng)
         report(GenerationPhase.COLLECT_CLUES)
         report(GenerationPhase.TIGHTEN)
-        val constructed = constructClues(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, cancelled)
+        // Brett-Clues (Referenz: trueBoardClues): für HARD wird dem Aufbau vorab ein
+        // Angebot wahrer Brett-Clues mitgegeben, auf dem die Konstruktion lehnt
+        // (Referenz: offerHardBoardClues); MEDIUM zieht sich seinen Bonus (35 %)
+        // im Aufbau selbst, EASY bleibt sauber.
+        val trueBoard = trueBoardClues(size, regions, objects, solution)
+        val offeredBoard = when {
+            difficulty == Difficulty.HARD || difficulty == Difficulty.VERY_HARD ->
+                rng.shuffled(trueBoard).take(offerBoardClueCap(trueBoard.size, suspects.size))
+            else -> emptyList()
+        }
+        val constructed = constructClues(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, offeredBoard, trueBoard, cancelled)
         val ok = when (constructed) {
             is ConstructOutcome.Ok -> constructed
             is ConstructOutcome.Failed ->
@@ -571,6 +598,8 @@ internal object MurdokuGenerator {
         candidates: List<MurdokuClue>,
         difficulty: Difficulty,
         rng: MurdokuRng,
+        offeredBoardClues: List<MurdokuClue>,
+        trueBoardClues: List<MurdokuClue>,
         cancelled: () -> Boolean
     ): ConstructOutcome {
         val cellCount = size * size
@@ -593,6 +622,14 @@ internal object MurdokuGenerator {
         }
         val current = mutableListOf<MurdokuClue>()
 
+        // Brett-Clues (Referenz: offerHardBoardClues/bonusBoardClue): Hard startet
+        // mit dem Angebot im Set, damit der Aufbau darauf lehnt; Medium zieht sich
+        // nach den Start-Clues einen Bonus (35 %), Easy bleibt sauber.
+        current.addAll(offeredBoardClues)
+        if (difficulty == Difficulty.MEDIUM && trueBoardClues.isNotEmpty() && rng.chance(0.35)) {
+            current.add(rng.pick(trueBoardClues))
+        }
+
         /** Harte Clue-Regeln (Konzept §12.2) – per Konstruktion erzwungen. */
         fun canAdd(clue: MurdokuClue, relaxCaps: Boolean = false): Boolean {
             // keine doppelten Signaturen (gleicher Hinweis-Text)
@@ -607,7 +644,7 @@ internal object MurdokuGenerator {
             // Family-Caps (Abwechslung) – bevorzugt, notfalls relaxiert
             if (!relaxCaps) {
                 val family = MurdokuClueGen.familyOf(clue.type)
-                if (current.count { MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
+                if (current.count { !it.isBoardClue && MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
             }
             return true
         }
@@ -626,7 +663,7 @@ internal object MurdokuGenerator {
                 current.any { it !== cur && it.type in ClueFamilies.LINE_TYPES }) return false
             if (!relaxCaps) {
                 val family = MurdokuClueGen.familyOf(cand.type)
-                if (current.count { it !== cur && MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
+                if (current.count { it !== cur && !it.isBoardClue && MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
             }
             return true
         }
@@ -955,7 +992,7 @@ internal object MurdokuGenerator {
         var capGuard = 0
         while (capGuard++ < MAX_CAP_REPAIRS) {
             if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            val over = MurdokuClueGen.familyCounts(current).entries.firstOrNull { it.value > cap } ?: break
+            val over = MurdokuClueGen.familyCounts(current.filter { !it.isBoardClue }).entries.firstOrNull { it.value > cap } ?: break
             var fixed = false
             for (s in rng.shuffled(suspects)) {
                 val mine = current.withIndex()
@@ -979,8 +1016,63 @@ internal object MurdokuGenerator {
             if (!fixed) return ConstructOutcome.Failed(AttemptRejectReason.FAMILY_CAP)
         }
 
+        // 7. Brett-Clue-Prune (Referenz: pruneClues Schritt 1): jeder Brett-Clue,
+        //    den das Rätsel nicht braucht, fliegt – solange Eindeutigkeit, volle
+        //    logische Lösbarkeit und die ehrliche Klasse erhalten bleiben.
+        val tierBefore = honestTierOf(difficulty, human.metrics, current.filter { !it.isBoardClue })
+        val boardIdx = current.withIndex().filter { it.value.isBoardClue }.map { it.index }
+        for (i in boardIdx.reversed()) {
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
+            val removed = current.removeAt(i)
+            val h = rate()
+            val stillUnique =
+                LevelValidator.validate(size, regions, victimCell, objects, current, pruneLimit, victimPerson) == ValidationResult.UNIQUE
+            val tierNow = honestTierOf(difficulty, h.metrics, current.filter { !it.isBoardClue })
+            if (h.result == HumanSolveResult.FULLY_SOLVABLE && stillUnique && tierNow == tierBefore) {
+                human = h
+            } else {
+                current.add(i, removed)
+            }
+        }
+
         return ConstructOutcome.Ok(current.toList(), human)
     }
+
+    /**
+     * Alle für die Lösung WAHREN Brett-Clues (Referenz: trueBoardClues):
+     * „genau N Personen stehen auf Objekt T“ je begehbarem Objekttyp mit N > 0
+     * und „genau N Gebiete sind leer“, falls N > 0.
+     */
+    private fun trueBoardClues(
+        size: Int,
+        regions: IntArray,
+        objects: IntArray,
+        solution: IntArray
+    ): List<MurdokuClue> {
+        val out = mutableListOf<MurdokuClue>()
+        val cellCount = size * size
+        if (objects.size != cellCount) return out
+        // Nur begehbare Objekttypen (Personen stehen nur auf ihnen, Referenz: OCCUPIABLE)
+        val walkableTypes = de.example.sudoku.model.MurdokuObject.entries
+            .filter { it.walkable }.map { it.ordinal + 1 }.toSet()
+        val types = objects.filter { it != 0 && it in walkableTypes }.distinct()
+        for (t in types) {
+            var n = 0
+            for (p in 1..size) {
+                val cell = solution.indexOf(p)
+                if (cell >= 0 && objects[cell] == t) n++
+            }
+            if (n > 0) out.add(MurdokuClue(0, MurdokuClueType.PERSONS_ON_OBJECT, other = t, value = n, value2 = n))
+        }
+        val occupied = (1..size).mapNotNull { p -> solution.indexOf(p).takeIf { it >= 0 }?.let { regions[it] } }.toSet()
+        val empty = regions.distinct().count { it !in occupied }
+        if (empty > 0) out.add(MurdokuClue(0, MurdokuClueType.EMPTY_AREAS, value = empty, value2 = empty))
+        return out
+    }
+
+    /** Angebot-Deckel für Hard (Referenz: 3 + suspects/3, mindestens alles Vorhandene). */
+    private fun offerBoardClueCap(available: Int, suspects: Int): Int =
+        minOf(available, 3 + suspects / 3)
 
     /**
      * Ehrliche Schwierigkeits-Klasse (Referenz: tierFor): Ein Hard-Ziel gilt als

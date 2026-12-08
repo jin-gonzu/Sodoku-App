@@ -171,5 +171,7 @@ internal object CluePredicates {
         MurdokuClueType.NEXT_TO_OBJECT_AT -> ObjectCluePredicates.NextToObjectAt
         MurdokuClueType.NEXT_TO_EVERY_OBJECT -> ObjectCluePredicates.NextToEveryObject
         MurdokuClueType.NEXT_TO_SAME_OBJECT_AS -> RelationalCluePredicates.NextToSameObjectAs
+        MurdokuClueType.PERSONS_ON_OBJECT -> BoardCluePredicates.PersonsOnObject
+        MurdokuClueType.EMPTY_AREAS -> BoardCluePredicates.EmptyAreas
     }
 }

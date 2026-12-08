@@ -23,14 +23,16 @@ enum class AttemptRejectReason {
     FAMILY_CAP
 }
 
-/** Diagnose eines einzelnen Generierungsversuchs. */
+/** Diagnose eines Generierungsversuchs. */
 data class AttemptDiagnostics(
     val attempt: Int,
     val accepted: Boolean,
     val validation: ValidationResult? = null,
     val humanResult: HumanSolveResult? = null,
     val rejectReason: AttemptRejectReason? = null,
-    val elapsedMs: Long
+    val elapsedMs: Long,
+    /** Technik-Rang des Lösungswegs bei akzeptierten Versuchen (sonst 0). */
+    val maxRank: Int = 0
 )
 
 /** Gesamte Diagnose einer Generierung (Konzept §11.4 Performance-Messungen). */
