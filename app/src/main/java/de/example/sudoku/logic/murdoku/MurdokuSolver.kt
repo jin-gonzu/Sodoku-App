@@ -98,11 +98,26 @@ internal class MurdokuSolver(
                     if (!MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
                 MurdokuClueType.NOT_NEXT_TO_VICTIM ->
                     if (MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
-                MurdokuClueType.NEXT_TO_OBJECT ->
-                    if (!MurdokuGeometry.beside(cell, clue.other, size, regions)) return false
+                MurdokuClueType.NEXT_TO_OBJECT -> {
+                    // Typ-Semantik wie angezeigt („neben einem <Objektname>“): jedes
+                    // gleichartige Objekt zählt, nicht nur die im Clue referenzierte Zelle.
+                    val type = objects[clue.other]
+                    if (MurdokuGeometry.neighbors(cell, size).none { nb ->
+                            objects[nb] != 0 && objects[nb] == type && regions[nb] == regions[cell]
+                        }) return false
+                }
                 MurdokuClueType.ON_OBJECT -> if (objects[cell] != clue.other) return false
                 MurdokuClueType.NOT_ON_OBJECT -> if (objects[cell] == clue.other) return false
                 MurdokuClueType.ALONE_ON_OBJECT -> if (objects[cell] != clue.other) return false
+                MurdokuClueType.NEXT_TO_OBJECT_AT ->
+                    if (!MurdokuGeometry.beside(cell, clue.other, size, regions)) return false
+                MurdokuClueType.NEXT_TO_EVERY_OBJECT -> {
+                    // Schnittmenge: Zelle muss neben JEDER Instanz des Typs liegen.
+                    val anyInstance = (0 until size * size).any { objects[it] == clue.other }
+                    if (anyInstance && (0 until size * size).any {
+                            objects[it] == clue.other && !MurdokuGeometry.beside(cell, it, size, regions)
+                        }) return false
+                }
                 MurdokuClueType.CORNER -> if (!MurdokuGeometry.isCorner(cell, size)) return false
                 MurdokuClueType.EDGE -> if (!MurdokuGeometry.isEdge(cell, size)) return false
                 else -> {} // relationale Clues und Mengen werden bei Belegung geprüft

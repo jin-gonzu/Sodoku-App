@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 /**
  * Clue-Typen. Parameterbelegung:
  * - [MurdokuClue.other] = Bezugsperson (SAME_AREA_AS, DIFF_AREA_FROM, NEXT_TO, ALONE_IN_AREA_WITH,
- *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle (NEXT_TO_OBJECT),
+ *   NORTH_OF..WEST_OF, EXACT_*_OFFSET, SAME_DIAGONAL), Objekt-Zelle, deren TYP gemeint ist
+ *   (NEXT_TO_OBJECT – Anzeige „neben einem <Objektname>“, jedes gleichartige Objekt zählt),
  *   Objekttyp ordinal+1 (ON_OBJECT, NOT_ON_OBJECT, ALONE_ON_OBJECT, COUNT_OBJECT_IN_AREA,
  *   NEXT_TO_OBJECT_TYPE, ALONE_NEXT_TO_OBJECT_TYPE),
  *   Region-ID (IN_AREA, NOT_IN_AREA, COUNT_IN_AREA)
@@ -56,7 +57,19 @@ enum class MurdokuClueType {
      * erfüllt ist; definitiv verletzt, wenn alle Alternativen verletzt sind.
      * Hinten angefügt (Ordinal-Stabilität).
      */
-    ANY_OF
+    ANY_OF,
+    /**
+     * Anker-Clue: steht neben dem KONKRETEN Objekt auf Zelle [MurdokuClue.other]
+     * (orthogonal, dasselbe Gebiet). Der Hinweistext zeigt die Koordinate des
+     * Objekts, wenn der Typ mehrfach im Level vorkommt. Hinten angefügt (Ordinal-Stabilität).
+     */
+    NEXT_TO_OBJECT_AT,
+    /**
+     * Universal-Clue: steht neben JEDER Zelle mit Objekttyp [MurdokuClue.other]
+     * (ordinal+1) – Schnittmenge aller Instanzen, nicht Vereinigung.
+     * Hinten angefügt (Ordinal-Stabilität).
+     */
+    NEXT_TO_EVERY_OBJECT
 }
 
 @Serializable

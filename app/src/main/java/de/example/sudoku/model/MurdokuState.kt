@@ -102,6 +102,14 @@ data class MurdokuState(
     /** true, sobald Opfer-Zelle und -Person gesetzt sind. */
     val victimSet: Boolean get() = victimCell >= 0 && victimPerson in 1..size
 
+    /**
+     * Opfer liegt ab Spielstart als Vorgabe fest auf [victimCell] (generierte Level,
+     * bekannt aus dem Leveldaten) und ist nicht verschiebbar. Bei Asset-Leveln ohne
+     * bekannte Opfer-Position bleibt es false – dort platziert der Spieler das Opfer.
+     */
+    val victimPrePlaced: Boolean get() =
+        victimCell >= 0 && victimPerson in 1..size && givens.getOrElse(victimCell) { 0 } == victimPerson
+
     val walkableSet: Set<Int> get() = walkable.toSet()
 
     /** Zellen mit nicht-begehendem Objekt sind blockiert. */

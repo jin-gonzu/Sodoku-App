@@ -117,6 +117,11 @@ internal object MurdokuClueGen {
         }
         // Objekt-Clues (NEXT_TO_OBJECT: other = Objekt-Zelle; *_OBJECT_TYPE: other/value = Objekttyp ordinal+1)
         if (objects.size == size * size) {
+            // Häufigkeit pro Objekttyp: Anker-/Universal-Clues nur bei mehrfach
+            // vorkommendem Typ anbieten (bei einer Instanz wären sie semantisch
+            // identisch mit NEXT_TO_OBJECT / NEXT_TO_OBJECT_TYPE – Duplikat-Prädikat).
+            val typeCount = HashMap<Int, Int>()
+            for (t in objects) if (t != 0) typeCount[t] = (typeCount[t] ?: 0) + 1
             val myType = objects[cell]
             if (myType != 0) {
                 raw += MurdokuClue(suspect, MurdokuClueType.ON_OBJECT, other = myType)
@@ -130,9 +135,23 @@ internal object MurdokuClueGen {
                     raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT, other = oc)
                     raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = t)
                     raw += MurdokuClue(suspect, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = t)
+                    // Anker-Clue: konkretes Objekt mit sichtbarer Koordinate (nur wenn
+                    // der Typ mehrfach vorkommt – sonst identisch mit NEXT_TO_OBJECT).
+                    if ((typeCount[t] ?: 0) > 1) {
+                        raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_AT, other = oc)
+                    }
                 } else {
                     raw += MurdokuClue(suspect, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = t)
                 }
+            }
+            // Universal-Clue: neben JEDER Instanz des Typs (Schnittmenge) – nur wenn
+            // der Typ mehrfach vorkommt, sonst identisch mit NEXT_TO_OBJECT_TYPE.
+            for ((t, count) in typeCount) {
+                if (count < 2) continue
+                val besideAll = (0 until size * size).all {
+                    objects[it] != t || MurdokuGeometry.beside(cell, it, size, regions)
+                }
+                if (besideAll) raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_EVERY_OBJECT, other = t)
             }
             // Objektzahl pro Gebiet: other = Gebiet, value = Objekttyp, value2 = Mindestanzahl
             for (region in regions.distinct()) {

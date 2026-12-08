@@ -37,8 +37,16 @@ data class BundledMurdokuLevel(
     val bundledGivens: List<Int> = emptyList(),
     /** Lösung pro Feld (generierte Level), leer = unbekannt. */
     val bundledSolution: List<Int> = emptyList(),
-    /** Opfer-Person (generierte Level), -1 = keine; die Position setzt immer der Spieler. */
+    /** Opfer-Person (generierte Level), -1 = keine. */
     val bundledVictimPerson: Int = -1,
+    /**
+     * Opfer-Zelle (generierte Level), -1 = unbekannt. Bekannt ⇒ das Opfer liegt ab
+     * Spielstart fest am Tatort (Vorgabe, wie im Original) und wird nicht vom Spieler
+     * platziert. Nur mit dieser Festlegung prüft die Validierung (Issue #28, Opfer per
+     * Vorgabe fixiert) dasselbe Modell, das der Spieler sieht – Mehrdeutigkeiten durch
+     * ein woanders platziertes Opfer kann es dann nicht geben.
+     */
+    val bundledVictimCell: Int = -1,
     /** true = selbst generiertes Level (JSON im App-Speicher), false = mitgeliefertes Asset-Level. */
     val generated: Boolean = false,
     /** Seed des generierten Levels (nur wenn [generated]), sonst -1 – Dateischlüssel fürs Löschen. */
@@ -97,6 +105,7 @@ fun BundledMurdokuLevel.requireValid() {
     require(bundledSolution.isEmpty() || bundledSolution.size == cells)
     require((bundledGivens + bundledSolution).all { it in 0..size })
     require(bundledVictimPerson in -1..size)
+    require(bundledVictimCell in -1 until cells)
     require(structuredClues.all { it.suspect in 1..size && it.suspect != bundledVictimPerson })
     require(personNames.isEmpty() || personNames.size >= size)
     require(clueTexts.isEmpty() || clueTexts.size >= size)
@@ -109,6 +118,14 @@ fun BundledMurdokuLevel.requireValid() {
  */
 fun BundledMurdokuLevel.toState(): MurdokuState {
     requireValid()
+    val cells = size * size
+    // Bekannte Opfer-Position (generierte Level): das Opfer liegt ab Start fest am Tatort
+    // (Vorgabe). Nur so spielen Validierung (Issue #28) und Spieler mit demselben Modell.
+    val victimPlaced = bundledVictimCell in 0 until cells && bundledVictimPerson in 1..size
+    val startGivens = if (bundledGivens.size == cells) bundledGivens.toMutableList() else MutableList(cells) { 0 }
+    if (victimPlaced) startGivens[bundledVictimCell] = bundledVictimPerson
+    val startValues = MutableList(cells) { 0 }
+    if (victimPlaced) startValues[bundledVictimCell] = bundledVictimPerson
     return MurdokuState(
     size = size,
     regions = regions,
@@ -117,11 +134,10 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     walkable = walkableCellsOf(objects),
     carpetFrames = carpetFrames,
     objectFrames = objectFrames,
-    givens = if (bundledGivens.size == size * size) bundledGivens else List(size * size) { 0 },
+    givens = startGivens,
     solution = if (bundledSolution.size == size * size) bundledSolution else List(size * size) { 0 },
-    values = List(size * size) { 0 },
-    // Das Opfer startet immer unpositioniert – der Spieler platziert es im Spiel.
-    victimCell = -1,
+    values = startValues,
+    victimCell = if (victimPlaced) bundledVictimCell else -1,
     victimPerson = bundledVictimPerson,
     clues = if (structuredClues.isNotEmpty()) {
         structuredClues

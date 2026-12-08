@@ -15,7 +15,12 @@ internal fun objName(type: Int): String =
 
 /** Löst einen Clue in seinen Anzeigetext auf (Buchstaben statt Personen-IDs). */
 @Composable
-internal fun MurdokuClue.asText(victimPerson: Int, objects: List<Int>, regionLabels: List<String>): String {
+internal fun MurdokuClue.asText(
+    size: Int,
+    victimPerson: Int,
+    objects: List<Int>,
+    regionLabels: List<String>
+): String {
     val s = personLabel(suspect, victimPerson)
     fun areaName(region: Int): String = regionLabels.getOrElse(region) { "?" }
     return when (type) {
@@ -82,9 +87,23 @@ internal fun MurdokuClue.asText(victimPerson: Int, objects: List<Int>, regionLab
         } else {
             stringResource(R.string.murdoku_clue_not_next_to_object_type_one, s, objName(other))
         }
+        // Anker-Clue: Koordinate nur anzeigen, wenn der Objekttyp mehrfach im Level vorkommt.
+        MurdokuClueType.NEXT_TO_OBJECT_AT -> {
+            val t = objects.getOrElse(other) { 0 }
+            if (objects.count { it == t } > 1) {
+                stringResource(
+                    R.string.murdoku_clue_next_to_object_at, s, objName(t),
+                    other / size + 1, other % size + 1
+                )
+            } else {
+                stringResource(R.string.murdoku_clue_next_to_object, s, objName(t))
+            }
+        }
+        MurdokuClueType.NEXT_TO_EVERY_OBJECT ->
+            stringResource(R.string.murdoku_clue_next_to_every_object, s, objName(other))
         MurdokuClueType.ANY_OF -> {
             val parts = ArrayList<String>(alternatives.size)
-            for (alt in alternatives) parts.add(alt.asText(victimPerson, objects, regionLabels))
+            for (alt in alternatives) parts.add(alt.asText(size, victimPerson, objects, regionLabels))
             parts.joinToString(" oder ")
         }
     }

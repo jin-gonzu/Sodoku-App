@@ -65,7 +65,8 @@ internal object MurdokuClueEval {
             }
             MurdokuClueType.NEXT_TO_VICTIM -> victimKnown && MurdokuGeometry.beside(cell, victimCell, size, regions)
             MurdokuClueType.NOT_NEXT_TO_VICTIM -> victimKnown && !MurdokuGeometry.beside(cell, victimCell, size, regions)
-            MurdokuClueType.NEXT_TO_OBJECT -> MurdokuGeometry.beside(cell, clue.other, size, regions)
+            MurdokuClueType.NEXT_TO_OBJECT -> objects.size == values.size &&
+                besideObjectOfType(cell, objects[clue.other], size, regions, objects)
             MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
                 nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.ON_OBJECT -> objects.size == values.size && objects[cell] == clue.other
@@ -116,6 +117,11 @@ internal object MurdokuClueEval {
                     (0 until values.size).count { regions[it] == clue.other && objects[it] == clue.value } >= clue.value2.coerceAtLeast(1)
             MurdokuClueType.CORNER -> MurdokuGeometry.isCorner(cell, size)
             MurdokuClueType.EDGE -> MurdokuGeometry.isEdge(cell, size)
+            MurdokuClueType.NEXT_TO_OBJECT_AT -> objects.size == values.size &&
+                objects[clue.other] != 0 &&
+                MurdokuGeometry.beside(cell, clue.other, size, regions)
+            MurdokuClueType.NEXT_TO_EVERY_OBJECT -> objects.size == values.size &&
+                besideEveryObjectOfType(cell, clue.other, size, regions, objects)
         }
     }
 
@@ -205,7 +211,8 @@ internal object MurdokuClueEval {
             }
             MurdokuClueType.NEXT_TO_VICTIM -> victimKnown && !MurdokuGeometry.beside(cell, victimCell, size, regions)
             MurdokuClueType.NOT_NEXT_TO_VICTIM -> victimKnown && MurdokuGeometry.beside(cell, victimCell, size, regions)
-            MurdokuClueType.NEXT_TO_OBJECT -> !MurdokuGeometry.beside(cell, clue.other, size, regions)
+            MurdokuClueType.NEXT_TO_OBJECT -> objects.size == values.size &&
+                !besideObjectOfType(cell, objects[clue.other], size, regions, objects)
             MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
                 !nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.ON_OBJECT -> objects.size == values.size && objects[cell] != clue.other
@@ -250,6 +257,10 @@ internal object MurdokuClueEval {
                 false // oben bereits abgefangen
             MurdokuClueType.CORNER -> !MurdokuGeometry.isCorner(cell, size)
             MurdokuClueType.EDGE -> !MurdokuGeometry.isEdge(cell, size)
+            MurdokuClueType.NEXT_TO_OBJECT_AT -> objects.size == values.size &&
+                !MurdokuGeometry.beside(cell, clue.other, size, regions)
+            MurdokuClueType.NEXT_TO_EVERY_OBJECT -> objects.size == values.size &&
+                (0 until values.size).any { objects[it] == clue.other && !MurdokuGeometry.beside(cell, it, size, regions) }
         }
     }
 
@@ -292,8 +303,29 @@ internal object MurdokuClueEval {
      * ein Objekt, dessen Typ in {clue.other, clue.value} ist (value 0 = nur other).
      */
     private fun nextToObjectType(cell: Int, clue: MurdokuClue, size: Int, regions: IntArray, objects: IntArray): Boolean =
+        besideObjectOfType(cell, clue.other, size, regions, objects) ||
+            (clue.value != 0 && besideObjectOfType(cell, clue.value, size, regions, objects))
+
+    /**
+     * NEXT_TO_OBJECT – Typ-Semantik wie angezeigt („neben einem <Objektname>“): Neben der
+     * Zelle [cell] liegt (orthogonal, dasselbe Gebiet) ein Objekt des Typs [type].
+     * [MurdokuClue.other] referenziert dabei die konkrete Objekt-Zelle des Clues, gemeint
+     * ist aber ihr TYP – bei mehreren Objekten desselben Typs ist jedes gleichberechtigt.
+     * Die frühere zellangepinnte Auswertung lehnt Platzierungen ab, die der Hinweistext
+     * zulässt, und lässt mehrdeutige Level durch die Validierung.
+     */
+    private fun besideObjectOfType(cell: Int, type: Int, size: Int, regions: IntArray, objects: IntArray): Boolean =
         MurdokuGeometry.neighbors(cell, size).any { nb ->
-            val t = objects[nb]
-            t != 0 && (t == clue.other || (clue.value != 0 && t == clue.value)) && regions[nb] == regions[cell]
+            objects[nb] != 0 && objects[nb] == type && regions[nb] == regions[cell]
         }
+
+    /**
+     * NEXT_TO_EVERY_OBJECT – Universal-Semantik („neben jedem <Objekt>“): Die Zelle [cell]
+     * liegt neben JEDER Zelle mit Objekttyp [type] (orthogonal, dasselbe Gebiet).
+     * Gibt es keine Instanz des Typs, ist der Clue nicht erfüllt (Schnittmenge leer
+     * im uneingeschränkten Sinn – der Generator erzeugt ihn nur mit Instanzen).
+     */
+    private fun besideEveryObjectOfType(cell: Int, type: Int, size: Int, regions: IntArray, objects: IntArray): Boolean =
+        (0 until objects.size).any { objects[it] == type } &&
+            (0 until objects.size).all { objects[it] != type || MurdokuGeometry.beside(cell, it, size, regions) }
 }

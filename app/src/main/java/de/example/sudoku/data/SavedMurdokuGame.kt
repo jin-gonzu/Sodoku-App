@@ -70,7 +70,8 @@ data class SavedMurdokuGame(
         require(notes.isEmpty() || notes.size == cells)
         require((givens + solution + values + marks + notes).all { it >= 0 })
         require((givens + solution + values).all { it in 0..size })
-        // Das Opfer ist zu Spielbeginn nicht positioniert (-1), der Spieler setzt es selbst.
+        // Opfer: -1 = noch nicht positioniert (Asset-Level, Spieler platziert es);
+        // generierte Level haben es als Vorgabe fest am Tatort (victimCell >= 0).
         require(victimCell in -1 until cells && victimPerson in -1..size)
         require(clues.all { it.suspect in 1..size && it.suspect != victimPerson })
         require(names.isEmpty() || names.size == size)

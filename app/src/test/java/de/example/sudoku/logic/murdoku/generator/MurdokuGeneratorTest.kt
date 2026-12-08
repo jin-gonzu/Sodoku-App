@@ -189,13 +189,16 @@ class MurdokuGeneratorTest {
     }
 
     @Test
-    fun `generiertes Level startet mit unpositioniertem Opfer`() {
+    fun `generiertes Level startet mit dem Opfer am Tatort`() {
         val level = MurdokuGenerator.generate(size = 6, difficulty = Difficulty.EASY, seed = 11L, budgetMs = 8_000)
         val state = level.toBundled().toState()
         assertTrue("generiertes Level als eigenes markiert", level.toBundled().generated)
         assertEquals("Opfer-Person ist bekannt", level.victimPerson, state.victimPerson)
-        assertEquals("Opfer ist zu Beginn NICHT positioniert", -1, state.victimCell)
-        assertFalse("ohne platziertes Opfer nicht finished", state.finished)
+        // Das Opfer liegt bei generierten Leveln fest am Tatort (Vorgabe): Validierung
+        // (Opfer fixiert, Issue #28) und Spieler sehen dasselbe Modell.
+        assertEquals("Opfer ist ab Start auf seiner Zelle positioniert", level.victimCell, state.victimCell)
+        assertTrue("Opfer ist als Vorgabe gesperrt", state.victimPrePlaced)
+        assertFalse("ohne platzierte Verdächtige nicht finished", state.finished)
     }
 
     @Test

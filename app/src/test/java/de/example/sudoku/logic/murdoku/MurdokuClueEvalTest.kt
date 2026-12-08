@@ -75,11 +75,19 @@ class MurdokuClueEvalTest {
 
     @Test
     fun `NEXT_TO_OBJECT`() {
-        // p1 auf Zelle 0 = (0,0); Zelle 1 = (0,1) ist benachbart, Zelle 7 = (1,2) nicht
-        assertTrue(holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1)))
-        assertFalse(holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 7)))
-        assertTrue(violated(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 7)))
-        assertFalse(violated(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1)))
+        // p1 auf Zelle 0 = (0,0). Objekte: Tisch (Typ 1) auf Zelle 1, Stuhl (Typ 2) auf Zelle 7.
+        val objects = IntArray(25).also { it[1] = 1; it[7] = 2 }
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1), solution, size, regions, victimCell, objects))
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 7), solution, size, regions, victimCell, objects))
+        assertTrue(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 7), solution, size, regions, victimCell, objects))
+        assertFalse(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1), solution, size, regions, victimCell, objects))
+        // Typ-Semantik wie angezeigt („neben einem Stuhl“): JEDER Stuhl zählt, nicht nur
+        // die im Clue referenzierte Zelle – ein zweiter Stuhl neben p1 erfüllt den Clue.
+        val secondChair = objects.copyOf().also { it[5] = 2 } // (1,0) ist Nachbar von p1
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 7), solution, size, regions, victimCell, secondChair))
+        assertFalse(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 7), solution, size, regions, victimCell, secondChair))
+        // Ohne Objekt-Daten ist der Clue nicht erfüllbar (wie bei den anderen Objekt-Clues).
+        assertFalse(holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1)))
     }
 
     @Test
@@ -170,11 +178,14 @@ class MurdokuClueEvalTest {
         assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = 3), solution, size, regions, victimCell, objects))
         assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = 1), solution, size, regions, victimCell, objects))
         assertTrue(MurdokuClueEval.violated(MurdokuClue(1, MurdokuClueType.ON_OBJECT, other = 1), solution, size, regions, victimCell, objects))
-        // NEXT_TO_OBJECT: Zelle 1 ist orthogonal benachbart zu Zelle 0 und im selben Gebiet (0) -> true
-        assertTrue(holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1)))
-        // Gebietsgrenze: Zelle 5 = (1,0) ist benachbart zu 0, aber wir setzen Gebiet von 5 auf 1 -> beside false
+        // NEXT_TO_OBJECT: Zelle 1 ist orthogonal benachbart zu Zelle 0, deren Objekt (Tisch,
+        // Typ 1) im selben Gebiet liegt -> erfüllt
+        assertTrue(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 1), solution, size, regions, victimCell, objects))
+        // Gebietsgrenze: Zelle 5 = (1,0) ist benachbart zu 0, liegt aber in Gebiet 1 –
+        // das dortige Objekt zählt nicht als „neben“.
         val regions2 = regions.copyOf().also { it[5] = 1 }
-        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 5), solution, size, regions2, victimCell))
+        val objects2 = objects.copyOf().also { it[5] = 4 }
+        assertFalse(MurdokuClueEval.holds(MurdokuClue(1, MurdokuClueType.NEXT_TO_OBJECT, other = 5), solution, size, regions2, victimCell, objects2))
     }
 
     @Test

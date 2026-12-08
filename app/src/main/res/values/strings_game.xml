@@ -170,6 +170,8 @@
     <string name="murdoku_clue_next_to_object">%1$s steht direkt neben: %2$s.</string>
     <string name="murdoku_clue_next_to_object_type">%1$s steht direkt neben: %2$s oder %3$s.</string>
     <string name="murdoku_clue_next_to_object_type_one">%1$s steht direkt neben einem Objekt vom Typ: %2$s.</string>
+    <string name="murdoku_clue_next_to_object_at">%1$s steht direkt neben: %2$s bei Zeile %3$d, Spalte %4$d.</string>
+    <string name="murdoku_clue_next_to_every_object">%1$s steht direkt neben jedem: %2$s.</string>
     <string name="murdoku_clue_top_row">%1$s steht in der obersten Zeile.</string>
     <string name="murdoku_clue_bottom_row">%1$s steht in der untersten Zeile.</string>
     <string name="murdoku_clue_first_col">%1$s steht in der ersten Spalte.</string>
