@@ -4,7 +4,9 @@ import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.MurdokuSolver
 import de.example.sudoku.logic.murdoku.toState
+import de.example.sudoku.logic.murdoku.validation.AttemptDiagnostics
 import de.example.sudoku.model.Difficulty
+import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.json.Json
@@ -43,6 +45,53 @@ class MurdokuGeneratorTest {
             "Täter muss eindeutig feststehen",
             MurdokuRules.culprit(solutions[0], size, regions, level.victimCell, level.victimPerson) >= 0
         )
+    }
+
+    @Test
+    fun `isStructurallyClean erkennt das konstruierte Ideal-Level`() {
+        // Issue #30: Die frühere Schwelle (IDEAL_SCORE_THRESHOLD = 0) war unerreichbar,
+        // weil scoreLevel immer clues.size * 2 addiert. Sauber = Score ohne jeden
+        // Malus-Term, also genau clues.size * 2 – erreichbar und erreichbar getestet.
+        val clean = levelWithClues(
+            MurdokuClue(1, MurdokuClueType.NOT_IN_AREA, other = 2),
+            MurdokuClue(2, MurdokuClueType.NEXT_TO_OBJECT, other = 3)
+        )
+        assertEquals("sauberes Level: nur Clue-Anzahl-Anteil", 4, MurdokuGenerator.scoreLevel(clean))
+        assertTrue(MurdokuGenerator.isStructurallyClean(clean))
+        // Duplikat (+30 Malus) -> nicht mehr sauber
+        val dirty = levelWithClues(
+            MurdokuClue(1, MurdokuClueType.NOT_IN_AREA, other = 2),
+            MurdokuClue(1, MurdokuClueType.NOT_IN_AREA, other = 2)
+        )
+        assertEquals(34, MurdokuGenerator.scoreLevel(dirty))
+        assertFalse(MurdokuGenerator.isStructurallyClean(dirty))
+    }
+
+    private fun levelWithClues(vararg clues: MurdokuClue): GeneratedMurdokuLevel =
+        GeneratedMurdokuLevel(
+            title = "test", size = 5, seed = 0L, difficulty = "easy",
+            regions = List(25) { 0 }, objects = List(25) { 0 }, carpetCells = List(25) { false },
+            givens = List(25) { 0 }, solution = List(25) { 0 },
+            victimCell = 23, victimPerson = 5,
+            clues = clues.toList(), names = List(5) { 0 }, regionNames = emptyList()
+        )
+
+    @Test
+    fun `Early-Stop beendet die Suche beim sauberen Level mit Ziel-Schwierigkeit`() {
+        // Issue #30: Ohne Early-Stop schafft ein 5x5-EASY-Lauf mit 60 s Budget alle
+        // 200 Versuche (~1-2 s); mit Early-Stop genügen deutlich weniger, sobald ein
+        // akzeptierter Versuch strukturell sauber ist UND die Ziel-Schwierigkeit
+        // exakt trifft. Der letzte Versuch muss der akzeptierte Ideal-Versuch sein.
+        val attempts = mutableListOf<AttemptDiagnostics>()
+        MurdokuGenerator.generate(
+            size = 5, difficulty = Difficulty.EASY, seed = 42L, budgetMs = 60_000,
+            onAttempt = { attempts.add(it) }
+        )
+        assertTrue(
+            "Early-Stop hat nicht gegriffen (${attempts.size} Versuche)",
+            attempts.size < MurdokuGenerator.MAX_ATTEMPTS
+        )
+        assertTrue("letzter Versuch muss akzeptiert sein", attempts.last().accepted)
     }
 
     @Test

@@ -167,8 +167,13 @@ internal object MurdokuGenerator {
                         best = outcome.candidate
                         bestScore = score
                     }
-                    // Early-Stop wie bisher am strukturellen Score: ein nahezu ideales Level reicht
-                    if (structural <= IDEAL_SCORE_THRESHOLD) break
+                    // Early-Stop (Issue #30): Ein strukturell sauberes Level (kein
+                    // Malus-Term aus scoreLevel), das die Ziel-Schwierigkeit exakt
+                    // trifft (score == structural ⇔ Fit-Penalty 0), lässt sich durch
+                    // weitere Versuche prinzipiell nicht mehr verbessern. Die frühere
+                    // Schwelle IDEAL_SCORE_THRESHOLD = 0 war unerreichbar
+                    // (scoreLevel >= clues.size * 2 >= 2) und damit toter Code.
+                    if (isStructurallyClean(outcome.candidate.level) && score == structural) break
                 }
                 is AttemptOutcome.Rejected -> {
                     onAttempt?.invoke(
@@ -188,8 +193,14 @@ internal object MurdokuGenerator {
         )
     }
 
-    /** Score-Schwelle, ab der ein Level als gut genug gilt und die Suche frühzeitig stoppt. */
-    private const val IDEAL_SCORE_THRESHOLD = 0
+    /**
+     * Early-Stop-Bedingung (Issue #30): true, wenn ein Level strukturell sauber ist –
+     * ohne jeden Malus-Term aus [scoreLevel], Score == clues.size * 2. Solche Levels
+     * sind erreichbar; die frühere Konstante IDEAL_SCORE_THRESHOLD = 0 war es nie
+     * (scoreLevel addiert immer clues.size * 2).
+     */
+    internal fun isStructurallyClean(level: GeneratedMurdokuLevel): Boolean =
+        scoreLevel(level) == level.clues.size * 2
 
     /**
      * Bewertet ein fertiges Level anhand struktureller Clue-Eigenschaften.
