@@ -335,6 +335,11 @@ fun MurdokuContent(
                                 } else {
                                     CircularProgressIndicator()
                                 }
+                                // Abbrechen (16x16 kann pro Versuch Minuten dauern):
+                                // stoppt die Generierung sofort, alter Fall bleibt spielbar.
+                                TextButton(onClick = vm::cancelGeneration) {
+                                    Text(stringResource(R.string.dialog_cancel))
+                                }
                             }
                         }
                     }

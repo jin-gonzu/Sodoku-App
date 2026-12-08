@@ -25,6 +25,7 @@ import de.example.sudoku.model.Stats
 import de.example.sudoku.model.statKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -112,6 +113,19 @@ class MurdokuViewModel(
 
     // ---------------------------------------------------------------- Spielablauf
 
+    /**
+     * Bricht eine laufende Level-Generierung ab (Abbrechen-Button/Dialog-Dismiss).
+     * Der bisherige Fall bleibt unangetastet spielbar – die Generierung hat ihn
+     * noch nicht ersetzt (das passiert erst nach Erfolg).
+     */
+    fun cancelGeneration() {
+        generationJob?.cancel()
+        _generationProgress.value = null
+        _state.update {
+            if (it.isLoading) it.copy(isLoading = false, message = MurdokuMessage.Resumed) else it
+        }
+    }
+
     fun newGame(
         difficulty: Difficulty,
         colorSchemeIndex: Int = 0,
@@ -159,10 +173,16 @@ class MurdokuViewModel(
                     MurdokuGenerator.generate(
                         size, difficulty, seed,
                         colorSchemeIndex = colorSchemeIndex, themeId = themeId,
-                        onProgress = { _generationProgress.value = it }
+                        onProgress = { _generationProgress.value = it },
+                        // Abbruch-Check über den Job: cancelGeneration() stoppt auch
+                        // mitten in einem langen Versuch (16x16 kann Minuten dauern).
+                        cancelled = { !coroutineContext.isActive }
                     )
-                }.onFailure { Log.e(TAG, "Murdoku-Generierung fehlgeschlagen (size=$size, $difficulty)", it) }
-                    .getOrNull()
+                }.onFailure {
+                    // Abbruch durchreichen statt ihn als "fehlgeschlagen" zu melden
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    Log.e(TAG, "Murdoku-Generierung fehlgeschlagen (size=$size, $difficulty)", it)
+                }.getOrNull()
             }
             _generationProgress.value = null
             if (generated == null) {

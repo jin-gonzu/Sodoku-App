@@ -14,6 +14,7 @@ import de.example.sudoku.logic.murdoku.validation.ValidationResult
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.personLabel
+import kotlinx.coroutines.CancellationException
 import de.example.sudoku.model.walkableCellsOf
 
 /**
@@ -146,7 +147,12 @@ internal object MurdokuGenerator {
         colorSchemeIndex: Int = 0,
         themeId: String? = null,
         onProgress: ((GenerationProgress) -> Unit)? = null,
-        onAttempt: ((AttemptDiagnostics) -> Unit)? = null
+        onAttempt: ((AttemptDiagnostics) -> Unit)? = null,
+        /** Abbruch-Check (z. B. Nutzer drückt Abbrechen): wirft CancellationException.
+         *  Wird an allen langen Schleifen geprüft – ein einzelner Versuch kann das
+         *  Budget sonst deutlich überschreiten (Issue #27: Budget nur zwischen
+         *  Versuchen). Ein abgebrochener Lauf akzeptiert nie ein Level. */
+        cancelled: () -> Boolean = { false }
     ): GeneratedMurdokuLevel {
         require(size in 4..16) { "size muss in 4..16 liegen, war $size" }
         val baseSeed = seed ?: MurdokuRng((System.nanoTime() xor System.currentTimeMillis())).nextLong()
@@ -161,11 +167,12 @@ internal object MurdokuGenerator {
             // gibt es keine Zeitprüfung – sonst wäre das akzeptierte Level von der
             // Maschinengeschwindigkeit abhängig (gleicher Seed ≠ gleiches Level).
             if (System.currentTimeMillis() > deadline) break
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
             val attemptStart = System.currentTimeMillis()
             val rng = MurdokuRng(baseSeed + attempt * 0x9E3779B9L)
             when (val outcome = tryGenerate(
                 size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, themeId,
-                onProgress, startMs
+                onProgress, startMs, cancelled
             )) {
                 is AttemptOutcome.Accepted -> {
                     onAttempt?.invoke(
@@ -265,7 +272,8 @@ internal object MurdokuGenerator {
         colorSchemeIndex: Int,
         themeId: String?,
         onProgress: ((GenerationProgress) -> Unit)? = null,
-        startMs: Long = 0L
+        startMs: Long = 0L,
+        cancelled: () -> Boolean = { false }
     ): AttemptOutcome {
         fun report(phase: GenerationPhase) {
             onProgress?.invoke(
@@ -319,7 +327,7 @@ internal object MurdokuGenerator {
         )
         if (all.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
         report(GenerationPhase.COLLECT_CLUES)
-        val pruned = when (val p = pruneToUnique(size, regions, victimCell, victimPerson, objects, all, difficulty, rng)) {
+        val pruned = when (val p = pruneToUnique(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, cancelled)) {
             is PruneOutcome.Ok -> p
             is PruneOutcome.Failed -> return AttemptOutcome.Rejected(p.reason, p.validation)
         }
@@ -330,7 +338,7 @@ internal object MurdokuGenerator {
         //    Beim Pruning entfernte Clues werden dazu nötigenfalls zurückgeholt (Reparatur),
         //    damit das Level nicht nur eindeutig, sondern nachvollziehbar lösbar bleibt.
         val repaired = ensureHumanSolvable(
-            size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all
+            size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all, cancelled
         ) ?: return AttemptOutcome.Rejected(
             AttemptRejectReason.NOT_HUMAN_SOLVABLE,
             validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues, victimPerson = victimPerson),
@@ -436,7 +444,8 @@ internal object MurdokuGenerator {
         objects: IntArray,
         clues: List<MurdokuClue>,
         removedOrder: List<MurdokuClue>,
-        all: List<MurdokuClue>
+        all: List<MurdokuClue>,
+        cancelled: () -> Boolean
     ): RepairedClues? {
         var current = clues
         humanOutcome(size, regions, victimCell, victimPerson, objects, current).let {
@@ -450,6 +459,7 @@ internal object MurdokuGenerator {
         // UNIQUE), die finale Voll-Validierung mit vollem Node-Limit erfolgt später.
         for ((i, clue) in removed.withIndex()) {
             if (i >= 150) return null
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
             if (!keepsHardClueRules(current, clue)) continue
             current = current + clue
             humanOutcome(size, regions, victimCell, victimPerson, objects, current).let {
@@ -509,7 +519,8 @@ internal object MurdokuGenerator {
         objects: IntArray,
         clues: List<MurdokuClue>,
         difficulty: Difficulty,
-        rng: MurdokuRng
+        rng: MurdokuRng,
+        cancelled: () -> Boolean
     ): PruneOutcome {
         val initial = LevelValidator.validate(size, regions, victimCell, objects, clues, victimPerson = victimPerson)
         if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(rejectReasonFor(initial), initial)
@@ -527,6 +538,7 @@ internal object MurdokuGenerator {
         val removed = mutableListOf<MurdokuClue>()
         var sinceCheck = 0
         for (clue in order) {
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
             // Jeder Verdächtige behält mindestens zwei Clues (wenn vorhanden), damit
             // enforceClueConstraints identische Hinweise noch durch Entfernen auflösen kann.
             val remainingForSuspect = current.count { it.suspect == clue.suspect }
@@ -547,7 +559,7 @@ internal object MurdokuGenerator {
                 }
             }
         }
-        val enforced = enforceClueConstraints(size, regions, victimCell, victimPerson, objects, current, clues)
+        val enforced = enforceClueConstraints(size, regions, victimCell, victimPerson, objects, current, clues, cancelled)
             ?: return PruneOutcome.Failed(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
         return PruneOutcome.Ok(enforced, removed)
     }
@@ -584,7 +596,8 @@ internal object MurdokuGenerator {
         victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
-        candidates: List<MurdokuClue>
+        candidates: List<MurdokuClue>,
+        cancelled: () -> Boolean
     ): List<MurdokuClue>? {
         var current = clues
         val pruneLimit = pruneNodeLimitFor(size)
@@ -599,6 +612,7 @@ internal object MurdokuGenerator {
         //    Klappt beides nicht -> harte Regel: Versuch ungültig (null).
         var guard = 0
         while (guard++ < 100) {
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
             val dup = current.groupBy { clueSignature(it) }.entries.firstOrNull { it.value.size > 1 } ?: break
             var resolved = false
             for (clue in dup.value) {
@@ -647,6 +661,7 @@ internal object MurdokuGenerator {
         val suspectCount = current.map { it.suspect }.distinct().size
         val cap = MurdokuClueGen.familyCapFor(suspectCount)
         for (guard in 0 until 200) {
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
             if (MurdokuClueGen.familyCapOk(current, suspectCount)) break
             val overFamily = MurdokuClueGen.familyCounts(current)
                 .filter { it.value > cap }

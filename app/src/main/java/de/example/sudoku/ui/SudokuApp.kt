@@ -327,7 +327,12 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                 showMurdokuGenerateDialog = false
                 currentScreen = AppScreen.GAME
             },
-            onDismiss = { showMurdokuGenerateDialog = false }
+            onDismiss = {
+                showMurdokuGenerateDialog = false
+                // Läuft noch eine Generierung (z. B. über Neues Spiel im Spiel),
+                // bricht der Dialog sie jetzt ab – vorher lief sie unbeabsichtigt weiter.
+                murdokuVm.cancelGeneration()
+            }
         )
     }
 

@@ -11,6 +11,7 @@ import de.example.sudoku.model.MurdokuClueType
 import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -336,6 +337,21 @@ class MurdokuGeneratorTest {
         val knapp = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 1007L, budgetMs = 2_000)
         val grosszuegig = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 1007L, budgetMs = 60_000)
         assertEquals(knapp, grosszuegig)
+    }
+
+    @Test
+    fun `Abbruch-Check stoppt die Generierung sofort ohne Level`() {
+        // 16x16-Versuche können Minuten dauern – cancelGeneration() muss sofort
+        // greifen: CancellationException, bevor irgendein Versuch akzeptiert wird.
+        try {
+            MurdokuGenerator.generate(
+                size = 5, difficulty = Difficulty.EASY, seed = 1L, budgetMs = 60_000,
+                cancelled = { true }
+            )
+            fail("Abbruch muss CancellationException werfen")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // erwartet
+        }
     }
 
     @Test
