@@ -41,7 +41,13 @@ class CluePredicateArchitectureTest {
         MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET -> MurdokuClue(1, type, other = 2, value = 1)
         MurdokuClueType.COUNT_IN_AREA -> MurdokuClue(1, type, other = 0, value = 1, value2 = 1)
         MurdokuClueType.COUNT_OBJECT_IN_AREA -> MurdokuClue(1, type, other = 0, value = 1, value2 = 1)
-        MurdokuClueType.NEXT_TO_OBJECT_TYPE, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE -> MurdokuClue(1, type, other = 1)
+        MurdokuClueType.NEXT_TO_OBJECT_TYPE, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE,
+        MurdokuClueType.SAME_LINE_AS_OBJECT -> MurdokuClue(1, type, other = 1, value = 1)
+        MurdokuClueType.DIRECTION_FROM_OBJECT -> MurdokuClue(1, type, other = 1, value = 0, value2 = 0)
+        MurdokuClueType.SAME_AREA_AS_OBJECT -> MurdokuClue(1, type, other = 1)
+        MurdokuClueType.NOT_SAME_AREA_AS_OBJECT -> MurdokuClue(1, type, other = 1)
+        MurdokuClueType.NOT_SAME_LINE_AS_OBJECT -> MurdokuClue(1, type, other = 1, value = 1)
+        MurdokuClueType.NOT_DIRECTION_FROM_OBJECT -> MurdokuClue(1, type, other = 1, value = 0)
         MurdokuClueType.ANY_OF -> MurdokuClue(
             1, type,
             alternatives = listOf(MurdokuClue(1, MurdokuClueType.CORNER), MurdokuClue(1, MurdokuClueType.EDGE))

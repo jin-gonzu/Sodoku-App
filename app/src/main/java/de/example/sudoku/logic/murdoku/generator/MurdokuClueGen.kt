@@ -7,6 +7,7 @@ import de.example.sudoku.logic.murdoku.rules.ClueFamilies
 import de.example.sudoku.logic.murdoku.rules.ClueFamily
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuClueType
 
 /**
@@ -128,11 +129,14 @@ internal object MurdokuClueGen {
             val count = countInRegion(solution, regions, size, region)
             raw += MurdokuClue(suspect, MurdokuClueType.COUNT_IN_AREA, other = region, value = count, value2 = count)
         }
-        // Objekt-Clues (NEXT_TO_OBJECT: other = Objekt-Zelle; *_OBJECT_TYPE: other/value = Objekttyp ordinal+1)
+        // Objekt-Clues – ausschliesslich TYBASIERT wie im Referenzprojekt
+        // (candidatesFor: onObject, nearObject, nearObjectAny, sameLineAsObject,
+        // directionFromObject). Niemals Koordinaten-Anker: Die Referenz lehnt
+        // „(Z7/S6)“-Kachel-Anker ausdruecklich ab (Generator.ts: „a repeated
+        // object would need a (Z7/S6) anchor coordinate, which reads badly“) –
+        // NEXT_TO_OBJECT (Zell-Index) und NEXT_TO_OBJECT_AT (Anker mit Koordinate)
+        // werden daher nicht mehr angeboten.
         if (objects.size == size * size) {
-            // Häufigkeit pro Objekttyp: Anker-/Universal-Clues nur bei mehrfach
-            // vorkommendem Typ anbieten (bei einer Instanz wären sie semantisch
-            // identisch mit NEXT_TO_OBJECT / NEXT_TO_OBJECT_TYPE – Duplikat-Prädikat).
             val typeCount = HashMap<Int, Int>()
             for (t in objects) if (t != 0) typeCount[t] = (typeCount[t] ?: 0) + 1
             val myType = objects[cell]
@@ -140,40 +144,95 @@ internal object MurdokuClueGen {
                 raw += MurdokuClue(suspect, MurdokuClueType.ON_OBJECT, other = myType)
                 raw += MurdokuClue(suspect, MurdokuClueType.ALONE_ON_OBJECT, other = myType)
             }
+            // neben: Typ-Menge statt Zell-Schleife (nearObject je Typ, nicht je Kachel)
+            val nearTypes = sortedSetOf<Int>()
             for (oc in 0 until size * size) {
                 val t = objects[oc]
                 if (t == 0) continue
-                if (myType != t) raw += MurdokuClue(suspect, MurdokuClueType.NOT_ON_OBJECT, other = t)
-                if (MurdokuGeometry.beside(cell, oc, size, regions)) {
-                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT, other = oc)
-                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = t)
-                    raw += MurdokuClue(suspect, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = t)
-                    // Anker-Clue: konkretes Objekt mit sichtbarer Koordinate (nur wenn
-                    // der Typ mehrfach vorkommt – sonst identisch mit NEXT_TO_OBJECT).
-                    if ((typeCount[t] ?: 0) > 1) {
-                        raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_AT, other = oc)
-                    }
-                } else {
-                    raw += MurdokuClue(suspect, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = t)
+                // „nicht auf X“ nur fuer begehbare Typen (Referenz: standableTypes –
+                // nicht begehbare Objekte sind nie besetzt, der Clue waere leer).
+                if (myType != t && MurdokuObject.entries[t - 1].walkable) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.NOT_ON_OBJECT, other = t)
+                }
+                if (MurdokuGeometry.beside(cell, oc, size, regions)) nearTypes.add(t)
+                else raw += MurdokuClue(suspect, MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE, other = t)
+            }
+            for (t in nearTypes) {
+                raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = t)
+                raw += MurdokuClue(suspect, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE, other = t)
+            }
+            // nearObjectAny: Paare nebenstehender Typen (Referenz bietet jedes
+            // Paar an; die volle Menge entfaellt – unser Praedikat kennt zwei Typen).
+            val nearList = nearTypes.toList()
+            for (i in nearList.indices) {
+                for (j in i + 1 until nearList.size) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = nearList[i], value = nearList[j])
                 }
             }
-            // Universal-Clue: neben JEDER Instanz des Typs (Schnittmenge) – nur wenn
-            // der Typ mehrfach vorkommt, sonst identisch mit NEXT_TO_OBJECT_TYPE.
+            // sameRoomAsObject (Referenz): Gebiet des Verdaechtigen enthaelt den Typ;
+            // alone-Variante nur, wenn sonst niemand (Opfer eingeschlossen) im Gebiet steht.
+            // Negation fuer jeden Typ, der auf dem Brett vorkommt, aber NICHT im eigenen Gebiet.
+            val roomTypes = sortedSetOf<Int>()
+            val boardTypes = sortedSetOf<Int>()
+            for (i in 0 until size * size) {
+                val t = objects[i]
+                if (t == 0) continue
+                boardTypes.add(t)
+                if (regions[i] == myRegion) roomTypes.add(t)
+            }
+            val aloneInRoom = countInRegion(solution, regions, size, myRegion) == 1
+            for (t in roomTypes) {
+                raw += MurdokuClue(suspect, MurdokuClueType.SAME_AREA_AS_OBJECT, other = t)
+                if (aloneInRoom) raw += MurdokuClue(suspect, MurdokuClueType.SAME_AREA_AS_OBJECT, other = t, value2 = 1)
+            }
+            for (t in boardTypes) {
+                if (t !in roomTypes) raw += MurdokuClue(suspect, MurdokuClueType.NOT_SAME_AREA_AS_OBJECT, other = t)
+            }
+            // sameLineAsObject + directionFromObject (Referenz) – degenerierte
+            // Formen aussortieren: Eine Kandidatenmenge in EINER Zeile oder Spalte
+            // ist ein getarnter Zeilen-/Spalten-Clue (Referenz: collapsesToLine).
+            val victimCellIdx = solution.indexOf(victimPerson)
+            fun collapsesToLine(clue: MurdokuClue): Boolean {
+                val cells = MurdokuClueEval.candidateCells(
+                    clue, solution, size, regions, victimCellIdx, objects,
+                    personCell = null, victimPerson = victimPerson
+                )
+                if (cells.isEmpty()) return false
+                val rows = cells.mapTo(mutableSetOf()) { MurdokuGeometry.rowOf(it, size) }
+                val cols = cells.mapTo(mutableSetOf()) { MurdokuGeometry.colOf(it, size) }
+                return rows.size == 1 || cols.size == 1
+            }
             for ((t, count) in typeCount) {
-                if (count < 2) continue
-                val besideAll = (0 until size * size).all {
-                    objects[it] != t || MurdokuGeometry.beside(cell, it, size, regions)
+                for (line in listOf(1, 2, 3)) {
+                    val clue = MurdokuClue(suspect, MurdokuClueType.SAME_LINE_AS_OBJECT, other = t, value = line)
+                    if (!collapsesToLine(clue)) raw += clue
                 }
-                if (besideAll) raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_EVERY_OBJECT, other = t)
-            }
-            // Objektzahl pro Gebiet: other = Gebiet, value = Objekttyp, value2 = Mindestanzahl
-            for (region in regions.distinct()) {
-                for (t in objects.distinct()) {
-                    if (t == 0) continue
-                    val count = (0 until size * size).count { regions[it] == region && objects[it] == t }
-                    if (count > 0) {
-                        raw += MurdokuClue(suspect, MurdokuClueType.COUNT_OBJECT_IN_AREA, other = region, value = t, value2 = count)
+                // Negierte Formen (Referenz: not(sameLineAsObject)/not(directionFromObject)) –
+                // NUR bei eindeutiger Instanz (Referenz-Regel gegen „(Z/S)“-Anker) und nur,
+                // wenn der POSITIVE Clue nicht zu einer Linie kollabiert.
+                if (count == 1) {
+                    for (line in 1..3) {
+                        val inner = MurdokuClue(suspect, MurdokuClueType.SAME_LINE_AS_OBJECT, other = t, value = line)
+                        if (!collapsesToLine(inner)) {
+                            raw += MurdokuClue(suspect, MurdokuClueType.NOT_SAME_LINE_AS_OBJECT, other = t, value = line)
+                        }
                     }
+                    for (dir in 0..3) {
+                        val inner = MurdokuClue(suspect, MurdokuClueType.DIRECTION_FROM_OBJECT, other = t, value = dir)
+                        if (!collapsesToLine(inner)) {
+                            raw += MurdokuClue(suspect, MurdokuClueType.NOT_DIRECTION_FROM_OBJECT, other = t, value = dir)
+                        }
+                    }
+                }
+                // directionFromObject: EINDEUTIGE Instanz -> „von einem“ (Referenz:
+                // ∃, weil ∃≡∀); mehrere Instanzen -> nur die ∀-Form „von jedem“.
+                val every = count > 1
+                for (dir in 0..3) {
+                    val clue = MurdokuClue(
+                        suspect, MurdokuClueType.DIRECTION_FROM_OBJECT, other = t, value = dir,
+                        value2 = if (every) 1 else 0
+                    )
+                    if (!collapsesToLine(clue)) raw += clue
                 }
             }
         }
@@ -204,12 +263,15 @@ internal object MurdokuClueGen {
      * Easy-Palette (analog EASY_ALLOWED_TYPES im Referenzprojekt): einfache,
      * für sich allein verständliche Clue-Typen – keine Richtungs-Offsets, keine
      * Diagonalen, keine Gebiets-Zählungen, keine ANY_OF-Verknüpfungen.
+     * Objektseitig wie die Referenz: onObject, uniqueOnObject, nearObject und
+     * deren Negationen – uniqueNearObject (ALONE_NEXT_TO_OBJECT_TYPE) fehlt dort
+     * bewusst in der Easy-Menge.
      */
     val EASY_ALLOWED_TYPES: Set<MurdokuClueType> =
-        ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES + setOf(
+        (ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES - MurdokuClueType.NEXT_TO_SAME_OBJECT_AS) + setOf(
             MurdokuClueType.ON_OBJECT, MurdokuClueType.ALONE_ON_OBJECT,
             MurdokuClueType.NOT_ON_OBJECT,
-            MurdokuClueType.NEXT_TO_OBJECT_TYPE, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE,
+            MurdokuClueType.NEXT_TO_OBJECT_TYPE,
             MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE
         )
 

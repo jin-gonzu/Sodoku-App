@@ -9,13 +9,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Issue #61 – Anker- und Universal-Clues:
+ * Anker- und Universal-Clues – Semantik-Tests.
  *  - NEXT_TO_OBJECT_AT: Verdächtiger steht neben dem KONKRETEN Objekt auf einer
  *    Zelle (Anker), nicht nur neben irgendeinem gleichartigen Objekt.
  *  - NEXT_TO_EVERY_OBJECT: Verdächtiger steht neben JEDER Instanz des Typs
  *    (Schnittmenge, nicht Vereinigung).
- * Der Generator bietet beide nur an, wenn der Objekttyp mehrfach im Level
- * vorkommt (sonst wären sie Duplikate der typbasierten Clues).
+ * Wichtig: Der Generator bietet diese Typen NICHT mehr an (Referenzprojekt
+ * lehnt Koordinaten-Anker ausdruecklich ab); die Typen bleiben nur fuer
+ * gebuendelte Alt-Level im Modell. Geprueft wird hier ausschliesslich die
+ * Praedikat-Semantik der Evaluation.
  *
  * Brett 3x3 (eine Region, „neben“ = orthogonal + gleiche Region):
  *      0 1 2
@@ -91,17 +93,19 @@ class MurdokuAnchorClueTest {
     // --- Kandidatengenerierung ---
 
     @Test
-    fun `Kandidaten - Anker nur bei mehrfach vorkommendem Typ, Universal nur neben allen Instanzen`() {
-        // A (1) auf Zelle 4 (neben beiden Pflanzen), B (2) Opfer-artig auf 8
+    fun `Kandidaten - nur typbasierte Objekt-Clues, nie Anker`() {
+        // A (1) auf Zelle 4 (neben beiden Pflanzen), B (2) Opfer-artig auf 8.
+        // Referenz: Objekt-Clues sind TYBASIERT (nearObject je Typ); Anker mit
+        // Koordinate oder Zell-Index werden NIE angeboten.
         val solution = IntArray(cells) { 0 }.also { it[4] = 1; it[8] = 2; it[6] = 3 }
         val candidates = MurdokuClueGen.candidatesFor(
             1, solution, size, regions, victimPerson = 2, objects, MurdokuRng(1L)
         )
-        val anchors = candidates.filter { it.type == MurdokuClueType.NEXT_TO_OBJECT_AT }
-        val universals = candidates.filter { it.type == MurdokuClueType.NEXT_TO_EVERY_OBJECT }
-        // Anker auf beide Pflanzen-Zellen, Universal auf den Typ
-        assertTrue(anchors.map { it.other }.containsAll(listOf(1, 7)))
-        assertTrue(universals.all { it.other == plant } && universals.isNotEmpty())
+        assertTrue(candidates.none { it.type == MurdokuClueType.NEXT_TO_OBJECT_AT })
+        assertTrue(candidates.none { it.type == MurdokuClueType.NEXT_TO_OBJECT })
+        assertTrue(candidates.none { it.type == MurdokuClueType.NEXT_TO_EVERY_OBJECT })
+        // dafuer der typbasierte Nachbar-Clue
+        assertTrue(candidates.any { it.type == MurdokuClueType.NEXT_TO_OBJECT_TYPE && it.other == plant })
         // Alle Kandidaten sind in der Loesung wahr
         assertTrue(candidates.all {
             MurdokuClueEval.holds(it, solution, size, regions, 8, objects)
@@ -109,17 +113,16 @@ class MurdokuAnchorClueTest {
     }
 
     @Test
-    fun `Kandidaten - neben nur einer Instanz gibt Universal-Clue nicht`() {
-        // A (1) auf Zelle 6: nur neben Pflanze 7
+    fun `Kandidaten - neben nur einer Instanz typbasierter Clue, kein Anker`() {
+        // A (1) auf Zelle 6: nur neben Pflanze 7 – der typbasierte Clue genuegt,
+        // Anker (Zell-Index/Koordinate) und Universal-Form entfallen.
         val solution = IntArray(cells) { 0 }.also { it[6] = 1; it[8] = 2; it[2] = 3 }
         val candidates = MurdokuClueGen.candidatesFor(
             1, solution, size, regions, victimPerson = 2, objects, MurdokuRng(1L)
         )
         assertTrue(candidates.none { it.type == MurdokuClueType.NEXT_TO_EVERY_OBJECT })
-        // Anker auf die Pflanze, neben der A tatsaechlich steht, ist dabei
-        assertTrue(
-            candidates.any { it.type == MurdokuClueType.NEXT_TO_OBJECT_AT && it.other == 7 }
-        )
+        assertTrue(candidates.none { it.type == MurdokuClueType.NEXT_TO_OBJECT_AT })
+        assertTrue(candidates.any { it.type == MurdokuClueType.NEXT_TO_OBJECT_TYPE && it.other == plant })
     }
 
     @Test

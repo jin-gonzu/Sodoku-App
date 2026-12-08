@@ -171,6 +171,12 @@ internal object CluePredicates {
         MurdokuClueType.NEXT_TO_OBJECT_AT -> ObjectCluePredicates.NextToObjectAt
         MurdokuClueType.NEXT_TO_EVERY_OBJECT -> ObjectCluePredicates.NextToEveryObject
         MurdokuClueType.NEXT_TO_SAME_OBJECT_AS -> RelationalCluePredicates.NextToSameObjectAs
+        MurdokuClueType.SAME_LINE_AS_OBJECT -> ObjectCluePredicates.SameLineAsObject
+        MurdokuClueType.DIRECTION_FROM_OBJECT -> ObjectCluePredicates.DirectionFromObject
+        MurdokuClueType.SAME_AREA_AS_OBJECT -> ObjectCluePredicates.SameAreaAsObject
+        MurdokuClueType.NOT_SAME_AREA_AS_OBJECT -> ObjectCluePredicates.NotSameAreaAsObject
+        MurdokuClueType.NOT_SAME_LINE_AS_OBJECT -> ObjectCluePredicates.NotSameLineAsObject
+        MurdokuClueType.NOT_DIRECTION_FROM_OBJECT -> ObjectCluePredicates.NotDirectionFromObject
         MurdokuClueType.PERSONS_ON_OBJECT -> BoardCluePredicates.PersonsOnObject
         MurdokuClueType.EMPTY_AREAS -> BoardCluePredicates.EmptyAreas
     }

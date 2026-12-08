@@ -90,7 +90,50 @@ enum class MurdokuClueType {
      * Gebiete enthalten keine einzige Person. Brett-Clue, suspect = 0.
      * Hinten angefügt (Ordinal-Stabilität).
      */
-    EMPTY_AREAS
+    EMPTY_AREAS,
+    /**
+     * Referenz: sameLineAsObject – der Verdächtige steht in derselben Zeile/Spalte
+     * wie ein Objekt des Typs [MurdokuClue.other] (ordinal+1). [MurdokuClue.value]:
+     * 1 = Spalte, 2 = Zeile, 3 = Zeile oder Spalte. Typbasiert (keine Koordinate –
+     * die Referenz lehnt „(Z7/S6)“-Anker ausdrücklich ab). Hinten angefügt.
+     */
+    SAME_LINE_AS_OBJECT,
+    /**
+     * Referenz: directionFromObject – der Verdächtige steht in Richtung
+     * [MurdokuClue.value] (0 = nördlich, 1 = östlich, 2 = südlich, 3 = westlich)
+     * von einem Objekt des Typs [MurdokuClue.other] (ordinal+1); bei
+     * [MurdokuClue.value2] = 1 von JEDER Instanz (Referenz: ∀-Form für mehrfach
+     * vorkommende Typen). Typbasiert, keine Koordinate. Hinten angefügt.
+     */
+    DIRECTION_FROM_OBJECT,
+    /**
+     * Referenz: sameRoomAsObject – das Gebiet des Verdächtigen enthält ein Objekt
+     * des Typs [MurdokuClue.other] (ordinal+1); bei [MurdokuClue.value2] = 1 ist
+     * er zudem ALLEIN in diesem Gebiet (Referenz: alone-Variante, nur wenn sonst
+     * niemand – Opfer eingeschlossen – das Gebiet teilt). Hinten angefügt.
+     */
+    SAME_AREA_AS_OBJECT,
+    /**
+     * Referenz: not(sameRoomAsObject) – das Gebiet des Verdächtigen enthält KEIN
+     * Objekt des Typs [MurdokuClue.other] (ordinal+1). Wird nur für Typen angeboten,
+     * die anderweitig auf dem Brett vorkommen. Hinten angefügt.
+     */
+    NOT_SAME_AREA_AS_OBJECT,
+    /**
+     * Referenz: not(sameLineAsObject) – der Verdächtige steht in KEINER gemeinsamen
+     * Zeile/Spalte mit einem Objekt des Typs [MurdokuClue.other].
+     * [MurdokuClue.value]: 1 = Spalte, 2 = Zeile, 3 = Zeile oder Spalte.
+     * Nur bei EINDEUTIGER Objekt-Instanz (Referenz-Regel gegen „(Z/S)“-Anker).
+     * Hinten angefügt.
+     */
+    NOT_SAME_LINE_AS_OBJECT,
+    /**
+     * Referenz: not(directionFromObject) – der Verdächtige steht NICHT in Richtung
+     * [MurdokuClue.value] (0 = nördlich, 1 = östlich, 2 = südlich, 3 = westlich)
+     * vom Objekt des Typs [MurdokuClue.other]. Nur bei EINDEUTIGER Objekt-Instanz.
+     * Hinten angefügt.
+     */
+    NOT_DIRECTION_FROM_OBJECT
 }
 
 @Serializable

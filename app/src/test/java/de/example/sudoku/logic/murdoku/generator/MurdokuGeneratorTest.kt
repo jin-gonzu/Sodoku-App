@@ -330,6 +330,26 @@ class MurdokuGeneratorTest {
     }
 
     @Test
+    fun `keine Anker- oder Koordinaten-Clues in generierten Leveln`() {
+        // Referenz (Generator.ts candidatesFor): Objekt-Clues sind ausschliesslich
+        // TYBASIERT (onObject/nearObject/sameLineAsObject/directionFromObject/...);
+        // Koordinaten-Anker („neben dem Regal bei Zeile 4, Spalte 5“) werden
+        // ausdruecklich abgelehnt. Entsprechend duerfen diese Typen NIE generiert
+        // werden (die Praedikate bleiben fuer gebuendelte Alt-Level im Modell).
+        val banned = setOf(
+            MurdokuClueType.NEXT_TO_OBJECT,
+            MurdokuClueType.NEXT_TO_OBJECT_AT,
+            MurdokuClueType.NEXT_TO_EVERY_OBJECT,
+            MurdokuClueType.COUNT_OBJECT_IN_AREA
+        )
+        for ((size, difficulty) in listOf(6 to Difficulty.MEDIUM, 7 to Difficulty.HARD)) {
+            val level = MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = 606L + size, budgetMs = 12_000)
+            val offenders = level.clues.filter { it.type in banned }
+            assertTrue("verbotene Anker-Clues in $difficulty: $offenders", offenders.isEmpty())
+        }
+    }
+
+    @Test
     fun `onProgress meldet Versuche und Phasen mit fraction zwischen 0 und 1`() {
         val events = mutableListOf<GenerationProgress>()
         MurdokuGenerator.generate(
