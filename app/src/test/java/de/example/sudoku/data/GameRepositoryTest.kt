@@ -180,6 +180,45 @@ class GameRepositoryTest {
     }
 
     @Test
+    fun `MurdokuRoundTrip - 4x4-Spielstand überlebt den Neustart (Issue 32)`() = runBlocking {
+        // Generator und Generate-Dialog erlauben 4x4; toState() verlangte früher
+        // 5..16 und warf beim App-Start – der Spielstand wurde still verworfen.
+        val repo = makeRepo()
+        val size = 4
+        val cells = size * size
+        val regions = List(cells) { 0 }.toMutableList().also { it[9] = 1; it[15] = 1 }.toList()
+        val state = MurdokuState(
+            difficulty = Difficulty.EASY,
+            size = size,
+            regions = regions,
+            victimCell = 15,
+            victimPerson = 4,
+            givens = List(cells) { 0 }.toMutableList().also { it[15] = 4 }.toList(),
+            clues = listOf(de.example.sudoku.model.MurdokuClue(1, de.example.sudoku.model.MurdokuClueType.IN_ROW, value = 0)),
+            solution = List(cells) { 0 }.toMutableList().also {
+                it[0] = 1; it[5] = 2; it[10] = 3; it[15] = 4
+            }.toList(),
+            values = List(cells) { 0 }.toMutableList().also { it[0] = 1; it[5] = 2; it[15] = 4 }.toList(),
+            marks = List(cells) { 0 }.toMutableList().also { it[3] = 1 shl 0 }.toList(),
+            names = listOf(0, 1, 2, 3),
+            selectedCell = 5,
+            selectedPerson = 3,
+            isLoading = false
+        )
+        repo.saveMurdokuGame(SavedMurdokuGame.from(state, 42))
+        val loaded = repo.loadMurdokuGame()
+        assertNotNull(loaded)
+        // wirft vor dem Fix eine IllegalArgumentException (size in 5..16)
+        val restored = loaded!!.toState()
+        assertEquals(4, restored.size)
+        assertEquals(state.values, restored.values)
+        assertEquals(state.regions, restored.regions)
+        assertEquals(state.marks, restored.marks)
+        assertEquals(state.clues, restored.clues)
+        assertEquals(42, loaded.elapsed)
+    }
+
+    @Test
     fun `KillerCages - runden den Trip`() = runBlocking {
         val repo = makeRepo()
         val solution = fullSolution()

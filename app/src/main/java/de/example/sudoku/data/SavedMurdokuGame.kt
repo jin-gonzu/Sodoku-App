@@ -58,7 +58,9 @@ data class SavedMurdokuGame(
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
     fun toState(): MurdokuState {
         val cells = size * size
-        require(size in 5..16)
+        // Generator und Generate-Dialog erlauben 4..16 (MurdokuGenerator/MurdokuGenerateDefaults) –
+        // alles Schmalere hier verwirft Spielstände still beim App-Start (Issue #32).
+        require(size in 4..16)
         require(regions.size == cells && givens.size == cells && solution.size == cells && values.size == cells)
         require(objects.isEmpty() || objects.size == cells)
         require(objects.all { it in 0..MurdokuObject.entries.size })
