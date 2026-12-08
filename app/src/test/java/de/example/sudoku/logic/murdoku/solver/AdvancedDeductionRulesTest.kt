@@ -25,20 +25,33 @@ class AdvancedDeductionRulesTest {
     }
 
     @Test
-    fun `Subset - echte Teilmenge wird aus der Obermenge gestrichen`() {
+    fun `Subset - echte Teilmenge begründet keinen Ausschluss`() {
+        // Gegenbeispiel aus Issue #45: p1 {0,1} ist echte Teilmenge von p2 {0,1,5}.
+        // p1 belegt nur EINE der Zellen – p2 darf auf der anderen stehen
+        // (p1->0, p2->1 ist eine gültige Belegung). Die frühere Regel
+        // eliminierte {0,1} für p2 trotzdem und zwang p2 damit falsch auf 5.
         val s = stateWith(mapOf(1 to setOf(0, 1), 2 to setOf(0, 1, 5), 3 to setOf(10, 11), 4 to setOf(20, 21)))
+        assertNull(SubsetRule.findStep(s, 0))
+    }
+
+    @Test
+    fun `Subset - drei Personen auf drei Zellen beschraenkt streicht bei anderen`() {
+        // p1 {0,1}, p2 {1,2}, p3 {0,2}: gemeinsam auf {0,1,2} beschränkt ->
+        // Schubfachprinzip: diese drei Zellen sind von p1..p3 belegt,
+        // p4 scheidet auf Zelle 0 aus.
+        val s = stateWith(mapOf(1 to setOf(0, 1), 2 to setOf(1, 2), 3 to setOf(0, 2), 4 to setOf(0, 20)))
         val step = SubsetRule.findStep(s, 0)!!
         assertEquals("subset", step.ruleId)
         assertEquals(DeductionKind.ELIMINATE, step.kind)
-        assertEquals(2, step.affectedPerson)
-        assertEquals(setOf(0, 1), step.eliminatedCells)
-        assertEquals(setOf(5), step.remainingCells)
+        assertEquals(4, step.affectedPerson)
+        assertEquals(setOf(0), step.eliminatedCells)
+        assertEquals(setOf(20), step.remainingCells)
         assertEquals(3, step.difficultyWeight)
         assertTrue(step.explanation.isNotBlank())
     }
 
     @Test
-    fun `Subset - keine Teilmenge ergibt null`() {
+    fun `Subset - ohne naked subset ergibt null`() {
         val s = stateWith(mapOf(1 to setOf(0, 1), 2 to setOf(0, 2), 3 to setOf(10, 11), 4 to setOf(20, 21)))
         assertNull(SubsetRule.findStep(s, 0))
     }

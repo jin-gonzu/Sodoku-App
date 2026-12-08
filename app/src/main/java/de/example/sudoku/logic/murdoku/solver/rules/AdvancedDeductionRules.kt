@@ -10,40 +10,60 @@ import de.example.sudoku.logic.murdoku.solver.DeductionStep
  * Fortgeschrittene Deduction Rules (Konzept §3.2 „kombinierte Regeln“):
  * vergleichen die Kandidatenmengen mehrerer Personen. Alle Regeln arbeiten auf
  * den engine-gepflegten Kandidatenmengen ([DeductionState.candidates]) – das ist
- * Obermenge der clue-gefeasible Kandidaten, daher sind die Schlüsse stets solide.
+ * eine Obermenge der clue-gefeasible Kandidaten und macht Eliminierungen
+ * konservativ; die Schlussfolgerung jeder Regel muss trotzdem für sich sound
+ * sein (vgl. Issues #44–#46).
  */
 
 /**
- * Subset-Regel (Gewichtung 3): Ist die Kandidatenmenge von p eine echte Teilmenge
- * der von q, kann q keine dieser Zellen mehr nutzen (p könnte sie belegen).
+ * Naked Subset (Gewichtung 3): k (>= 3) unplatzierte Personen, deren Kandidaten
+ * gemeinsam auf k Zellen beschränkt sind. Schubfachprinzip: die k Personen
+ * belegen genau diese k Zellen – alle anderen scheiden dort aus. Die k=2-Variante
+ * mit identischen Mengen ist [NakedPairRule].
+ *
+ * Die frühere Version schloss aus einer echten Teilmenge cp ⊆ cq, dass q keine
+ * cp-Zelle nutzen kann – unsound (Issue #45): p belegt nur EINE Zelle von cp,
+ * die übrigen bleiben für q frei (Gegenbeispiel: p->c1, q->c2 mit cp = {c1, c2}).
  */
 internal object SubsetRule : DeductionRule {
     override val id = "subset"
-    override val description = "Kandidatenmenge einer Person ist Teilmenge einer anderen."
+    override val description = "k Personen sind gemeinsam auf k Zellen beschränkt (naked subset)."
     override val difficultyWeight = 3
 
+    /** Obergrenze für k: Tripel/Quadrupel sind die praktisch relevanten Fälle,
+     *  größere Mengen würden die Suche deutlich verteuern. */
+    private const val MAX_PERSONS = 4
+
     override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
-        for (p in 1..state.size) {
-            if (state.isPlaced(p)) continue
-            val cp = state.candidates[p]
-            if (cp.size < 2) continue
-            for (q in 1..state.size) {
-                if (q == p || state.isPlaced(q)) continue
-                val cq = state.candidates[q]
-                if (cq.size <= cp.size) continue
-                if (cp.all { it in cq }) {
-                    return DeductionStep(
-                        ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = q,
-                        eliminatedCells = cp.toSortedSet(),
-                        remainingCells = (cq - cp).toSortedSet(),
-                        referencedClues = state.clueIndicesOf(p) + state.clueIndicesOf(q),
-                        explanation = "Alle Kandidaten von Person $p liegen auch bei Person $q – Person $q kann dort nicht stehen (${cp.size} Zellen).",
-                        difficultyWeight = difficultyWeight, stepIndex = stepIndex
-                    )
+        val avail = (1..state.size).filter { !state.isPlaced(it) && state.candidates[it].size >= 2 }
+        fun search(from: Int, persons: List<Int>, cells: Set<Int>): DeductionStep? {
+            if (persons.size >= 3 && cells.size == persons.size) {
+                for (r in 1..state.size) {
+                    if (r in persons || state.isPlaced(r)) continue
+                    val hit = (state.candidates[r] intersect cells).toSortedSet()
+                    if (hit.isNotEmpty()) {
+                        return DeductionStep(
+                            ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = r,
+                            eliminatedCells = hit,
+                            remainingCells = (state.candidates[r] - hit).toSortedSet(),
+                            referencedClues = persons.flatMap { state.clueIndicesOf(it) }.distinct().sorted(),
+                            explanation = "Personen ${persons.joinToString(", ")} sind gemeinsam auf die Zellen ${cells.sorted()} beschränkt – Person $r scheidet dort aus.",
+                            difficultyWeight = difficultyWeight, stepIndex = stepIndex
+                        )
+                    }
                 }
             }
+            if (persons.size >= MAX_PERSONS) return null
+            for (i in from until avail.size) {
+                val q = avail[i]
+                val nextCells = cells + state.candidates[q]
+                // Zellen-Defizit nicht mehr durch die verbleibenden Personen ausgleichbar
+                if (nextCells.size - (persons.size + 1) > avail.size - (i + 1)) continue
+                search(i + 1, persons + q, nextCells)?.let { return it }
+            }
+            return null
         }
-        return null
+        return search(0, emptyList(), emptySet())
     }
 }
 
