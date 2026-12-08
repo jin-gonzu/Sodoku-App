@@ -49,9 +49,10 @@ internal object HumanSolver {
         marks: List<Int> = emptyList(),
         stepLimit: Int = DEFAULT_STEP_LIMIT,
         engine: DeductionEngine = DeductionEngine(),
-        deadlineMs: Long = Long.MAX_VALUE
+        deadlineMs: Long = Long.MAX_VALUE,
+        victimPerson: Int = 0
     ): HumanSolveOutcome {
-        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks)
+        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson)
         val steps = mutableListOf<DeductionStep>()
         while (steps.size < stepLimit) {
             if (System.currentTimeMillis() > deadlineMs) break // Zeitbudget (§11.2)

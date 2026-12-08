@@ -181,9 +181,13 @@ internal object HiddenAreaRule : HiddenUnitRule(difficultyWeight = 2) {
 }
 
 /**
- * Täteridentifikation: Genau eine Person (außer dem Opfer auf [DeductionState.victimCell])
- * kann im Opfer-Gebiet stehen ⇒ Täter eindeutig bestimmt. Zentrale Täterregel siehe
- * [de.example.sudoku.logic.murdoku.MurdokuRules.culprit].
+ * Täteridentifikation: Genau eine Person (außer dem Opfer) kann im Opfer-Gebiet
+ * stehen ⇒ Täter eindeutig bestimmt. Das Opfer wird über seine Identität
+ * ([DeductionState.victimPerson]) ausgeschlossen – nicht über die Belegung der
+ * Opfer-Zelle, die im Generator-/HumanSolver-Kontext erst im Laufe der Ableitung
+ * entsteht. Ist die Opfer-Person unbekannt (0), fällt die Regel auf die Person
+ * auf [DeductionState.victimCell] zurück (Spielkontext: Opfer vom Spieler platziert).
+ * Zentrale Täterregel siehe [de.example.sudoku.logic.murdoku.MurdokuRules.culprit].
  */
 internal object CulpritIdentifiedRule : DeductionRule {
     override val id = "culprit_identified"
@@ -194,9 +198,10 @@ internal object CulpritIdentifiedRule : DeductionRule {
         if (state.culpritIdentified != 0) return null
         if (state.victimCell !in 0 until state.cellCount) return null
         val victimRegion = state.regions[state.victimCell]
-        val victimPersonAtCell = state.values[state.victimCell]
+        val victimPerson = if (state.victimPerson in 1..state.size) state.victimPerson
+        else state.values[state.victimCell]
         val possible = (1..state.size).filter { p ->
-            if (p == victimPersonAtCell) return@filter false
+            if (p == victimPerson) return@filter false
             if (state.isPlaced(p)) {
                 state.regions[state.values.indexOf(p)] == victimRegion
             } else {

@@ -292,7 +292,7 @@ internal object MurdokuGenerator {
         )
         if (all.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
         report(GenerationPhase.COLLECT_CLUES)
-        val pruned = when (val p = pruneToUnique(size, regions, victimCell, objects, all, difficulty, rng, deadlineMs)) {
+        val pruned = when (val p = pruneToUnique(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, deadlineMs)) {
             is PruneOutcome.Ok -> p
             is PruneOutcome.Failed -> return AttemptOutcome.Rejected(p.reason, p.validation)
         }
@@ -303,11 +303,11 @@ internal object MurdokuGenerator {
         //    Beim Pruning entfernte Clues werden dazu nötigenfalls zurückgeholt (Reparatur),
         //    damit das Level nicht nur eindeutig, sondern nachvollziehbar lösbar bleibt.
         val finalClues = ensureHumanSolvable(
-            size, regions, victimCell, objects, pruned.clues, pruned.removedOrder, all, deadlineMs
+            size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all, deadlineMs
         ) ?: return AttemptOutcome.Rejected(
             AttemptRejectReason.NOT_HUMAN_SOLVABLE,
             validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues),
-            humanResult = humanOutcome(size, regions, victimCell, objects, pruned.clues, deadlineMs).result
+            humanResult = humanOutcome(size, regions, victimCell, victimPerson, objects, pruned.clues, deadlineMs).result
         )
         report(GenerationPhase.VERIFY)
 
@@ -320,7 +320,7 @@ internal object MurdokuGenerator {
         val culprit = MurdokuRules.culprit(solution, size, regions, victimCell)
         if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
 
-        val human = humanOutcome(size, regions, victimCell, objects, finalClues, deadlineMs)
+        val human = humanOutcome(size, regions, victimCell, victimPerson, objects, finalClues, deadlineMs)
         if (human.result != HumanSolveResult.FULLY_SOLVABLE) {
             return AttemptOutcome.Rejected(
                 AttemptRejectReason.NOT_HUMAN_SOLVABLE,
@@ -374,6 +374,7 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
         deadlineMs: Long = Long.MAX_VALUE
@@ -381,6 +382,7 @@ internal object MurdokuGenerator {
         size = size,
         regions = regions,
         victimCell = victimCell,
+        victimPerson = victimPerson,
         givens = IntArray(size * size),
         clues = clues,
         objects = objects,
@@ -404,6 +406,7 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
         removedOrder: List<MurdokuClue>,
@@ -411,7 +414,7 @@ internal object MurdokuGenerator {
         deadlineMs: Long
     ): List<MurdokuClue>? {
         var current = clues
-        if (humanOutcome(size, regions, victimCell, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
+        if (humanOutcome(size, regions, victimCell, victimPerson, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
             return current
         }
         val removedSet = (all - current).toSet()
@@ -425,7 +428,7 @@ internal object MurdokuGenerator {
             if (System.currentTimeMillis() > deadlineMs) return null // Budget erschöpft
             if (!keepsHardClueRules(current, clue)) continue
             current = current + clue
-            if (humanOutcome(size, regions, victimCell, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
+            if (humanOutcome(size, regions, victimCell, victimPerson, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
                 return current
             }
         }
@@ -477,6 +480,7 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
         difficulty: Difficulty,
@@ -515,13 +519,13 @@ internal object MurdokuGenerator {
                 // betroffenen Clues wieder hinzu.
                 if (++sinceCheck >= 25) {
                     sinceCheck = 0
-                    if (humanOutcome(size, regions, victimCell, objects, current, deadlineMs).result != HumanSolveResult.FULLY_SOLVABLE) {
+                    if (humanOutcome(size, regions, victimCell, victimPerson, objects, current, deadlineMs).result != HumanSolveResult.FULLY_SOLVABLE) {
                         break
                     }
                 }
             }
         }
-        val enforced = enforceClueConstraints(size, regions, victimCell, objects, current, clues, deadlineMs)
+        val enforced = enforceClueConstraints(size, regions, victimCell, victimPerson, objects, current, clues, deadlineMs)
             ?: return PruneOutcome.Failed(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
         return PruneOutcome.Ok(enforced, removed)
     }
@@ -553,6 +557,7 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
         candidates: List<MurdokuClue>,

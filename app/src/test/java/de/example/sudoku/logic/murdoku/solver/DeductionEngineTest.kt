@@ -118,6 +118,31 @@ class DeductionEngineTest {
     }
 
     @Test
+    fun `CulpritIdentified - unplatziertes Opfer wird ueber die Identitaet ausgeschlossen`() {
+        // Generator-Kontext (Issue #48): kein Given, Opfer (p5) noch nicht platziert.
+        // Nur das Opfer hat Kandidaten im Opfer-Gebiet (Gebiet 1 = Zellen 16 und 23);
+        // die Verdächtigen sind dort per Markierung (Bit p-1) ausgeschlossen.
+        val marks = List(25) { 0 }.toMutableList().also {
+            it[16] = 0b1111
+            it[23] = 0b1111
+        }
+        val s = engine.initialState(
+            size, regions, victimCell, IntArray(25), emptyList(),
+            IntArray(25), emptySet(), IntArray(25), marks, victimPerson = 5
+        )
+        // Opfer als einzige „mögliche“ Person im Gebiet wäre der Täter – unsinnig:
+        // die Regel darf nicht feuern.
+        assertNull(CulpritIdentifiedRule.findStep(s, 0))
+
+        // Bekommt genau ein Verdächtiger Kandidaten im Opfer-Gebiet, feuert die
+        // Regel für ihn – nicht für das Opfer.
+        s.candidates[4].add(16)
+        val step = CulpritIdentifiedRule.findStep(s, 0)!!
+        assertEquals(DeductionKind.CULPRIT_IDENTIFIED, step.kind)
+        assertEquals(4, step.affectedPerson)
+    }
+
+    @Test
     fun `vollständig platziertes Brett hat keinen ELIMINATE- oder PLACE-Schritt mehr`() {
         val solution = IntArray(25).also { it[0] = 1; it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5 }
         val s = state(solution)

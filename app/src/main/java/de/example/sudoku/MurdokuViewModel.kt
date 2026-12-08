@@ -432,6 +432,7 @@ class MurdokuViewModel(
             objects = s.objects.toIntArray(),
             walkable = s.walkable.toSet(),
             marks = s.marks,
+            victimPerson = s.victimPerson,
             stage = stage
         )
         _state.update { it.copy(stagedHint = hint, hints = it.hints + 1, activeHint = null) }

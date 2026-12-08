@@ -16,6 +16,8 @@ internal data class DeductionState(
     val size: Int,
     val regions: IntArray,
     val victimCell: Int,
+    /** Opfer-Person (0 = unbekannt). Im Generator-Kontext bekannt, bevor das Opfer platziert ist. */
+    val victimPerson: Int = 0,
     val givens: IntArray,
     val clues: List<MurdokuClue>,
     val objects: IntArray,
@@ -51,6 +53,7 @@ internal data class DeductionState(
         size = size,
         regions = regions,
         victimCell = victimCell,
+        victimPerson = victimPerson,
         givens = givens,
         clues = clues,
         objects = objects,
@@ -65,6 +68,7 @@ internal data class DeductionState(
         if (this === other) return true
         if (other !is DeductionState) return false
         return size == other.size && victimCell == other.victimCell &&
+            victimPerson == other.victimPerson &&
             regions.contentEquals(other.regions) && givens.contentEquals(other.givens) &&
             clues == other.clues && objects.contentEquals(other.objects) &&
             walkable == other.walkable && values.contentEquals(other.values) &&

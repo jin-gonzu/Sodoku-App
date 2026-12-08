@@ -18,7 +18,7 @@ class StagedHintTest {
     private val clues = listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0))
 
     private fun staged(stage: Int) = MurdokuHintEngine.nextStagedHint(
-        values, size, regions, victimCell, givens, clues, IntArray(25), emptySet(), List(25) { 0 }, stage
+        values, size, regions, victimCell, givens, clues, IntArray(25), emptySet(), List(25) { 0 }, 0, stage
     )!!
 
     @Test
@@ -64,7 +64,7 @@ class StagedHintTest {
     fun `kein Schritt ergibt null`() {
         val full = IntArray(25).also { it[0] = 1; it[7] = 2; it[14] = 3; it[16] = 4; it[23] = 5 }
         val h = MurdokuHintEngine.nextStagedHint(
-            full, size, regions, victimCell, givens, clues, IntArray(25), emptySet(), List(25) { 0 }, 5
+            full, size, regions, victimCell, givens, clues, IntArray(25), emptySet(), List(25) { 0 }, 0, 5
         )
         // Brett voll: höchstens Culprit, aber kein Brett-Schritt
         assertTrue(h == null || h.cells.isEmpty())
