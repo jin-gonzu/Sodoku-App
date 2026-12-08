@@ -349,4 +349,41 @@ class MurdokuLevelsTest {
         val state = padded.toState()
         assertTrue(state.clues.all { it.suspect in 1..level.size })
     }
+
+    /** Minimales valides 2x2-JSON (neues Format): GRID-Block, room_code für alle Zellen. */
+    private fun minimalGridJson(vararg extra: Pair<String, String>): String {
+        val entries = extra.joinToString(",") { "\"${it.first}\": \"${it.second}\"" }
+        val prefix = if (entries.isEmpty()) "" else ","
+        return "{\"PROPERTIES\": {\"grid_w\": 2}," +
+            "\"CHARACTERS\": {\"char_name_0\": \"A\", \"char_quote_en_0\": \"x\"," +
+            "\"char_name_1\": \"B\", \"char_quote_en_1\": \"x\"}," +
+            "\"GRID\": {\"title_en_\": \"T\", \"room_code_0_0\": \"0\", \"room_code_1_0\": \"0\"," +
+            "\"room_code_0_1\": \"0\", \"room_code_1_1\": \"0\"$prefix$entries}}"
+    }
+
+    @Test
+    fun `Grid-Schluessel ausserhalb des Grids werfen LevelFormatException statt AIOOBE (Issue 51)`() {
+        // valide Basis
+        assertEquals(2, MurdokuLevelJson.parse(minimalGridJson()).size)
+        // Koordinate außerhalb des 2x2-Grids: vorher rohe ArrayIndexOutOfBounds –
+        // oder schlimmer, still eine falsche, gültige Zelle (_0_7 auf 6x6 -> Index 7)
+        assertThrows(MurdokuLevelJson.LevelFormatException::class.java) {
+            MurdokuLevelJson.parse(minimalGridJson("room_code_5_5" to "0"))
+        }
+        assertThrows(MurdokuLevelJson.LevelFormatException::class.java) {
+            MurdokuLevelJson.parse(minimalGridJson("room_code_0_7" to "0"))
+        }
+    }
+
+    @Test
+    fun `Kaputte Grid-Schluessel werfen LevelFormatException statt Roh-Exceptions (Issue 51)`() {
+        // Koordinate keine Zahl: vorher NumberFormatException
+        assertThrows(MurdokuLevelJson.LevelFormatException::class.java) {
+            MurdokuLevelJson.parse(minimalGridJson("room_code_a_0" to "0"))
+        }
+        // nur eine Koordinate: vorher ArrayIndexOutOfBoundsException in parts[1]
+        assertThrows(MurdokuLevelJson.LevelFormatException::class.java) {
+            MurdokuLevelJson.parse(minimalGridJson("room_code_0" to "0"))
+        }
+    }
 }

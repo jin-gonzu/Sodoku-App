@@ -205,21 +205,21 @@ object MurdokuLevelJson {
             // Längere Präfixe zuerst: room_objects_frame_ fällt sonst unter room_objects_.
             when {
                 key.startsWith("room_code_") -> {
-                    regions[cellIndex(key.substring(10), oldFormat, size)] =
+                    regions[cellIndex(key, key.substring(10), oldFormat, size)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
                     roomCodeCount++
                 }
                 key.startsWith("room_objects_frame_") ->
-                    objectFrames[cellIndex(key.substring(19), oldFormat, size)] =
+                    objectFrames[cellIndex(key, key.substring(19), oldFormat, size)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
                 key.startsWith("room_objects_") ->
-                    objIds[cellIndex(key.substring(13), oldFormat, size)] =
+                    objIds[cellIndex(key, key.substring(13), oldFormat, size)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
                 key.startsWith("carpet_objects_frame_") ->
-                    carpetFrames[cellIndex(key.substring(21), oldFormat, size)] =
+                    carpetFrames[cellIndex(key, key.substring(21), oldFormat, size)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
                 key.startsWith("carpet_objects_") ->
-                    carpetIds[cellIndex(key.substring(15), oldFormat, size)] =
+                    carpetIds[cellIndex(key, key.substring(15), oldFormat, size)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
             }
         }
@@ -390,13 +390,25 @@ object MurdokuLevelJson {
 
     private fun maxRegionIndex(regions: IntArray): Int = regions.maxOrNull() ?: 0
 
-    /** Zellenindex aus dem Key-Suffix "_{a}_{b}": neues Format (Spalte, Zeile), altes (Zeile, Spalte). */
-    private fun cellIndex(suffix: String, oldFormat: Boolean, size: Int): Int {
+    /**
+     * Zellenindex aus dem Key-Suffix "{a}_{b}": neues Format (Spalte, Zeile),
+     * altes (Zeile, Spalte). Wirft [LevelFormatException] bei ungültigen
+     * Koordinaten oder außerhalb des Grids (Issue #51) – statt roher
+     * NumberFormat-/ArrayIndexOutOfBounds-Exceptions, und statt still eine
+     * falsche, aber gültige Zelle zu treffen (z. B. "_0_7" auf 6x6 -> Index 7).
+     */
+    private fun cellIndex(key: String, suffix: String, oldFormat: Boolean, size: Int): Int {
         val parts = suffix.split('_')
-        val first = parts[0].toInt()
-        val second = parts[1].toInt()
+        if (parts.size != 2) throw LevelFormatException("Grid-Schlüssel \"$key\" ungültig (erwartet {a}_{b})")
+        val first = parts[0].toIntOrNull()
+            ?: throw LevelFormatException("Grid-Schlüssel \"$key\": Koordinate ist keine Zahl")
+        val second = parts[1].toIntOrNull()
+            ?: throw LevelFormatException("Grid-Schlüssel \"$key\": Koordinate ist keine Zahl")
         val c = if (oldFormat) second else first
         val r = if (oldFormat) first else second
+        if (r !in 0 until size || c !in 0 until size) {
+            throw LevelFormatException("Grid-Schlüssel \"$key\" liegt außerhalb des ${size}x$size-Grids (Zeile $r, Spalte $c)")
+        }
         return r * size + c
     }
 
