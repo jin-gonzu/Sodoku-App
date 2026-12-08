@@ -27,7 +27,8 @@ internal object ClueSemantics {
      * ein Objekt, dessen Typ in {clue.other, clue.value} ist (value 0 = nur other).
      */
     fun nextToObjectType(cell: Int, clue: MurdokuClue, size: Int, regions: IntArray, objects: IntArray): Boolean =
-        besideObjectOfType(cell, clue.other, size, regions, objects) ||
+        (clue.types.isNotEmpty() && clue.types.any { besideObjectOfType(cell, it, size, regions, objects) }) ||
+            besideObjectOfType(cell, clue.other, size, regions, objects) ||
             (clue.value != 0 && besideObjectOfType(cell, clue.value, size, regions, objects))
 
     /**

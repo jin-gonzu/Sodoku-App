@@ -25,9 +25,10 @@ internal object MurdokuClueEval {
         victimCell: Int,
         objects: IntArray = IntArray(0),
         personCell: IntArray? = null,
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): Boolean = CluePredicates.of(clue.type).holds(
-        clue, EvalContext(values, size, regions, victimCell, objects, personCell, victimPerson)
+        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson)
     )
 
     /**
@@ -44,9 +45,10 @@ internal object MurdokuClueEval {
         victimCell: Int,
         objects: IntArray = IntArray(0),
         personCell: IntArray? = null,
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): Boolean = CluePredicates.of(clue.type).violated(
-        clue, EvalContext(values, size, regions, victimCell, objects, personCell, victimPerson)
+        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson)
     )
 
     /**
@@ -62,9 +64,10 @@ internal object MurdokuClueEval {
         victimCell: Int,
         objects: IntArray = IntArray(0),
         personCell: IntArray? = null,
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): Set<Int> = CluePredicates.of(clue.type).candidateCells(
-        clue, EvalContext(values, size, regions, victimCell, objects, personCell, victimPerson)
+        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson)
     )
 
     /**

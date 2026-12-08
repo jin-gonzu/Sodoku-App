@@ -59,6 +59,8 @@ data class MurdokuState(
     val notes: List<Int> = emptyList(),
     /** Index pro Person (person-1) in R.array.murdoku_names. */
     val names: List<Int> = emptyList(),
+    /** Merkmale pro Person (Index person-1, gepackt via MurdokuTraits), leer = keine. */
+    val attributes: List<Int> = emptyList(),
     val selectedCell: Int = -1,
     val selectedPerson: Int = 1,
     val mistakes: Int = 0,
@@ -145,17 +147,21 @@ data class MurdokuState(
         clues.all {
             MurdokuClueEval.holds(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
-                objects.toIntArray(), victimPerson = victimPerson
+                objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray
             )
         }
     }
+
+    /** Merkmals-Array für die Auswertung (Index = Person, [0] unbenutzt). */
+    val traitsArray: IntArray
+        get() = IntArray(attributes.size + 1).also { arr -> for (i in attributes.indices) arr[i + 1] = attributes[i] }
 
     /** Definiert verletzter Clue (für Prüfen und Solver-Pruning). */
     fun firstViolatedClue(): MurdokuClue? =
         clues.firstOrNull {
             MurdokuClueEval.violated(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
-                objects.toIntArray(), victimPerson = victimPerson
+                objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray
             )
         }
 

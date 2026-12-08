@@ -11,7 +11,7 @@ import de.example.sudoku.model.MurdokuClueType
 
 /** Clue-Familien für die Vielfaltssteuerung. */
 enum class ClueFamily {
-    ABSOLUTE, RELATIONAL_SIMPLE, RELATIONAL_HARD, COMPLEX, OBJECT
+    ABSOLUTE, RELATIONAL_SIMPLE, RELATIONAL_HARD, COMPLEX, OBJECT, TRAIT
 }
 
 internal object ClueFamilies {
@@ -37,6 +37,8 @@ internal object ClueFamilies {
     val RELATIONAL_HARD_TYPES: Set<MurdokuClueType> = setOf(
         MurdokuClueType.NORTH_OF, MurdokuClueType.SOUTH_OF,
         MurdokuClueType.EAST_OF, MurdokuClueType.WEST_OF,
+        MurdokuClueType.NE_OF, MurdokuClueType.SE_OF,
+        MurdokuClueType.SW_OF, MurdokuClueType.NW_OF,
         MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET,
         MurdokuClueType.SAME_DIAGONAL
     )
@@ -61,8 +63,16 @@ internal object ClueFamilies {
      * HARD_CLUE_TYPES im Referenzprojekt): breite relationale/soziale Clues, die
      * der Spieler nur durch Kreuzreferenzieren anderer Personen nutzen kann.
      */
+    val TRAIT_TYPES: Set<MurdokuClueType> = setOf(
+        MurdokuClueType.DIRECTION_FROM_ATTR, MurdokuClueType.ROOM_ATTRIBUTE,
+        MurdokuClueType.ROOM_COMPANION, MurdokuClueType.ALONE_WITH, MurdokuClueType.ROOM_EXISTS
+    )
+
+    /** Referenz HARD_CLUE_TYPES: direction, directionFromAttr, besideSameObject, roomExists, roomCompanion, roomAttribute, sameRoom. */
     val HARD_CLUE_TYPES: Set<MurdokuClueType> =
-        RELATIONAL_HARD_TYPES + COMPLEX_TYPES + setOf(MurdokuClueType.NEXT_TO_SAME_OBJECT_AS)
+        RELATIONAL_HARD_TYPES + COMPLEX_TYPES + TRAIT_TYPES + setOf(
+            MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, MurdokuClueType.SAME_AREA_AS
+        )
 
     /** true, wenn der Clue-Typ zur harten Komposition gehört. */
     fun isHardClue(type: MurdokuClueType): Boolean = type in HARD_CLUE_TYPES
@@ -77,6 +87,7 @@ internal object ClueFamilies {
         type in RELATIONAL_SIMPLE_TYPES -> ClueFamily.RELATIONAL_SIMPLE
         type in RELATIONAL_HARD_TYPES -> ClueFamily.RELATIONAL_HARD
         type in COMPLEX_TYPES -> ClueFamily.COMPLEX
+        type in TRAIT_TYPES -> ClueFamily.TRAIT
         else -> ClueFamily.OBJECT
     }
 

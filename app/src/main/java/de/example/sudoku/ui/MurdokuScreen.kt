@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.logic.murdoku.generator.GenerationPhase
 import de.example.sudoku.R
+import de.example.sudoku.model.MurdokuTraits
 import de.example.sudoku.model.personLabel
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -107,6 +108,17 @@ fun MurdokuContent(
         return if (idx >= 0) personNames.getOrElse(idx) { personLabel(person, s.victimPerson) }
         else personLabel(person, s.victimPerson)
     }
+
+    // Merkmals-Texte pro Person (Referenz: sichtbare Looks), vorab aufgeloest.
+    // Das Opfer zeigt KEINE Merkmale – seine Looks bleiben versteckt (usableTrait).
+    val traitTexts = remember(s.attributes) {
+        s.attributes.mapIndexed { i, packed ->
+            MurdokuTraits.describeRes(packed).map { context.getString(it) }
+        }
+    }
+
+    fun traitTextsOf(person: Int): List<String> =
+        if (person == s.victimPerson) emptyList() else traitTexts.getOrElse(person - 1) { emptyList() }
 
     // Bei festen Levels (z. B. 1:1 von murdoku.com) die Original-Notiz anzeigen, sonst die strukturierten Clues.
     @Composable
@@ -421,6 +433,7 @@ fun MurdokuContent(
                     isSelected = person == s.selectedPerson,
                     isPlaced = placed,
                     clueTexts = clueTextsOf(person),
+                    traits = traitTextsOf(person),
                     onClick = {
                         vm.selectPerson(person)
                         onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus

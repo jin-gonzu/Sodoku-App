@@ -63,7 +63,8 @@ internal object CandidateSets {
         victimCell: Int,
         clues: List<MurdokuClue>,
         objects: IntArray,
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): Boolean {
         val trial = values.copyOf()
         val personCell = IntArray(size + 1) { -1 }
@@ -72,7 +73,7 @@ internal object CandidateSets {
         personCell[person] = cell
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         return clues.none {
-            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson)
+            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes)
         }
     }
 
@@ -108,7 +109,8 @@ internal object CandidateSets {
         objects: IntArray,
         blocked: BooleanArray,
         marks: List<Int>,
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): List<Int> {
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         val personCell = IntArray(size + 1) { -1 }
@@ -118,7 +120,7 @@ internal object CandidateSets {
             personCell[person] = cell
             val ok = try {
                 clues.none {
-                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson)
+                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes)
                 }
             } finally {
                 values[cell] = 0

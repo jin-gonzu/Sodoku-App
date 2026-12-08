@@ -48,6 +48,15 @@ class CluePredicateArchitectureTest {
         MurdokuClueType.NOT_SAME_AREA_AS_OBJECT -> MurdokuClue(1, type, other = 1)
         MurdokuClueType.NOT_SAME_LINE_AS_OBJECT -> MurdokuClue(1, type, other = 1, value = 1)
         MurdokuClueType.NOT_DIRECTION_FROM_OBJECT -> MurdokuClue(1, type, other = 1, value = 0)
+        MurdokuClueType.NE_OF -> MurdokuClue(1, type, other = 2)
+        MurdokuClueType.SE_OF -> MurdokuClue(1, type, other = 2)
+        MurdokuClueType.SW_OF -> MurdokuClue(1, type, other = 2)
+        MurdokuClueType.NW_OF -> MurdokuClue(1, type, other = 2)
+        MurdokuClueType.DIRECTION_FROM_ATTR -> MurdokuClue(1, type, other = 1, value = 1, value2 = 0)
+        MurdokuClueType.ROOM_ATTRIBUTE -> MurdokuClue(1, type, other = 1, value = 1, value2 = 1, other2 = 1)
+        MurdokuClueType.ROOM_COMPANION -> MurdokuClue(1, type, other = 1, value = 1, value2 = 1)
+        MurdokuClueType.ALONE_WITH -> MurdokuClue(1, type, other = 2, other2 = 1, value = 1, value2 = 1)
+        MurdokuClueType.ROOM_EXISTS -> MurdokuClue(1, type, other2 = 1, value = 1, value2 = 0, value3 = 1)
         MurdokuClueType.ANY_OF -> MurdokuClue(
             1, type,
             alternatives = listOf(MurdokuClue(1, MurdokuClueType.CORNER), MurdokuClue(1, MurdokuClueType.EDGE))

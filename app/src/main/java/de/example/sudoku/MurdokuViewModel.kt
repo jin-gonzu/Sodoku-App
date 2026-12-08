@@ -457,6 +457,7 @@ class MurdokuViewModel(
             walkable = s.walkable.toSet(),
             marks = s.marks,
             victimPerson = s.victimPerson,
+            attributes = s.traitsArray,
             stage = stage
         )
         // Issue #42: hints nur pro NEUEM logischem Schritt erhöhen (Identität über

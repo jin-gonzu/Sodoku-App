@@ -39,7 +39,8 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
         walkable: Set<Int> = emptySet(),
         values: IntArray = IntArray(size * size),
         marks: List<Int> = emptyList(),
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): DeductionState {
         val cellCount = size * size
         val obj = if (objects.size == cellCount) objects else IntArray(cellCount)
@@ -56,6 +57,7 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             clues = clues,
             objects = obj,
             walkable = walkable,
+            attributes = attributes,
             values = vals,
             candidates = CandidateSets.initialCandidates(
                 size, regions, victimCell, giv, clues, obj, walkable, vals, marks

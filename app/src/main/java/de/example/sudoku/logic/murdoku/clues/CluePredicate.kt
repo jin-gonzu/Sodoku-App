@@ -33,6 +33,8 @@ internal class EvalContext(
     /** Fixe Opferzelle des Levels (Fix-Modell, victimPerson = 0). */
     val victimCell: Int,
     val objects: IntArray,
+    /** Merkmale pro Person (Index = Person, gepackt via MurdokuTraits); leer = keine Merkmals-Daten. */
+    val attributes: IntArray = IntArray(0),
     val personCell: IntArray?,
     /** Bewegliches Opfer (Issue #57): > 0 wertet opfer-relative Clues gegen die aktuelle Opferzelle aus. */
     val victimPerson: Int
@@ -49,6 +51,10 @@ internal class EvalContext(
 
     /** Opfer-Clues sind ohne bekannte Opferzelle weder erfüllt noch verletzt (vgl. [CluePredicate.holds]). */
     val objectsPresent: Boolean get() = objects.size == values.size
+    /** Merkmals-Daten vorhanden (für Trait-Clues)? */
+    val attributesPresent: Boolean get() = attributes.isNotEmpty()
+    /** Merkmals-Int der Person (0 = unbekannt). */
+    fun traitsOf(person: Int): Int = attributes.getOrElse(person) { 0 }
 }
 
 /** Anzeigekontext: löst Objekt-/Raumnamen auf (UI: Android-Ressourcen, Tests: Klartext). */
@@ -62,6 +68,13 @@ internal interface ClueTextContext {
     fun objectNameOf(type: Int): String
     /** Anzeigename eines Gebiets (Region-ID). */
     fun areaNameOf(region: Int): String
+}
+
+/** String-Ressource als Anzeige-Argument (Richtung, Raum-Qualifier, Merkmale) –
+ * von der UI per stringResource aufgeloest, in Tests als Platzhalter. */
+internal class ClueResArg(val res: Int, val args: List<Any> = emptyList()) {
+    /** Alle Argumente dieser Ressource inkl. der verschachtelten (fuer Tests). */
+    val flatArgs: List<Any> get() = args.flatMap { if (it is ClueResArg) it.flatArgs else listOf(it) }
 }
 
 /**
@@ -109,7 +122,7 @@ internal interface CluePredicate {
             val oldCell = personCell[suspect]
             trial[cell] = suspect
             personCell[suspect] = cell
-            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.victimCell, ctx.objects, personCell, ctx.victimPerson))) {
+            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson))) {
                 out.add(cell)
             }
             trial[cell] = previous
@@ -177,6 +190,15 @@ internal object CluePredicates {
         MurdokuClueType.NOT_SAME_AREA_AS_OBJECT -> ObjectCluePredicates.NotSameAreaAsObject
         MurdokuClueType.NOT_SAME_LINE_AS_OBJECT -> ObjectCluePredicates.NotSameLineAsObject
         MurdokuClueType.NOT_DIRECTION_FROM_OBJECT -> ObjectCluePredicates.NotDirectionFromObject
+        MurdokuClueType.NE_OF -> RelationalCluePredicates.NeOf
+        MurdokuClueType.SE_OF -> RelationalCluePredicates.SeOf
+        MurdokuClueType.SW_OF -> RelationalCluePredicates.SwOf
+        MurdokuClueType.NW_OF -> RelationalCluePredicates.NwOf
+        MurdokuClueType.DIRECTION_FROM_ATTR -> TraitCluePredicates.DirectionFromAttr
+        MurdokuClueType.ROOM_ATTRIBUTE -> TraitCluePredicates.RoomAttribute
+        MurdokuClueType.ROOM_COMPANION -> TraitCluePredicates.RoomCompanion
+        MurdokuClueType.ALONE_WITH -> TraitCluePredicates.AloneWith
+        MurdokuClueType.ROOM_EXISTS -> TraitCluePredicates.RoomExists
         MurdokuClueType.PERSONS_ON_OBJECT -> BoardCluePredicates.PersonsOnObject
         MurdokuClueType.EMPTY_AREAS -> BoardCluePredicates.EmptyAreas
     }

@@ -65,7 +65,8 @@ internal object LevelValidator {
         objects: IntArray,
         clues: List<MurdokuClue>,
         nodeLimit: Long = nodeLimitFor(size),
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): ValidationResult {
         val givens = IntArray(size * size)
         val solver = MurdokuSolver(
@@ -76,7 +77,8 @@ internal object LevelValidator {
             clues = clues,
             objects = objects,
             walkable = walkableCellsOf(objects.toList()).toSet(),
-            victimPerson = victimPerson
+            victimPerson = victimPerson,
+            attributes = attributes
         )
         solver.nodeLimit = nodeLimit
         val solutions = solver.findSolutions(2)

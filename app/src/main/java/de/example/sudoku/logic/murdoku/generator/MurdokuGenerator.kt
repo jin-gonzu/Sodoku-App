@@ -18,6 +18,7 @@ import de.example.sudoku.logic.murdoku.validation.ValidationResult
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
+import de.example.sudoku.model.MurdokuTraits
 import de.example.sudoku.model.personLabel
 import kotlinx.coroutines.CancellationException
 import de.example.sudoku.model.walkableCellsOf
@@ -448,6 +449,20 @@ internal object MurdokuGenerator {
             ?: return AttemptOutcome.Rejected(AttemptRejectReason.PLACE_SOLUTION_FAILED)
         report(GenerationPhase.PLACE_SOLUTION)
         val victimCell = solution.indexOf(victimPerson)
+        // Merkmale pro Person (Referenz: attributes – zufällige Looks, deterministisch
+        // ueber den Seed). Das Opfer bekommt ebenfalls Merkmale (fuer die Auswertung),
+        // sie werden in der UI aber nie angezeigt.
+        val attributes = IntArray(size + 1).also { arr ->
+            for (p in 1..size) {
+                arr[p] = MurdokuTraits.pack(
+                    male = rng.nextLong() and 1L != 0L,
+                    beard = rng.nextLong() and 1L != 0L,
+                    glasses = rng.nextLong() and 1L != 0L,
+                    bald = rng.nextLong() and 1L != 0L,
+                    hair = (rng.nextInt(MurdokuTraits.HAIR_COUNT) + 1)
+                )
+            }
+        }
         val solutionCells = solution.filter { it != 0 }.map { solution.indexOf(it) }.toSet()
 
         // 2. Semantische Möblierung: Theme-Kit als erlaubte Objekte, Archetyp-Rezepte pro Raum
@@ -464,7 +479,7 @@ internal object MurdokuGenerator {
         // 3. Clues konstruktiv aufbauen: Tighten → Eindeutigkeit → Loosen
         //    (Human Solver als Orakel, Referenz: constructLogicClues)
         val raw = suspects.flatMap {
-            MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng)
+            MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng, attributes)
         }
         if (raw.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
         val all = capCandidates(raw, rng)
@@ -480,7 +495,7 @@ internal object MurdokuGenerator {
                 rng.shuffled(trueBoard).take(offerBoardClueCap(trueBoard.size, suspects.size))
             else -> emptyList()
         }
-        val constructed = constructClues(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, offeredBoard, trueBoard, cancelled)
+        val constructed = constructClues(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, offeredBoard, trueBoard, cancelled, attributes)
         val ok = when (constructed) {
             is ConstructOutcome.Ok -> constructed
             is ConstructOutcome.Failed ->
@@ -497,7 +512,7 @@ internal object MurdokuGenerator {
         report(GenerationPhase.VERIFY)
 
         // finale Validierung mit vollem Node-Limit – harte Anforderung (§16.1)
-        val finalValidation = LevelValidator.validate(size, regions, victimCell, objects, finalClues, victimPerson = victimPerson)
+        val finalValidation = LevelValidator.validate(size, regions, victimCell, objects, finalClues, victimPerson = victimPerson, attributes = attributes)
         if (finalValidation != ValidationResult.UNIQUE) {
             return AttemptOutcome.Rejected(rejectReasonFor(finalValidation), validation = finalValidation)
         }
@@ -527,6 +542,7 @@ internal object MurdokuGenerator {
             victimPerson = victimPerson,
             clues = finalClues,
             names = namesByInitial(size, victimPerson, rng),
+            attributes = attributes.drop(1).toList(),
             regionNames = regionNames,
             roomNames = roomNames,
             themeId = theme.id,
@@ -553,7 +569,8 @@ internal object MurdokuGenerator {
         victimCell: Int,
         victimPerson: Int,
         objects: IntArray,
-        clues: List<MurdokuClue>
+        clues: List<MurdokuClue>,
+        attributes: IntArray = IntArray(0)
     ) = HumanSolver.solve(
         size = size,
         regions = regions,
@@ -567,7 +584,8 @@ internal object MurdokuGenerator {
         walkable = walkableCellsOf(objects.toList()).toSet(),
         // harte Obergrenze: ein lösbares Level braucht deutlich weniger Schritte
         // (Multi-Eliminationsregel), damit die Loosen-/Tighten-Loops nicht ausufern
-        stepLimit = 250
+        stepLimit = 250,
+        attributes = attributes
     )
 
     /**
@@ -600,7 +618,8 @@ internal object MurdokuGenerator {
         rng: MurdokuRng,
         offeredBoardClues: List<MurdokuClue>,
         trueBoardClues: List<MurdokuClue>,
-        cancelled: () -> Boolean
+        cancelled: () -> Boolean,
+        attributes: IntArray = IntArray(0)
     ): ConstructOutcome {
         val cellCount = size * size
         val walkable = walkableCellsOf(objects.toList()).toSet()
@@ -680,7 +699,7 @@ internal object MurdokuGenerator {
                 if (blocked[cell]) continue
                 values[cell] = suspect
                 personCell[suspect] = cell
-                if (clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson) }) {
+                if (clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes) }) {
                     out.add(cell)
                 }
                 values[cell] = 0
@@ -692,7 +711,7 @@ internal object MurdokuGenerator {
         fun domainSizeOf(clue: MurdokuClue): Int = domainOf(clue.suspect, listOf(clue)).size
 
         /** Orakel: Human-Solve-Lauf auf dem aktuellen Set (Human Solver, nie Wanduhr). */
-        fun rate(): HumanSolveOutcome = humanOutcome(size, regions, victimCell, victimPerson, objects, current)
+        fun rate(): HumanSolveOutcome = humanOutcome(size, regions, victimCell, victimPerson, objects, current, attributes)
 
         /** true, wenn der Lösungsweg die Ziel-Klasse höchstens erreicht (nie überschreitet). */
         fun withinTarget(h: HumanSolveOutcome): Boolean =
@@ -777,7 +796,7 @@ internal object MurdokuGenerator {
             // Bewegliches Opfer (Issue #57): Opfer nicht fixieren, Täter-Bedingung
             // gilt in der Lösungssuche des Solvers.
             val solver = MurdokuSolver(
-                size, regions, victimCell, IntArray(cellCount), current, objects, walkable, victimPerson
+                size, regions, victimCell, IntArray(cellCount), current, objects, walkable, victimPerson, attributes
             )
             solver.nodeLimit = pruneLimit
             val solutions = solver.findSolutions(2)
@@ -787,7 +806,7 @@ internal object MurdokuGenerator {
             fun pickDistinguishing(s: Int, relaxed: Boolean) =
                 bySuspect[s].orEmpty().firstOrNull { c ->
                     c !in current && canAdd(c, relaxed) &&
-                        !MurdokuClueEval.holds(c, solutions[1], size, regions, victimCell, objects)
+                        !MurdokuClueEval.holds(c, solutions[1], size, regions, victimCell, objects, personCell = null, victimPerson = victimPerson, attributes = attributes)
                 }
             val sharpened = differing.firstNotNullOfOrNull { s ->
                 pickDistinguishing(s, false) ?: pickDistinguishing(s, true)

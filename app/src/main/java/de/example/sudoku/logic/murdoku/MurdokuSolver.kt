@@ -27,7 +27,9 @@ internal class MurdokuSolver(
      * ([MurdokuRules.culprit] >= 0). victimPerson = 0 = altes Fix-Modell: das Opfer
      * liegt über [givens] fest auf [victimCell].
      */
-    val victimPerson: Int = 0
+    val victimPerson: Int = 0,
+    /** Merkmale pro Person (Index = Person), leer = keine (Trait-Clues dann ohne Wirkung). */
+    val attributes: IntArray = IntArray(0)
 ) {
     var nodeLimit: Long = 1_000_000L
     var aborted: Boolean = false
@@ -89,7 +91,7 @@ internal class MurdokuSolver(
         var allowed = cells.toIntArray()
         for (clue in myClues) {
             val candidates = MurdokuClueEval.candidateCells(
-                clue, values, size, regions, victimCell, objects, personCell, victimPerson
+                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes
             )
             allowed = allowed.filter { it in candidates }.toIntArray()
         }
@@ -131,7 +133,7 @@ internal class MurdokuSolver(
             // alle Personen platziert: alle Clues vollständig prüfen; beim beweglichen
             // Opfer zusätzlich die Kern-Bedingung „genau ein Verdächtiger im Opfer-Raum“
             if (clues.all {
-                    MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson)
+                    MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes)
                 } && (victimPerson !in 1..size ||
                     MurdokuRules.culprit(values, size, regions, personCell[victimPerson], victimPerson) >= 0)) {
                 out.add(values.copyOf())
@@ -144,7 +146,7 @@ internal class MurdokuSolver(
             values[cell] = bestPerson
             personCell[bestPerson] = cell
             val ok = clues.none {
-                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson)
+                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes)
             }
             values[cell] = 0
             personCell[bestPerson] = -1

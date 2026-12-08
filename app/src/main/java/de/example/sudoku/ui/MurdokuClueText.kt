@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.clues.ClueDisplay
+import de.example.sudoku.logic.murdoku.clues.ClueResArg
 import de.example.sudoku.logic.murdoku.clues.CluePredicates
 import de.example.sudoku.logic.murdoku.clues.ClueTextContext
 import de.example.sudoku.model.MurdokuClue
@@ -38,6 +39,12 @@ internal fun MurdokuClue.asText(
 
 /** Löst eine Prädikat-Anzeige zu Text: Vorlage, Rohtext oder Disjunktion. */
 @Composable
+private fun resolveArg(a: Any): Any = when (a) {
+    is ClueResArg -> stringResource(a.res, *a.args.map { resolveArg(it) }.toTypedArray())
+    else -> a
+}
+
+@Composable
 private fun resolve(display: ClueDisplay): String {
     display.raw?.let { return it }
     if (display.alternatives.isNotEmpty()) {
@@ -45,5 +52,6 @@ private fun resolve(display: ClueDisplay): String {
         for (alt in display.alternatives) parts.add(resolve(alt))
         return parts.joinToString(" oder ")
     }
-    return stringResource(display.templateRes, *display.args.toTypedArray())
+    val args = display.args.map { resolveArg(it) }
+    return stringResource(display.templateRes, *args.toTypedArray())
 }

@@ -201,6 +201,38 @@ internal object RelationalCluePredicates {
         override val templateRes = R.string.murdoku_clue_west_of
     }
 
+    object NeOf : DirectionPredicate {
+        override fun holdsDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) =
+            MurdokuGeometry.rowOf(cell, ctx.size) < MurdokuGeometry.rowOf(other, ctx.size) &&
+                MurdokuGeometry.colOf(cell, ctx.size) > MurdokuGeometry.colOf(other, ctx.size)
+        override fun violatedDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) = !holdsDirection(clue, ctx, cell, other)
+        override val templateRes = R.string.murdoku_clue_ne_of
+    }
+
+    object SeOf : DirectionPredicate {
+        override fun holdsDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) =
+            MurdokuGeometry.rowOf(cell, ctx.size) > MurdokuGeometry.rowOf(other, ctx.size) &&
+                MurdokuGeometry.colOf(cell, ctx.size) > MurdokuGeometry.colOf(other, ctx.size)
+        override fun violatedDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) = !holdsDirection(clue, ctx, cell, other)
+        override val templateRes = R.string.murdoku_clue_se_of
+    }
+
+    object SwOf : DirectionPredicate {
+        override fun holdsDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) =
+            MurdokuGeometry.rowOf(cell, ctx.size) > MurdokuGeometry.rowOf(other, ctx.size) &&
+                MurdokuGeometry.colOf(cell, ctx.size) < MurdokuGeometry.colOf(other, ctx.size)
+        override fun violatedDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) = !holdsDirection(clue, ctx, cell, other)
+        override val templateRes = R.string.murdoku_clue_sw_of
+    }
+
+    object NwOf : DirectionPredicate {
+        override fun holdsDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) =
+            MurdokuGeometry.rowOf(cell, ctx.size) < MurdokuGeometry.rowOf(other, ctx.size) &&
+                MurdokuGeometry.colOf(cell, ctx.size) < MurdokuGeometry.colOf(other, ctx.size)
+        override fun violatedDirection(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) = !holdsDirection(clue, ctx, cell, other)
+        override val templateRes = R.string.murdoku_clue_nw_of
+    }
+
     object ExactRowOffset : PersonPredicate {
         override fun holdsWith(clue: MurdokuClue, ctx: EvalContext, cell: Int, other: Int) =
             MurdokuGeometry.rowOf(cell, ctx.size) - MurdokuGeometry.rowOf(other, ctx.size) == clue.value

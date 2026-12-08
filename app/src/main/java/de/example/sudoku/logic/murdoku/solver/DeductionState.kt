@@ -22,6 +22,8 @@ internal data class DeductionState(
     val clues: List<MurdokuClue>,
     val objects: IntArray,
     val walkable: Set<Int>,
+    /** Merkmale pro Person (Index = Person, gepackt via MurdokuTraits), leer = keine. */
+    val attributes: IntArray = IntArray(0),
     /** Platzierte Personen: values[cell] = person (0 = leer). */
     val values: IntArray,
     /** candidates[person] = strukturelle Kandidatenmenge (Index 0..size). */
@@ -42,7 +44,8 @@ internal data class DeductionState(
         val blocked = CandidateSets.blockedCells(objects, cellCount, walkable)
         return CandidateSets.effectiveCandidates(
             person, values, size, regions, victimCell, givens, clues, objects, blocked, marks,
-            victimPerson = victimPerson
+            victimPerson = victimPerson,
+            attributes = attributes
         )
     }
 
@@ -59,6 +62,7 @@ internal data class DeductionState(
         clues = clues,
         objects = objects,
         walkable = walkable,
+        attributes = attributes.copyOf(),
         values = values.copyOf(),
         candidates = Array(candidates.size) { i -> candidates[i].toMutableSet() },
         marks = marks,
@@ -72,7 +76,8 @@ internal data class DeductionState(
             victimPerson == other.victimPerson &&
             regions.contentEquals(other.regions) && givens.contentEquals(other.givens) &&
             clues == other.clues && objects.contentEquals(other.objects) &&
-            walkable == other.walkable && values.contentEquals(other.values) &&
+            walkable == other.walkable && attributes.contentEquals(other.attributes) &&
+            values.contentEquals(other.values) &&
             candidates.contentEquals(other.candidates) && marks == other.marks &&
             culpritIdentified == other.culpritIdentified
     }
@@ -88,6 +93,7 @@ internal data class DeductionState(
         h = 31 * h + clues.hashCode()
         h = 31 * h + objects.contentHashCode()
         h = 31 * h + walkable.hashCode()
+        h = 31 * h + attributes.contentHashCode()
         h = 31 * h + values.contentHashCode()
         h = 31 * h + candidates.contentHashCode()
         h = 31 * h + marks.hashCode()

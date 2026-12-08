@@ -53,10 +53,11 @@ internal object MurdokuHintEngine {
         objects: IntArray = IntArray(0),
         walkable: Set<Int> = emptySet(),
         marks: List<Int> = emptyList(),
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): DeductionStep? {
         if (values.size != size * size) return null
-        val state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson)
+        val state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson, attributes)
         var current = state
         var step = engine.nextStep(current, 0)
         // CULPRIT_IDENTIFIED ist kein Brett-Hinweis – überspringen
@@ -82,9 +83,10 @@ internal object MurdokuHintEngine {
         walkable: Set<Int> = emptySet(),
         marks: List<Int> = emptyList(),
         victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0),
         stage: Int
     ): StagedHint? {
-        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks, victimPerson)
+        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks, victimPerson, attributes)
             ?: return null
         return StagedHintBuilder.build(step, stage)
     }

@@ -38,6 +38,54 @@ internal object ObjectCluePredicates {
         fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean
     }
 
+    /** Richtungsnamen fuer die Anzeige (0 = N, 1 = O, 2 = S, 3 = W, 4 = NO, 5 = SO, 6 = SW, 7 = NW). */
+    internal fun dirNameRes(dir: Int): Int = when (dir) {
+        0 -> R.string.murdoku_dir_north
+        1 -> R.string.murdoku_dir_east
+        2 -> R.string.murdoku_dir_south
+        3 -> R.string.murdoku_dir_west
+        4 -> R.string.murdoku_dir_northeast
+        5 -> R.string.murdoku_dir_southeast
+        6 -> R.string.murdoku_dir_southwest
+        else -> R.string.murdoku_dir_northwest
+    }
+
+    /** Raum-Qualifier fuer die Anzeige ([MurdokuClue.other2]: 0 = beliebig, 1 = selbiger Raum, 2 = anderer Raum). */
+    internal fun roomQualRes(qual: Int): Int = when (qual) {
+        1 -> R.string.murdoku_room_qual_same
+        2 -> R.string.murdoku_room_qual_other
+        else -> R.string.murdoku_room_qual_any
+    }
+
+    /** Objektliste als Anzeige-Text (Referenz: nearObjectAny – „eines dieser Objekte“). */
+    private fun objectList(clue: MurdokuClue, ctx: ClueTextContext): String =
+        clue.types.joinToString(", ") { ctx.objectNameOf(it) }
+
+    /** Referenz roomRelOk: 'same' verlangt denselben Raum, 'other' einen anderen. */
+    internal fun roomRelOk(qual: Int, sameRoom: Boolean): Boolean = when (qual) {
+        1 -> sameRoom
+        2 -> !sameRoom
+        else -> true
+    }
+
+    /** 8-Wege-Richtung von from nach to (Referenz inDirection8). */
+    internal fun inDirection8(dir: Int, from: Int, to: Int, size: Int): Boolean {
+        val fr = MurdokuGeometry.rowOf(from, size)
+        val fc = MurdokuGeometry.colOf(from, size)
+        val tr = MurdokuGeometry.rowOf(to, size)
+        val tc = MurdokuGeometry.colOf(to, size)
+        return when (dir) {
+            0 -> tr < fr
+            1 -> tc > fc
+            2 -> tr > fr
+            3 -> tc < fc
+            4 -> tr < fr && tc > fc
+            5 -> tr > fr && tc > fc
+            6 -> tr > fr && tc < fc
+            else -> tr < fr && tc < fc
+        }
+    }
+
     /** NEXT_TO_OBJECT – Typ-Semantik wie angezeigt: jedes gleichartige Objekt zählt. */
     object NextToObject : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
@@ -57,13 +105,16 @@ internal object ObjectCluePredicates {
             !nextToObjectType(cell, clue, ctx.size, ctx.regions, ctx.objects)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
             val s = personLabel(clue.suspect, ctx.victimPerson)
-            return if (clue.value != 0) {
-                ClueDisplay(
+            return when {
+                clue.types.isNotEmpty() -> ClueDisplay(
+                    R.string.murdoku_clue_next_to_object_type_list,
+                    listOf(s, objectList(clue, ctx))
+                )
+                clue.value != 0 -> ClueDisplay(
                     R.string.murdoku_clue_next_to_object_type,
                     listOf(s, ctx.objectNameOf(clue.other), ctx.objectNameOf(clue.value))
                 )
-            } else {
-                ClueDisplay(R.string.murdoku_clue_next_to_object_type_one, listOf(s, ctx.objectNameOf(clue.other)))
+                else -> ClueDisplay(R.string.murdoku_clue_next_to_object_type_one, listOf(s, ctx.objectNameOf(clue.other)))
             }
         }
     }
@@ -108,13 +159,16 @@ internal object ObjectCluePredicates {
             nextToObjectType(cell, clue, ctx.size, ctx.regions, ctx.objects)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
             val s = personLabel(clue.suspect, ctx.victimPerson)
-            return if (clue.value != 0) {
-                ClueDisplay(
+            return when {
+                clue.types.isNotEmpty() -> ClueDisplay(
+                    R.string.murdoku_clue_not_next_to_object_type_list,
+                    listOf(s, objectList(clue, ctx))
+                )
+                clue.value != 0 -> ClueDisplay(
                     R.string.murdoku_clue_not_next_to_object_type,
                     listOf(s, ctx.objectNameOf(clue.other), ctx.objectNameOf(clue.value))
                 )
-            } else {
-                ClueDisplay(R.string.murdoku_clue_not_next_to_object_type_one, listOf(s, ctx.objectNameOf(clue.other)))
+                else -> ClueDisplay(R.string.murdoku_clue_not_next_to_object_type_one, listOf(s, ctx.objectNameOf(clue.other)))
             }
         }
     }
@@ -143,18 +197,22 @@ internal object ObjectCluePredicates {
     /**
      * SAME_LINE_AS_OBJECT (Referenz: sameLineAsObject) – der Verdächtige steht in
      * derselben Zeile/Spalte wie ein Objekt des Typs [MurdokuClue.other].
-     * [MurdokuClue.value]: 1 = Spalte, 2 = Zeile, 3 = Zeile oder Spalte.
-     * Mehrere Instanzen bedeuten „wie IRGENDEIN“ (Referenz: ∃ über die Kacheln).
+     * [MurdokuClue.value]: 1 = Spalte, 2 = Zeile, 3 = Zeile oder Spalte;
+     * [MurdokuClue.other2]: Raum-Qualifier (0 = beliebig, 1 = selbiger Raum,
+     * 2 = anderer Raum – Referenz: room any/same/other). Mehrere Instanzen
+     * bedeuten „wie IRGENDEIN“ (Referenz: ∃ über die Kacheln).
      */
     object SameLineAsObject : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
             val r = MurdokuGeometry.rowOf(cell, ctx.size)
             val c = MurdokuGeometry.colOf(cell, ctx.size)
+            val myRegion = ctx.regions[cell]
             return (0 until ctx.values.size).any { i ->
                 ctx.objects[i] == clue.other &&
                     (clue.value == 3 && (MurdokuGeometry.rowOf(i, ctx.size) == r || MurdokuGeometry.colOf(i, ctx.size) == c) ||
                         clue.value == 2 && MurdokuGeometry.rowOf(i, ctx.size) == r ||
-                        clue.value == 1 && MurdokuGeometry.colOf(i, ctx.size) == c)
+                        clue.value == 1 && MurdokuGeometry.colOf(i, ctx.size) == c) &&
+                    roomRelOk(clue.other2, ctx.regions[i] == myRegion)
             }
         }
 
@@ -162,7 +220,10 @@ internal object ObjectCluePredicates {
             !holdsObject(clue, ctx, cell)
 
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
-            val args = listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
+            val args = listOf(
+                personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other),
+                ClueResArg(roomQualRes(clue.other2))
+            )
             return when (clue.value) {
                 1 -> ClueDisplay(R.string.murdoku_clue_same_col_as_object, args)
                 2 -> ClueDisplay(R.string.murdoku_clue_same_row_as_object, args)
@@ -173,46 +234,85 @@ internal object ObjectCluePredicates {
 
     /**
      * DIRECTION_FROM_OBJECT (Referenz: directionFromObject) – der Verdächtige
-     * steht in Himmelsrichtung [MurdokuClue.value] (0=N, 1=O, 2=S, 3=W) von einem
-     * Objekt des Typs [MurdokuClue.other]. Bei [MurdokuClue.value2] = 1 von JEDER
-     * Instanz (∀ – Referenz bietet die ∃-Form nur bei eindeutiger Instanz an).
+     * steht in Himmelsrichtung [MurdokuClue.value] (0 = N, 1 = O, 2 = S, 3 = W,
+     * 4 = NO, 5 = SO, 6 = SW, 7 = NW) von einem Objekt des Typs
+     * [MurdokuClue.other]; bei [MurdokuClue.value2] = 1 von JEDER Instanz
+     * (Referenz: ∀-Form für mehrfach vorkommende Typen).
+     * [MurdokuClue.other2]: Raum-Qualifier (0 = beliebig, 1 = selbiger Raum,
+     * 2 = anderer Raum – Referenz: room any/same/other).
      */
     object DirectionFromObject : ObjectPredicate {
-        private fun inDirection(dir: Int, from: Int, to: Int, size: Int): Boolean {
-            val fr = MurdokuGeometry.rowOf(from, size)
-            val fc = MurdokuGeometry.colOf(from, size)
-            val tr = MurdokuGeometry.rowOf(to, size)
-            val tc = MurdokuGeometry.colOf(to, size)
-            return when (dir) {
-                0 -> tr < fr   // nördlich des Objekts
-                1 -> tc > fc   // östlich
-                2 -> tr > fr   // südlich
-                else -> tc < fc // westlich
-            }
-        }
-
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
+            val myRegion = ctx.regions[cell]
             val instances = (0 until ctx.values.size).filter { ctx.objects[it] == clue.other }
             if (instances.isEmpty()) return false
-            return if (clue.value2 == 1) {
-                instances.all { inDirection(clue.value, it, cell, ctx.size) }
-            } else {
-                instances.any { inDirection(clue.value, it, cell, ctx.size) }
-            }
+            fun ok(i: Int) = inDirection8(clue.value, i, cell, ctx.size) &&
+                roomRelOk(clue.other2, ctx.regions[i] == myRegion)
+            return if (clue.value2 == 1) instances.all { ok(it) } else instances.any { ok(it) }
         }
 
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
             !holdsObject(clue, ctx, cell)
 
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
-            val args = listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
-            val every = clue.value2 == 1
-            return when (clue.value) {
-                0 -> ClueDisplay(if (every) R.string.murdoku_clue_north_of_every_object else R.string.murdoku_clue_north_of_object, args)
-                1 -> ClueDisplay(if (every) R.string.murdoku_clue_east_of_every_object else R.string.murdoku_clue_east_of_object, args)
-                2 -> ClueDisplay(if (every) R.string.murdoku_clue_south_of_every_object else R.string.murdoku_clue_south_of_object, args)
-                else -> ClueDisplay(if (every) R.string.murdoku_clue_west_of_every_object else R.string.murdoku_clue_west_of_object, args)
+            val args = listOf(
+                personLabel(clue.suspect, ctx.victimPerson),
+                ClueResArg(dirNameRes(clue.value)),
+                ctx.objectNameOf(clue.other),
+                ClueResArg(roomQualRes(clue.other2))
+            )
+            return if (clue.value2 == 1) {
+                ClueDisplay(R.string.murdoku_clue_direction_from_every_object, args)
+            } else {
+                ClueDisplay(R.string.murdoku_clue_direction_from_object, args)
             }
+        }
+    }
+
+    /** NOT_SAME_LINE_AS_OBJECT (Referenz: not(sameLineAsObject)) – KEINE gemeinsame Zeile/Spalte. */
+    object NotSameLineAsObject : ObjectPredicate {
+        private fun positive(clue: MurdokuClue) = MurdokuClue(
+            clue.suspect, de.example.sudoku.model.MurdokuClueType.SAME_LINE_AS_OBJECT,
+            other = clue.other, value = clue.value, other2 = clue.other2
+        )
+
+        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
+            !SameLineAsObject.holdsObject(positive(clue), ctx, cell)
+
+        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
+            SameLineAsObject.holdsObject(positive(clue), ctx, cell)
+
+        override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
+            val args = listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
+            return when (clue.value) {
+                1 -> ClueDisplay(R.string.murdoku_clue_not_same_col_as_object, args)
+                2 -> ClueDisplay(R.string.murdoku_clue_not_same_row_as_object, args)
+                else -> ClueDisplay(R.string.murdoku_clue_not_same_either_as_object, args)
+            }
+        }
+    }
+
+    /** NOT_DIRECTION_FROM_OBJECT (Referenz: not(directionFromObject)) – nicht in der Richtung vom Objekt. */
+    object NotDirectionFromObject : ObjectPredicate {
+        private fun positive(clue: MurdokuClue) = MurdokuClue(
+            clue.suspect, de.example.sudoku.model.MurdokuClueType.DIRECTION_FROM_OBJECT,
+            other = clue.other, value = clue.value, other2 = clue.other2
+        )
+
+        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
+            !DirectionFromObject.holdsObject(positive(clue), ctx, cell)
+
+        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
+            DirectionFromObject.holdsObject(positive(clue), ctx, cell)
+
+        override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
+            val args = listOf(
+                personLabel(clue.suspect, ctx.victimPerson),
+                ClueResArg(dirNameRes(clue.value)),
+                ctx.objectNameOf(clue.other),
+                ClueResArg(roomQualRes(clue.other2))
+            )
+            return ClueDisplay(R.string.murdoku_clue_not_direction_from_object, args)
         }
     }
 
@@ -262,63 +362,6 @@ internal object ObjectCluePredicates {
             R.string.murdoku_clue_not_same_area_as_object,
             listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
         )
-    }
-
-    /**
-     * NOT_SAME_LINE_AS_OBJECT (Referenz: not(sameLineAsObject)) – der Verdächtige
-     * teilt KEINE Zeile/Spalte mit einer Instanz des Typs. [MurdokuClue.value]:
-     * 1 = Spalte, 2 = Zeile, 3 = Zeile oder Spalte (Negation der ∃-Form).
-     */
-    object NotSameLineAsObject : ObjectPredicate {
-        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            !SameLineAsObject.holdsObject(
-                MurdokuClue(clue.suspect, de.example.sudoku.model.MurdokuClueType.SAME_LINE_AS_OBJECT, other = clue.other, value = clue.value),
-                ctx, cell
-            )
-
-        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            SameLineAsObject.holdsObject(
-                MurdokuClue(clue.suspect, de.example.sudoku.model.MurdokuClueType.SAME_LINE_AS_OBJECT, other = clue.other, value = clue.value),
-                ctx, cell
-            )
-
-        override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
-            val args = listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
-            return when (clue.value) {
-                1 -> ClueDisplay(R.string.murdoku_clue_not_same_col_as_object, args)
-                2 -> ClueDisplay(R.string.murdoku_clue_not_same_row_as_object, args)
-                else -> ClueDisplay(R.string.murdoku_clue_not_same_either_as_object, args)
-            }
-        }
-    }
-
-    /**
-     * NOT_DIRECTION_FROM_OBJECT (Referenz: not(directionFromObject)) – der
-     * Verdächtige steht in KEINER Instanz-Richtung [MurdokuClue.value]
-     * (0 = N, 1 = O, 2 = S, 3 = W). Nur bei eindeutiger Instanz sinnvoll.
-     */
-    object NotDirectionFromObject : ObjectPredicate {
-        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            !DirectionFromObject.holdsObject(
-                MurdokuClue(clue.suspect, de.example.sudoku.model.MurdokuClueType.DIRECTION_FROM_OBJECT, other = clue.other, value = clue.value),
-                ctx, cell
-            )
-
-        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            DirectionFromObject.holdsObject(
-                MurdokuClue(clue.suspect, de.example.sudoku.model.MurdokuClueType.DIRECTION_FROM_OBJECT, other = clue.other, value = clue.value),
-                ctx, cell
-            )
-
-        override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
-            val args = listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
-            return when (clue.value) {
-                0 -> ClueDisplay(R.string.murdoku_clue_not_north_of_object, args)
-                1 -> ClueDisplay(R.string.murdoku_clue_not_east_of_object, args)
-                2 -> ClueDisplay(R.string.murdoku_clue_not_south_of_object, args)
-                else -> ClueDisplay(R.string.murdoku_clue_not_west_of_object, args)
-            }
-        }
     }
 
     object NextToEveryObject : ObjectPredicate {

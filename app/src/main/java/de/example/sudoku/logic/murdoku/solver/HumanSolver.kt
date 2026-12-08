@@ -61,9 +61,10 @@ internal object HumanSolver {
         marks: List<Int> = emptyList(),
         stepLimit: Int = DEFAULT_STEP_LIMIT,
         engine: DeductionEngine = DeductionEngine(),
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        attributes: IntArray = IntArray(0)
     ): HumanSolveOutcome {
-        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson)
+        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson, attributes)
         val steps = mutableListOf<DeductionStep>()
         while (steps.size < stepLimit) {
             val step = engine.nextStep(state, steps.size) ?: break

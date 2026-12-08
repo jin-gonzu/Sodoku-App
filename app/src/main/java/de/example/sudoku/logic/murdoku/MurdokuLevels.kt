@@ -26,6 +26,8 @@ data class BundledMurdokuLevel(
     val objectFrames: List<Int> = emptyList(),
     /** Index pro Person (person-1) in R.array.murdoku_names. */
     val names: List<Int>,
+    /** Merkmale pro Person (Index person-1, gepackt via MurdokuTraits), leer = keine. */
+    val attributes: List<Int> = emptyList(),
     /** Original-Clues als Freitext pro Person (Index person-1), 1:1 von der Quelle übernommen. */
     val clueTexts: List<String>,
     /** Originale Lösungsschritte als Freitext (player hints der Quelle). */
@@ -138,6 +140,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     values = startValues,
     victimCell = -1,
     victimPerson = bundledVictimPerson,
+    attributes = attributes,
     clues = if (structuredClues.isNotEmpty()) {
         structuredClues
     } else {

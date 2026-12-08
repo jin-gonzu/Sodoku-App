@@ -14,7 +14,7 @@ import org.junit.Test
 class BoardCluePredicatesTest {
 
     private fun ctx(values: IntArray, size: Int, regions: IntArray, objects: IntArray) =
-        EvalContext(values, size, regions, size * size, objects, null, 0)
+        EvalContext(values, size, regions, size * size, objects, IntArray(0), null, 0)
 
     @Test
     fun `PERSONS_ON_OBJECT haelt bei exakter Zahl und ist bei Ueberzahlung verletzt`() {

@@ -133,7 +133,51 @@ enum class MurdokuClueType {
      * vom Objekt des Typs [MurdokuClue.other]. Nur bei EINDEUTIGER Objekt-Instanz.
      * Hinten angefügt.
      */
-    NOT_DIRECTION_FROM_OBJECT
+    NOT_DIRECTION_FROM_OBJECT,
+    /** Diagonal-Richtungen (Referenz: DIRS8) – nordöstlich usw. Hinten angefügt. */
+    NE_OF,
+    SE_OF,
+    SW_OF,
+    NW_OF,
+    /**
+     * Referenz: directionFromAttr – der Verdächtige steht in Richtung
+     * [MurdokuClue.value2] (0..7, 8 Himmelsrichtungen) von {mindestens einer | jeder}
+     * Person mit dem Merkmal ([MurdokuClue.other] = Merkmal-ID,
+     * [MurdokuClue.value] = Merkmal-Wert, [MurdokuClue.other2] 0 = „einer“,
+     * 1 = „jeder“). Das Opfer zählt mit (Referenz). Hinten angefügt.
+     */
+    DIRECTION_FROM_ATTR,
+    /**
+     * Referenz: roomAttribute – in [MurdokuClue.value2] = 0 niemand / 1 mindestens
+     * eine / 2 alle anderen Personen des Gebiets trägt das Merkmal
+     * ([MurdokuClue.other] = Merkmal-ID, [MurdokuClue.value] = Merkmal-Wert,
+     * [MurdokuClue.other2] = 1 schließt den Verdächtigen selbst aus – Referenz:
+     * excludeSelf). Hinten angefügt.
+     */
+    ROOM_ATTRIBUTE,
+    /**
+     * Referenz: roomCompanion – der Verdächtige ist allein mit genau
+     * [MurdokuClue.value2] weiteren VERDÄCHTIGEN (Opfer zählt nie) in seinem
+     * Gebiet, und jeder von ihnen trägt das Merkmal. Hinten angefügt.
+     */
+    ROOM_COMPANION,
+    /**
+     * Referenz: aloneWith – der Verdächtige ist allein mit der namentlich genannten
+     * Person [MurdokuClue.other] und genau [MurdokuClue.value2] weiteren, die das
+     * Merkmal ([MurdokuClue.other2] = Merkmal-ID, [MurdokuClue.value] = Wert)
+     * tragen; [MurdokuClue.value3] > 0 verlangt eine dieser Personen in der
+     * Himmelsrichtung (1 = N, 2 = O, 3 = S, 4 = W). Hinten angefügt.
+     */
+    ALONE_WITH,
+    /**
+     * Referenz: roomExists – im Gebiet des Verdächtigen stand jemand auf/neben einem
+     * Objekt oder an einer Eck-/Rand-Zelle. [MurdokuClue.other] = namentliche Person
+     * (0 = egal), [MurdokuClue.other2] = Merkmal-ID (0 = egal),
+     * [MurdokuClue.value] = Merkmal-Wert, [MurdokuClue.value2] = Relation
+     * (0 = auf Objekt, 1 = neben Objekt, 2 = Ecke, 3 = Rand),
+     * [MurdokuClue.value3] = Objekttyp (bei Relation 0/1). Hinten angefügt.
+     */
+    ROOM_EXISTS
 }
 
 @Serializable
@@ -143,6 +187,12 @@ data class MurdokuClue(
     val other: Int = 0,
     val value: Int = 0,
     val value2: Int = -1,
+    /** Dritter Parameter (pro Typ unterschiedlich, z. B. Raum-Qualifier oder Merkmal-ID). */
+    val other2: Int = 0,
+    /** Vierter Parameter (pro Typ unterschiedlich, z. B. Himmelsrichtung oder Relation). */
+    val value3: Int = 0,
+    /** Typ-Liste (Referenz: nearObjectAny – neben einem der Typen, volle Menge). */
+    val types: List<Int> = emptyList(),
     /** Alternativen bei [MurdokuClueType.ANY_OF] (sonst leer). */
     val alternatives: List<MurdokuClue> = emptyList()
 ) {

@@ -29,6 +29,8 @@ data class GeneratedMurdokuLevel(
     val names: List<Int>,
     /** Index pro Gebiet in R.array.murdoku_area_names. */
     val regionNames: List<Int>,
+    /** Merkmale pro Person (Index person-1, gepackt via MurdokuTraits), leer = keine. */
+    val attributes: List<Int> = emptyList(),
     /** Raumnamen als Freitext pro Gebiet (aus dem Theme), leer = Ressourcen-Namen. */
     val roomNames: List<String> = emptyList(),
     /** Theme-ID (z. B. "wohnung", "bauernhof"), leer = zufällig. */
@@ -65,6 +67,7 @@ data class GeneratedMurdokuLevel(
         regionNames = regionNames,
         objects = bundledObjects,
         names = names,
+        attributes = attributes,
         // Opfer-Clue als Anzeigetext an der Opfer-Karte (logisch durch die Konstruktion wahr).
         clueTexts = MutableList(size) { "" }.also { if (victimPerson in 1..size) it[victimPerson - 1] = VICTIM_CLUE },
         structuredClues = clues,

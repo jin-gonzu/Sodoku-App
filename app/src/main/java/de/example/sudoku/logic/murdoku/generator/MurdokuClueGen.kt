@@ -8,6 +8,8 @@ import de.example.sudoku.logic.murdoku.rules.ClueFamily
 import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuObject
+import de.example.sudoku.model.MurdokuTraits
+import de.example.sudoku.logic.murdoku.clues.ObjectCluePredicates
 import de.example.sudoku.model.MurdokuClueType
 
 /**
@@ -53,7 +55,8 @@ internal object MurdokuClueGen {
         regions: IntArray,
         victimPerson: Int,
         objects: IntArray,
-        rng: MurdokuRng
+        rng: MurdokuRng,
+        attributes: IntArray = IntArray(0)
     ): List<MurdokuClue> {
         val cell = solution.indexOf(suspect)
         val victimCell = solution.indexOf(victimPerson)
@@ -77,15 +80,14 @@ internal object MurdokuClueGen {
         if (MurdokuGeometry.isCorner(cell, size)) raw += MurdokuClue(suspect, MurdokuClueType.CORNER)
         else raw += MurdokuClue(suspect, MurdokuClueType.NOT_CORNER)
         if (MurdokuGeometry.isEdge(cell, size)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
-        if (myRegion != regions[victimCell]) raw += MurdokuClue(suspect, MurdokuClueType.NOT_AREA_OF_VICTIM)
+        // Opfer-relative Clues (NEXT_TO_VICTIM/NOT_NEXT_TO_VICTIM/NOT_AREA_OF_VICTIM)
+        // werden NICHT mehr angeboten – die Referenz kennt keine (das Opfer ist dort
+        // eine sichtbare feste Groesse, keine Clue-Referenz). Die Praedikate bleiben
+        // fuer gebuendelte Alt-Level im Modell.
         // NOT_IN_ROW_OF_VICTIM / NOT_IN_COL_OF_VICTIM weglassen: wegen „eine Person pro
         // Zeile/Spalte“ steht nie jemand in der Zeile/Spalte des Opfers – der Clue wäre
         // immer wahr und damit inhaltslos.
-        if (MurdokuGeometry.beside(cell, victimCell, size, regions)) {
-            raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_VICTIM)
-        } else {
-            raw += MurdokuClue(suspect, MurdokuClueType.NOT_NEXT_TO_VICTIM)
-        }
+
         // Relationale Clues gegen die übrigen Personen
         for (other in 1..size) {
             if (other == suspect || other == victimPerson) continue
@@ -100,6 +102,11 @@ internal object MurdokuClueGen {
             if (r > or) raw += MurdokuClue(suspect, MurdokuClueType.SOUTH_OF, other = other)
             if (c < ocCol) raw += MurdokuClue(suspect, MurdokuClueType.WEST_OF, other = other)
             if (c > ocCol) raw += MurdokuClue(suspect, MurdokuClueType.EAST_OF, other = other)
+            // Diagonalen (Referenz: DIRS8 – der Wahrheits-Filter unten haelt die wahren)
+            if (r < or && c > ocCol) raw += MurdokuClue(suspect, MurdokuClueType.NE_OF, other = other)
+            if (r > or && c > ocCol) raw += MurdokuClue(suspect, MurdokuClueType.SE_OF, other = other)
+            if (r > or && c < ocCol) raw += MurdokuClue(suspect, MurdokuClueType.SW_OF, other = other)
+            if (r < or && c < ocCol) raw += MurdokuClue(suspect, MurdokuClueType.NW_OF, other = other)
             raw += MurdokuClue(suspect, MurdokuClueType.EXACT_ROW_OFFSET, other = other, value = r - or)
             raw += MurdokuClue(suspect, MurdokuClueType.EXACT_COL_OFFSET, other = other, value = c - ocCol)
             if (kotlin.math.abs(r - or) == kotlin.math.abs(c - ocCol)) {
@@ -169,6 +176,10 @@ internal object MurdokuClueGen {
                     raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, other = nearList[i], value = nearList[j])
                 }
             }
+            // Referenz: nearObjectAny mit der VOLLEN Menge ab 3 Typen
+            if (nearList.size >= 3) {
+                raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_OBJECT_TYPE, types = nearList)
+            }
             // sameRoomAsObject (Referenz): Gebiet des Verdaechtigen enthaelt den Typ;
             // alone-Variante nur, wenn sonst niemand (Opfer eingeschlossen) im Gebiet steht.
             // Negation fuer jeden Typ, der auf dem Brett vorkommt, aber NICHT im eigenen Gebiet.
@@ -202,10 +213,15 @@ internal object MurdokuClueGen {
                 val cols = cells.mapTo(mutableSetOf()) { MurdokuGeometry.colOf(it, size) }
                 return rows.size == 1 || cols.size == 1
             }
+            // Raum-Qualifier wie die Referenz: 'same'/'other' tragen bereits eine
+            // Gebiets-Einschraenkung und sind nie eine bloße Linie; nur fuer 'any'
+            // greift der collapsesToLine-Filter (Referenz: keep(room, json)).
             for ((t, count) in typeCount) {
                 for (line in listOf(1, 2, 3)) {
-                    val clue = MurdokuClue(suspect, MurdokuClueType.SAME_LINE_AS_OBJECT, other = t, value = line)
-                    if (!collapsesToLine(clue)) raw += clue
+                    for (qual in listOf(0, 1, 2)) {
+                        val clue = MurdokuClue(suspect, MurdokuClueType.SAME_LINE_AS_OBJECT, other = t, value = line, other2 = qual)
+                        if (qual != 0 || !collapsesToLine(clue)) raw += clue
+                    }
                 }
                 // Negierte Formen (Referenz: not(sameLineAsObject)/not(directionFromObject)) –
                 // NUR bei eindeutiger Instanz (Referenz-Regel gegen „(Z/S)“-Anker) und nur,
@@ -217,7 +233,7 @@ internal object MurdokuClueGen {
                             raw += MurdokuClue(suspect, MurdokuClueType.NOT_SAME_LINE_AS_OBJECT, other = t, value = line)
                         }
                     }
-                    for (dir in 0..3) {
+                    for (dir in 0..7) {
                         val inner = MurdokuClue(suspect, MurdokuClueType.DIRECTION_FROM_OBJECT, other = t, value = dir)
                         if (!collapsesToLine(inner)) {
                             raw += MurdokuClue(suspect, MurdokuClueType.NOT_DIRECTION_FROM_OBJECT, other = t, value = dir)
@@ -227,19 +243,178 @@ internal object MurdokuClueGen {
                 // directionFromObject: EINDEUTIGE Instanz -> „von einem“ (Referenz:
                 // ∃, weil ∃≡∀); mehrere Instanzen -> nur die ∀-Form „von jedem“.
                 val every = count > 1
-                for (dir in 0..3) {
-                    val clue = MurdokuClue(
-                        suspect, MurdokuClueType.DIRECTION_FROM_OBJECT, other = t, value = dir,
-                        value2 = if (every) 1 else 0
-                    )
-                    if (!collapsesToLine(clue)) raw += clue
+                for (dir in 0..7) {
+                    for (qual in listOf(0, 1, 2)) {
+                        val clue = MurdokuClue(
+                            suspect, MurdokuClueType.DIRECTION_FROM_OBJECT, other = t, value = dir,
+                            value2 = if (every) 1 else 0, other2 = qual
+                        )
+                        if (qual != 0 || !collapsesToLine(clue)) raw += clue
+                    }
+                }
+            }
+        }
+
+        // --- Merkmals-Clues (Referenz: directionFromAttr, roomAttribute,
+        // roomCompanion, aloneWith, roomExists) – nur mit Merkmals-Daten. ---
+        if (attributes.size == size + 1) {
+            // usableTrait wie die Referenz: Ein VERDÄCHTIGER muss das Merkmal tragen
+            // (der Spieler sieht die Looks); bei Nicht-Gender-Merkmalen darf das
+            // Opfer es NICHT tragen (dessen Looks sind versteckt).
+            fun usable(attr: Int, value: Int): Boolean {
+                val has = (1..size).any {
+                    it != victimPerson && MurdokuTraits.matches(attributes[it], attr, value)
+                }
+                if (!has) return false
+                return attr == MurdokuTraits.ATTR_GENDER ||
+                    !MurdokuTraits.matches(attributes[victimPerson], attr, value)
+            }
+
+            val othersInRoom = (1..size).filter {
+                it != suspect && it != victimPerson &&
+                    solution.indexOf(it).let { sc -> sc >= 0 && regions[sc] == myRegion }
+            }
+
+            // directionFromAttr (Referenz: attrDirPairs – Gender und Boolesche; das
+            // Opfer zählt als Matcher).
+            val dirPairs = listOf(
+                MurdokuTraits.ATTR_GENDER to MurdokuTraits.GENDER_M,
+                MurdokuTraits.ATTR_GENDER to MurdokuTraits.GENDER_F,
+                MurdokuTraits.ATTR_BEARD to 1,
+                MurdokuTraits.ATTR_GLASSES to 1,
+                MurdokuTraits.ATTR_BALD to 1
+            )
+            for ((attr, value) in dirPairs) {
+                if (!usable(attr, value)) continue
+                val matchers = (1..size)
+                    .filter { it != suspect && MurdokuTraits.matches(attributes[it], attr, value) }
+                if (matchers.isEmpty()) continue
+                for (dir in 0..7) {
+                    fun inDir(p: Int) = solution.indexOf(p).let { pc ->
+                        pc >= 0 && ObjectCluePredicates.inDirection8(dir, pc, cell, size)
+                    }
+                    if (matchers.any { inDir(it) }) {
+                        raw += MurdokuClue(suspect, MurdokuClueType.DIRECTION_FROM_ATTR, other = attr, value = value, value2 = dir, other2 = 0)
+                    }
+                    if (matchers.all { inDir(it) }) {
+                        raw += MurdokuClue(suspect, MurdokuClueType.DIRECTION_FROM_ATTR, other = attr, value = value, value2 = dir, other2 = 1)
+                    }
+                }
+            }
+
+            // roomAttribute (Referenz: attrPairs + Haarfarben der Verdächtigen),
+            // excludeSelf = 1 wie die Referenz („ein ANDERER …").
+            val hairValues = (1..size)
+                .filter { it != victimPerson }
+                .map { MurdokuTraits.hairOf(attributes[it]) }
+                .filter { it != 0 }
+                .distinct()
+            for ((attr, value) in dirPairs + hairValues.map { MurdokuTraits.ATTR_HAIR to it }) {
+                if (!usable(attr, value)) continue
+                for (q in listOf(0, 1, 2)) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.ROOM_ATTRIBUTE, other = attr, value = value, value2 = q, other2 = 1)
+                }
+            }
+
+            // roomCompanion (Referenz): allein mit genau n weiteren VERDÄCHTIGEN,
+            // alle mit dem Merkmal (Opfer zählt nie).
+            if (othersInRoom.isNotEmpty()) {
+                val n = othersInRoom.size
+                val attrs = othersInRoom.map { attributes[it] }
+                val g = MurdokuTraits.valueOf(attrs[0], MurdokuTraits.ATTR_GENDER)
+                if (attrs.all { MurdokuTraits.valueOf(it, MurdokuTraits.ATTR_GENDER) == g }) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.ROOM_COMPANION, other = MurdokuTraits.ATTR_GENDER, value = g, value2 = n)
+                }
+                if (attrs.all { MurdokuTraits.hasBeard(it) }) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.ROOM_COMPANION, other = MurdokuTraits.ATTR_BEARD, value = 1, value2 = n)
+                }
+                if (attrs.all { MurdokuTraits.hasGlasses(it) }) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.ROOM_COMPANION, other = MurdokuTraits.ATTR_GLASSES, value = 1, value2 = n)
+                }
+                if (attrs.all { MurdokuTraits.isBald(it) }) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.ROOM_COMPANION, other = MurdokuTraits.ATTR_BALD, value = 1, value2 = n)
+                }
+                val h = MurdokuTraits.hairOf(attrs[0])
+                if (h != 0 && attrs.all { MurdokuTraits.hairOf(it) == h }) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.ROOM_COMPANION, other = MurdokuTraits.ATTR_HAIR, value = h, value2 = n)
+                }
+            }
+
+            // aloneWith (Referenz): Opfer NICHT im Raum, >= 2 Raum-Genossen –
+            // namentliche Person + Extras, die alle das Merkmal tragen; optional
+            // eine der Extras in einer der 4 kardinalen Richtungen.
+            if (regions[victimCell] != myRegion && othersInRoom.size >= 2) {
+                for (named in othersInRoom) {
+                    val extras = othersInRoom - named
+                    if (extras.isEmpty()) continue
+                    val eAttrs = extras.map { attributes[it] }
+                    fun emitAloneWith(attr: Int, value: Int) {
+                        raw += MurdokuClue(suspect, MurdokuClueType.ALONE_WITH, other = named, other2 = attr, value = value, value2 = extras.size, value3 = 0)
+                        for (dir in 0..3) {
+                            val anyDir = extras.any { e ->
+                                solution.indexOf(e).let { ec -> ec >= 0 && ObjectCluePredicates.inDirection8(dir, cell, ec, size) }
+                            }
+                            if (anyDir) {
+                                raw += MurdokuClue(suspect, MurdokuClueType.ALONE_WITH, other = named, other2 = attr, value = value, value2 = extras.size, value3 = dir + 1)
+                            }
+                        }
+                    }
+                    val eg = MurdokuTraits.valueOf(eAttrs[0], MurdokuTraits.ATTR_GENDER)
+                    if (eAttrs.all { MurdokuTraits.valueOf(it, MurdokuTraits.ATTR_GENDER) == eg } && usable(MurdokuTraits.ATTR_GENDER, eg)) {
+                        emitAloneWith(MurdokuTraits.ATTR_GENDER, eg)
+                    }
+                    if (eAttrs.all { MurdokuTraits.hasBeard(it) } && usable(MurdokuTraits.ATTR_BEARD, 1)) emitAloneWith(MurdokuTraits.ATTR_BEARD, 1)
+                    if (eAttrs.all { MurdokuTraits.hasGlasses(it) } && usable(MurdokuTraits.ATTR_GLASSES, 1)) emitAloneWith(MurdokuTraits.ATTR_GLASSES, 1)
+                    if (eAttrs.all { MurdokuTraits.isBald(it) } && usable(MurdokuTraits.ATTR_BALD, 1)) emitAloneWith(MurdokuTraits.ATTR_BALD, 1)
+                    val eh = MurdokuTraits.hairOf(eAttrs[0])
+                    if (eh != 0 && eAttrs.all { MurdokuTraits.hairOf(it) == eh } && usable(MurdokuTraits.ATTR_HAIR, eh)) {
+                        emitAloneWith(MurdokuTraits.ATTR_HAIR, eh)
+                    }
+                }
+            }
+
+            // roomExists (Referenz): im Gebiet stand jemand (egal / namentlich / mit
+            // Merkmal) auf/neben einem Objekt oder in einer Ecke/am Rand.
+            for (other in othersInRoom) {
+                val oc2 = solution.indexOf(other)
+                if (oc2 < 0) continue
+                val onType = objects[oc2]
+                val nearTypes2 = sortedSetOf<Int>()
+                for (nb in MurdokuGeometry.neighbors(oc2, size)) {
+                    val t = objects[nb]
+                    if (t != 0 && t != onType && regions[nb] == regions[oc2]) nearTypes2.add(t)
+                }
+                val places = mutableListOf<Pair<Int, Int>>() // (Relation, Objekttyp)
+                if (onType != 0 && MurdokuObject.entries[onType - 1].walkable) places.add(0 to onType)
+                for (t in nearTypes2) places.add(1 to t)
+                if (MurdokuGeometry.isCorner(oc2, size)) places.add(2 to 0)
+                if (MurdokuGeometry.isEdge(oc2, size)) places.add(3 to 0)
+                if (places.isEmpty()) continue
+                val attrOf = attributes[other]
+                val whos = mutableListOf<Triple<Int, Int, Int>>() // (Person, Merkmal, Wert)
+                whos.add(Triple(0, 0, 0)) // irgendjemand
+                whos.add(Triple(0, MurdokuTraits.ATTR_GENDER, MurdokuTraits.valueOf(attrOf, MurdokuTraits.ATTR_GENDER)))
+                if (MurdokuTraits.hasBeard(attrOf)) whos.add(Triple(0, MurdokuTraits.ATTR_BEARD, 1))
+                if (MurdokuTraits.hasGlasses(attrOf)) whos.add(Triple(0, MurdokuTraits.ATTR_GLASSES, 1))
+                if (MurdokuTraits.isBald(attrOf)) whos.add(Triple(0, MurdokuTraits.ATTR_BALD, 1))
+                val oh = MurdokuTraits.hairOf(attrOf)
+                if (oh != 0) whos.add(Triple(0, MurdokuTraits.ATTR_HAIR, oh))
+                whos.add(Triple(other, 0, 0)) // die namentliche Person
+                for ((whoPerson, attr, value) in whos) {
+                    for ((relation, objType) in places) {
+                        raw += MurdokuClue(
+                            suspect, MurdokuClueType.ROOM_EXISTS,
+                            other = whoPerson, other2 = attr, value = value,
+                            value2 = relation, value3 = objType
+                        )
+                    }
                 }
             }
         }
 
         // Nur Clues behalten, die in der Lösung tatsächlich wahr sind.
         return raw.filter {
-            MurdokuClueEval.holds(it, solution, size, regions, victimCell, objects)
+            MurdokuClueEval.holds(it, solution, size, regions, victimCell, objects, attributes = attributes)
         }.let { valid ->
             // ANY_OF-Verknüpfung zweier gültiger Clues (für sehr schwere Level)
             if (valid.size >= 2) {
@@ -264,14 +439,17 @@ internal object MurdokuClueGen {
      * für sich allein verständliche Clue-Typen – keine Richtungs-Offsets, keine
      * Diagonalen, keine Gebiets-Zählungen, keine ANY_OF-Verknüpfungen.
      * Objektseitig wie die Referenz: onObject, uniqueOnObject, nearObject und
-     * deren Negationen – uniqueNearObject (ALONE_NEXT_TO_OBJECT_TYPE) fehlt dort
-     * bewusst in der Easy-Menge.
+     * deren Negationen. Die Referenz hat zusaetzlich uniqueNearWindow/
+     * uniqueNearDoor/inside/outside im Easy-Satz – diese Brett-Features fehlen in
+     * unserem Modell, ALONE_NEXT_TO_OBJECT_TYPE (uniqueNearObject) kompensiert
+     * sie in der Easy-Palette.
      */
     val EASY_ALLOWED_TYPES: Set<MurdokuClueType> =
         (ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES - MurdokuClueType.NEXT_TO_SAME_OBJECT_AS) + setOf(
             MurdokuClueType.ON_OBJECT, MurdokuClueType.ALONE_ON_OBJECT,
             MurdokuClueType.NOT_ON_OBJECT,
             MurdokuClueType.NEXT_TO_OBJECT_TYPE,
+            MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE,
             MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE
         )
 

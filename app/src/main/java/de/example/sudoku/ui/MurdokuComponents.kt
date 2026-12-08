@@ -39,6 +39,8 @@ internal fun SuspectCard(
     isSelected: Boolean,
     isPlaced: Boolean,
     clueTexts: List<String>,
+    /** Merkmals-Kurztexte (Referenz: sichtbare Looks), leer = keine Anzeige. */
+    traits: List<String> = emptyList(),
     onClick: () -> Unit
 ) {
     // Original-Stil (murdoku.com): runder Buchstaben-Avatar links,
@@ -90,6 +92,13 @@ internal fun SuspectCard(
                             color = Color(0xFF777770)
                         )
                     }
+                }
+                if (traits.isNotEmpty()) {
+                    Text(
+                        traits.joinToString(" · "),
+                        fontSize = 11.sp,
+                        color = Color(0xFF8A8A83)
+                    )
                 }
                 clueTexts.forEach { text ->
                     Text(text, fontSize = 13.sp, color = Color(0xFF444442))

@@ -350,6 +350,25 @@ class MurdokuGeneratorTest {
     }
 
     @Test
+    fun `keine Opfer-relative Clues und Merkmale sind gesetzt`() {
+        // Referenz: Es gibt KEINE opfer-relativen Clue-Arten (das Opfer ist eine
+        // sichtbare feste Groesse). Die Praedikate bleiben fuer gebuendelte
+        // Alt-Level im Modell, generiert werden sie nie. Zusaetzlich traegt jede
+        // Person Merkmale (Referenz: attributes) – Grundlage der Trait-Clues.
+        val banned = setOf(
+            MurdokuClueType.NEXT_TO_VICTIM,
+            MurdokuClueType.NOT_NEXT_TO_VICTIM,
+            MurdokuClueType.NOT_AREA_OF_VICTIM
+        )
+        for ((size, difficulty) in listOf(6 to Difficulty.MEDIUM, 7 to Difficulty.HARD)) {
+            val level = MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = 404L + size, budgetMs = 12_000)
+            val offenders = level.clues.filter { it.type in banned }
+            assertTrue("verbotene Opfer-Clues in $difficulty: $offenders", offenders.isEmpty())
+            assertEquals("Merkmale pro Person fehlen", size, level.attributes.size)
+        }
+    }
+
+    @Test
     fun `onProgress meldet Versuche und Phasen mit fraction zwischen 0 und 1`() {
         val events = mutableListOf<GenerationProgress>()
         MurdokuGenerator.generate(
