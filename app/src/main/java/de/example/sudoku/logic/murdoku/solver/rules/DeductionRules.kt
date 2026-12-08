@@ -117,7 +117,7 @@ internal object ClueEliminationRule : DeductionRule {
     }
 }
 
-/** Gemeinsame Basisklasse für „Hidden Single“-Regeln in Zeile/Spalte/Gebiet. */
+/** Gemeinsame Basisklasse für „Hidden Single“-Regeln in Zeile/Spalte. */
 internal abstract class HiddenUnitRule(
     override val difficultyWeight: Int
 ) : DeductionRule {
@@ -170,14 +170,6 @@ internal object HiddenColRule : HiddenUnitRule(difficultyWeight = 2) {
     override val description = "Alle Kandidaten einer Person liegen in derselben Spalte."
     override fun unitOf(cell: Int, state: DeductionState) = MurdokuGeometry.colOf(cell, state.size)
     override fun unitName(unit: Int) = "Spalte $unit"
-}
-
-/** Hidden Single in einem Gebiet. */
-internal object HiddenAreaRule : HiddenUnitRule(difficultyWeight = 2) {
-    override val id = "hidden_area"
-    override val description = "Alle Kandidaten einer Person liegen in demselben Gebiet."
-    override fun unitOf(cell: Int, state: DeductionState) = state.regions[cell]
-    override fun unitName(unit: Int) = "Gebiet $unit"
 }
 
 /**

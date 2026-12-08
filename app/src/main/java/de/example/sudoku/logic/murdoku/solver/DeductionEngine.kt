@@ -4,7 +4,6 @@ import de.example.sudoku.logic.murdoku.rules.CandidateSets
 import de.example.sudoku.logic.murdoku.solver.rules.ClueEliminationRule
 import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
 import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
-import de.example.sudoku.logic.murdoku.solver.rules.HiddenAreaRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenColRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenRowRule
 import de.example.sudoku.logic.murdoku.solver.rules.NakedPairRule
@@ -98,7 +97,6 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             ClueEliminationRule,
             HiddenRowRule,
             HiddenColRule,
-            HiddenAreaRule,
             PointingRule,
             NakedPairRule,
             SubsetRule,

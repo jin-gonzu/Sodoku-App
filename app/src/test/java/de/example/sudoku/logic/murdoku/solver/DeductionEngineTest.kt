@@ -102,6 +102,35 @@ class DeductionEngineTest {
     }
 
     @Test
+    fun `Gebiete sind keine Latin-Square-Einheit - p dort kandidiert schließt q nicht aus`() {
+        // Gegenbeispiel aus Issue #44: Alle Kandidaten von p1 liegen in Gebiet 1,
+        // p2 hat dort ebenfalls einen Kandidaten (Zelle 23, andere Zeile/Spalte als
+        // alle p1-Kandidaten). Eine gültige Lösung platziert p1 und p2 BEIDE im
+        // Gebiet (z. B. p1@16, p2@23). Die frühere HiddenAreaRule eliminierte 23
+        // für p2 trotzdem – unsound, weil sie Gebiete wie Zeilen/Spalten behandelte
+        // (genau eine Person pro Einheit). Gebiete dürfen mehrere Personen enthalten.
+        val regions = IntArray(25) { 0 }.also { it[16] = 1; it[17] = 1; it[23] = 1 }
+        val marks = List(25) { 0 }.toMutableList()
+        for (cell in 0 until 25) {
+            if (cell != 16 && cell != 17) marks[cell] = marks[cell] or 0b0001 // p1 nur auf 16/17
+            if (cell != 23 && cell != 5) marks[cell] = marks[cell] or 0b0010 // p2 nur auf 23/5
+        }
+        val s = engine.initialState(
+            size, regions, victimCell, IntArray(25), emptyList(),
+            IntArray(25), emptySet(), IntArray(25), marks
+        )
+        assertEquals(setOf(16, 17), s.candidates[1].toSet())
+        assertEquals(setOf(23, 5), s.candidates[2].toSet())
+        // keine verbleibende Regel darf p2 auf Zelle 23 eliminieren
+        for (rule in engine.rules) {
+            val step = rule.findStep(s, 0) ?: continue
+            if (step.kind == DeductionKind.ELIMINATE && step.affectedPerson == 2) {
+                assertTrue("unsounde Eliminierung durch ${rule.id}", 23 !in step.eliminatedCells)
+            }
+        }
+    }
+
+    @Test
     fun `CulpritIdentified - genau eine Person kann im Opfer-Gebiet stehen`() {
         // p4 steht platziert im Gebiet des Opfers (Zelle 16, Gebiet 1), Opfer auf 23.
         // Regel direkt geprüft (im Engine-Verlauf feuern ggf. zuerst andere Regeln).
