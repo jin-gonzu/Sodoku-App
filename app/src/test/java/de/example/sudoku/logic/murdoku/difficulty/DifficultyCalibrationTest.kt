@@ -23,6 +23,7 @@ class DifficultyCalibrationTest {
             size = level.size,
             regions = level.regions.toIntArray(),
             victimCell = level.victimCell,
+            victimPerson = level.victimPerson,
             givens = IntArray(level.size * level.size),
             clues = level.clues,
             objects = level.objects.toIntArray(),

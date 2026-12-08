@@ -64,7 +64,7 @@ internal object HumanSolver {
         val result = when {
             steps.any { it.kind == DeductionKind.CONTRADICTION } -> HumanSolveResult.CONTRADICTORY
             state.values.count { it != 0 } == size &&
-                MurdokuRules.culprit(state.values, size, state.regions, state.victimCell) >= 0 ->
+                MurdokuRules.culprit(state.values, size, state.regions, state.victimCell, state.victimPerson) >= 0 ->
                 HumanSolveResult.FULLY_SOLVABLE
             steps.isEmpty() -> HumanSolveResult.NOT_SOLVABLE
             else -> HumanSolveResult.PARTIALLY_SOLVABLE

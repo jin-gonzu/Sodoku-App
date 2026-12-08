@@ -31,12 +31,17 @@ internal object MurdokuRules {
     /**
      * Täterermittlung: die einzige Person außer dem Opfer, die im Gebiet des Opfers steht.
      * Liefert -1, solange das nicht eindeutig feststeht (z. B. bei Teilbelegung).
+     * Das Opfer wird über seine Person-ID ausgeschlossen ([victimPerson], z. B. aus dem
+     * Level, Issue #28); ist sie unbekannt (0), fällt die Prüfung auf die Person auf der
+     * Opfer-Zelle zurück (Spielkontext: das Opfer wird vom Spieler auf [victimCell]
+     * platziert) und verhält sich exakt wie der frühere Zell-Ausschluss.
      */
-    fun culprit(values: IntArray, size: Int, regions: IntArray, victimCell: Int): Int {
+    fun culprit(values: IntArray, size: Int, regions: IntArray, victimCell: Int, victimPerson: Int = 0): Int {
         if (size <= 0 || victimCell !in 0 until size * size) return -1
         val victimRegion = regions[victimCell]
+        val vp = if (victimPerson in 1..size) victimPerson else values[victimCell]
         val others = (0 until size * size).filter {
-            it != victimCell && values[it] != 0 && regions[it] == victimRegion
+            values[it] != 0 && values[it] != vp && regions[it] == victimRegion
         }
         return if (others.size == 1) values[others[0]] else -1
     }

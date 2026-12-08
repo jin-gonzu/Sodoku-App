@@ -20,11 +20,13 @@ class MurdokuGeneratorTest {
     private fun assertUnique(level: GeneratedMurdokuLevel) {
         val size = level.size
         val regions = level.regions.toIntArray()
+        // wie im LevelValidator (Issue #28): Opfer auf victimCell fixieren
+        val givens = IntArray(size * size).also { it[level.victimCell] = level.victimPerson }
         val solver = MurdokuSolver(
             size = size,
             regions = regions,
             victimCell = level.victimCell,
-            givens = IntArray(size * size),
+            givens = givens,
             clues = level.clues,
             objects = level.objects.toIntArray(),
             walkable = walkableCellsOf(level.objects).toSet()
@@ -39,7 +41,7 @@ class MurdokuGeneratorTest {
         )
         assertTrue(
             "Täter muss eindeutig feststehen",
-            MurdokuRules.culprit(solutions[0], size, regions, level.victimCell) >= 0
+            MurdokuRules.culprit(solutions[0], size, regions, level.victimCell, level.victimPerson) >= 0
         )
     }
 

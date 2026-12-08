@@ -57,4 +57,32 @@ class LevelValidatorTest {
         assertEquals(ValidationResult.ABORTED, result)
         assertFalse(result == ValidationResult.UNIQUE)
     }
+
+    @Test
+    fun `Opfer-Fixierung erkennt Schein-Mehrdeutigkeit als UNIQUE`() {
+        // p1..p3 per Achsen-Clues gepinnt, p4 aufs Opfer-Gebiet (Zellen 16/23)
+        // beschränkt, Opfer (p5) ohne Clue. Ohne Fixierung gibt es zwei Lösungen
+        // (Opfer-Tausch innerhalb des Gebiets: p4@16/p5@23 und p4@23/p5@16),
+        // obwohl das Level spiellogisch eindeutig ist – mit fixiertem Opfer
+        // bleibt nur die intendierte Lösung.
+        val clues = listOf(
+            MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0),
+            MurdokuClue(1, MurdokuClueType.IN_COL, value = 0),
+            MurdokuClue(2, MurdokuClueType.IN_ROW, value = 1),
+            MurdokuClue(2, MurdokuClueType.IN_COL, value = 2),
+            MurdokuClue(3, MurdokuClueType.IN_ROW, value = 2),
+            MurdokuClue(3, MurdokuClueType.IN_COL, value = 4),
+            MurdokuClue(4, MurdokuClueType.NOT_IN_AREA, other = 0)
+        )
+        assertEquals(
+            "ohne Fixierung ist das CSP eine Obermenge mit zwei Lösungen",
+            ValidationResult.MULTIPLE,
+            LevelValidator.validate(size, regions, victimCell, IntArray(25), clues)
+        )
+        assertEquals(
+            "mit fixiertem Opfer ist das Level eindeutig",
+            ValidationResult.UNIQUE,
+            LevelValidator.validate(size, regions, victimCell, IntArray(25), clues, victimPerson = 5)
+        )
+    }
 }

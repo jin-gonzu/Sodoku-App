@@ -55,6 +55,18 @@ class MurdokuRulesTest {
     }
 
     @Test
+    fun `culprit schließt das Opfer über die Person aus, nicht über die Zelle`() {
+        // Opfer (p5) steht NICHT auf victimCell (Solver-/Generator-Kontext möglich):
+        // Zell-Logik (Fallback, Opfer-Person unbekannt) zählt das Opfer als Täter,
+        // personen-basierte Prüfung schließt es aus und findet den echten Täter p4.
+        val size = 5
+        val regions = IntArray(25) { 0 }.also { it[16] = 1; it[23] = 1 }
+        val values = IntArray(25).also { it[16] = 5; it[23] = 4 }
+        assertEquals(5, MurdokuRules.culprit(values, size, regions, 23))
+        assertEquals(4, MurdokuRules.culprit(values, size, regions, 23, victimPerson = 5))
+    }
+
+    @Test
     fun `culprit ist -1 wenn nicht eindeutig`() {
         val size = 5
         val regions = IntArray(25) { 0 }.also { it[16] = 1; it[23] = 1 }

@@ -126,7 +126,7 @@ data class MurdokuState(
      * Belegung angezeigt, damit die Lösung nicht vorzeitig verraten wird.
      */
     val culprit: Int by lazy(LazyThreadSafetyMode.NONE) {
-        MurdokuRules.culprit(values.toIntArray(), size, regions.toIntArray(), victimCell)
+        MurdokuRules.culprit(values.toIntArray(), size, regions.toIntArray(), victimCell, victimPerson)
     }
 
     /**

@@ -23,6 +23,7 @@ class MurdokuGeneratorQualityTest {
             size = level.size,
             regions = level.regions.toIntArray(),
             victimCell = level.victimCell,
+            victimPerson = level.victimPerson,
             givens = IntArray(level.size * level.size),
             clues = level.clues,
             objects = level.objects.toIntArray(),
@@ -35,7 +36,7 @@ class MurdokuGeneratorQualityTest {
             val level = MurdokuGenerator.generate(size = 5, difficulty = difficulty, seed = 4242L, budgetMs = 8_000)
             val validation = LevelValidator.validate(
                 level.size, level.regions.toIntArray(), level.victimCell,
-                level.objects.toIntArray(), level.clues
+                level.objects.toIntArray(), level.clues, victimPerson = level.victimPerson
             )
             assertEquals("Level muss eindeutig sein ($difficulty)", ValidationResult.UNIQUE, validation)
             assertEquals(

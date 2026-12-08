@@ -306,18 +306,18 @@ internal object MurdokuGenerator {
             size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all, deadlineMs
         ) ?: return AttemptOutcome.Rejected(
             AttemptRejectReason.NOT_HUMAN_SOLVABLE,
-            validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues),
+            validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues, victimPerson = victimPerson),
             humanResult = humanOutcome(size, regions, victimCell, victimPerson, objects, pruned.clues, deadlineMs).result
         )
         report(GenerationPhase.VERIFY)
 
         // finale Validierung mit vollem Node-Limit – harte Anforderung (§16.1)
-        val finalValidation = LevelValidator.validate(size, regions, victimCell, objects, finalClues)
+        val finalValidation = LevelValidator.validate(size, regions, victimCell, objects, finalClues, victimPerson = victimPerson)
         if (finalValidation != ValidationResult.UNIQUE) {
             return AttemptOutcome.Rejected(AttemptRejectReason.NOT_UNIQUE, validation = finalValidation)
         }
 
-        val culprit = MurdokuRules.culprit(solution, size, regions, victimCell)
+        val culprit = MurdokuRules.culprit(solution, size, regions, victimCell, victimPerson)
         if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
 
         val human = humanOutcome(size, regions, victimCell, victimPerson, objects, finalClues, deadlineMs)
@@ -487,7 +487,7 @@ internal object MurdokuGenerator {
         rng: MurdokuRng,
         deadlineMs: Long
     ): PruneOutcome {
-        val initial = LevelValidator.validate(size, regions, victimCell, objects, clues)
+        val initial = LevelValidator.validate(size, regions, victimCell, objects, clues, victimPerson = victimPerson)
         if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(AttemptRejectReason.NOT_UNIQUE, initial)
         // Entfernungs-Reihenfolge: Rang höher = wird zuerst entfernt.
         // Duplikate (gleicher Hinweis-Text bei mehreren Personen) kommen ganz nach vorn,
@@ -510,7 +510,7 @@ internal object MurdokuGenerator {
             val remainingForSuspect = current.count { it.suspect == clue.suspect }
             if (remainingForSuspect <= 2) continue
             val candidate = current - clue
-            if (isUnique(size, regions, victimCell, objects, candidate)) {
+            if (isUnique(size, regions, victimCell, victimPerson, objects, candidate)) {
                 current = candidate
                 removed += clue
                 // Lösbarkeits-Checkpoint (harte Anforderung §16.2): alle 25 Entfernungen
@@ -568,7 +568,7 @@ internal object MurdokuGenerator {
             if (System.currentTimeMillis() > deadlineMs) return false
             // Jeder Verdächtige behält mindestens einen Clue.
             if (current.count { it.suspect == clue.suspect } <= 1) return false
-            return isUnique(size, regions, victimCell, objects, current - clue)
+            return isUnique(size, regions, victimCell, victimPerson, objects, current - clue)
         }
         fun remove(clue: MurdokuClue) { current = current - clue }
         // a) doppelte Clues auflösen: erst entfernen; zerstört das die Eindeutigkeit, durch
@@ -588,7 +588,7 @@ internal object MurdokuGenerator {
                     c.suspect == clue.suspect &&
                         clueSignature(c) != dup.key &&
                         current.none { clueSignature(it) == clueSignature(c) } &&
-                        isUnique(size, regions, victimCell, objects, (current - clue) + c)
+                        isUnique(size, regions, victimCell, victimPerson, objects, (current - clue) + c)
                 }
                 if (replacement != null) {
                     remove(clue)
@@ -646,9 +646,10 @@ internal object MurdokuGenerator {
         size: Int,
         regions: IntArray,
         victimCell: Int,
+        victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>
-    ): Boolean = LevelValidator.isUnique(size, regions, victimCell, objects, clues)
+    ): Boolean = LevelValidator.isUnique(size, regions, victimCell, objects, clues, victimPerson)
 
     class GenerationException(message: String) : Exception(message)
 }
