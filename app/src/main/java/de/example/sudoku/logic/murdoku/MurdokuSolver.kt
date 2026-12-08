@@ -68,7 +68,13 @@ internal class MurdokuSolver(
         }
     }
 
-    /** Absolute, personenbezogene Clues filtern die Domäne vor. */
+    /**
+     * Basis-Domäne pro Person (1..size): strukturell mögliche Zellen, geschnitten mit
+     * den Kandidatenmengen ([MurdokuClueEval.candidateCells]) JESES Clues der Person.
+     * Issue #58: Die eigene absolute-Clue-Vorfilterung (duplizierte Semantik) ist
+     * entfallen – absolute Clues filtern statisch über ihr Prädikat, relationale
+     * bleiben offen, bis die Bezugsperson steht (dann greft das Forward-Checking).
+     */
     private fun computeBaseDomain(p: Int): IntArray {
         val myClues = clues.filter { it.suspect == p }
         val cells = mutableListOf<Int>()
@@ -78,64 +84,16 @@ internal class MurdokuSolver(
             if (g != 0 && g != p) continue
             if (personGivenRow[p] >= 0 && cell / size != personGivenRow[p]) continue
             if (personGivenCol[p] >= 0 && cell % size != personGivenCol[p]) continue
-            if (!absoluteClueAllows(myClues, cell)) continue
             cells.add(cell)
         }
-        return cells.toIntArray()
-    }
-
-    private fun absoluteClueAllows(myClues: List<MurdokuClue>, cell: Int): Boolean {
-        val r = MurdokuGeometry.rowOf(cell, size)
-        val c = MurdokuGeometry.colOf(cell, size)
-        // Bewegliches Opfer: opfer-relative Clues hängen an der aktuellen Opferzelle
-        // und werden bei der Belegung geprüft – nicht vorbefiltert (Issue #57).
-        val movableVictim = victimPerson in 1..size
+        var allowed = cells.toIntArray()
         for (clue in myClues) {
-            when (clue.type) {
-                MurdokuClueType.IN_ROW -> if (r != clue.value) return false
-                MurdokuClueType.IN_COL -> if (c != clue.value) return false
-                MurdokuClueType.TOP_ROW -> if (r != 0) return false
-                MurdokuClueType.BOTTOM_ROW -> if (r != size - 1) return false
-                MurdokuClueType.FIRST_COL -> if (c != 0) return false
-                MurdokuClueType.LAST_COL -> if (c != size - 1) return false
-                MurdokuClueType.IN_AREA -> if (regions[cell] != clue.other) return false
-                MurdokuClueType.NOT_IN_AREA -> if (regions[cell] == clue.other) return false
-                MurdokuClueType.NOT_AREA_OF_VICTIM ->
-                    if (!movableVictim && regions[cell] == regions[victimCell]) return false
-                MurdokuClueType.NOT_IN_ROW_OF_VICTIM ->
-                    if (!movableVictim && r == MurdokuGeometry.rowOf(victimCell, size)) return false
-                MurdokuClueType.NOT_IN_COL_OF_VICTIM ->
-                    if (!movableVictim && c == MurdokuGeometry.colOf(victimCell, size)) return false
-                MurdokuClueType.NEXT_TO_VICTIM ->
-                    if (!movableVictim && !MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
-                MurdokuClueType.NOT_NEXT_TO_VICTIM ->
-                    if (!movableVictim && MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
-                MurdokuClueType.NEXT_TO_OBJECT -> {
-                    // Typ-Semantik wie angezeigt („neben einem <Objektname>“): jedes
-                    // gleichartige Objekt zählt, nicht nur die im Clue referenzierte Zelle.
-                    val type = objects[clue.other]
-                    if (MurdokuGeometry.neighbors(cell, size).none { nb ->
-                            objects[nb] != 0 && objects[nb] == type && regions[nb] == regions[cell]
-                        }) return false
-                }
-                MurdokuClueType.ON_OBJECT -> if (objects[cell] != clue.other) return false
-                MurdokuClueType.NOT_ON_OBJECT -> if (objects[cell] == clue.other) return false
-                MurdokuClueType.ALONE_ON_OBJECT -> if (objects[cell] != clue.other) return false
-                MurdokuClueType.NEXT_TO_OBJECT_AT ->
-                    if (!MurdokuGeometry.beside(cell, clue.other, size, regions)) return false
-                MurdokuClueType.NEXT_TO_EVERY_OBJECT -> {
-                    // Schnittmenge: Zelle muss neben JEDER Instanz des Typs liegen.
-                    val anyInstance = (0 until size * size).any { objects[it] == clue.other }
-                    if (anyInstance && (0 until size * size).any {
-                            objects[it] == clue.other && !MurdokuGeometry.beside(cell, it, size, regions)
-                        }) return false
-                }
-                MurdokuClueType.CORNER -> if (!MurdokuGeometry.isCorner(cell, size)) return false
-                MurdokuClueType.EDGE -> if (!MurdokuGeometry.isEdge(cell, size)) return false
-                else -> {} // relationale Clues und Mengen werden bei Belegung geprüft
-            }
+            val candidates = MurdokuClueEval.candidateCells(
+                clue, values, size, regions, victimCell, objects, personCell, victimPerson
+            )
+            allowed = allowed.filter { it in candidates }.toIntArray()
         }
-        return true
+        return allowed
     }
 
     /** Findet bis zu [limit] Lösungen. Bricht nach [nodeLimit] Knoten ab ([aborted]). */
