@@ -341,6 +341,16 @@ object MurdokuLevelJson {
             i++
         }
         if (charNames.size < size) throw LevelFormatException("Weniger Charaktere (${charNames.size}) als Grid-Größe ($size)")
+        // Mehr Charaktere als die Grid-Größe: überzählige verwerfen (Issue #50).
+        // Die Grid-Personen sind die ersten size Einträge; die Quotes der übrigen
+        // gehören nicht zum Rätsel (z. B. das Opfer). Als Clues würden sie nie
+        // erfüllbare Verdächtige (suspect > size) erzeugen und das Level still
+        // unabschließbar machen – holds() liefert für nicht existierende
+        // Verdächtige immer false.
+        if (charNames.size > size) {
+            charNames.subList(size, charNames.size).clear()
+            clueTexts.subList(size, clueTexts.size).clear()
+        }
 
         // --- player hints → Lösungsschritte ---
         val solutionHints = mutableListOf<String>()

@@ -126,7 +126,11 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     clues = if (structuredClues.isNotEmpty()) {
         structuredClues
     } else {
+        // Issue #50: Clues für Verdächtige außerhalb 1..size verwerfen – sie sind
+        // nie erfüllbar (holds() liefert false) und machen das Level still
+        // unabschließbar.
         MurdokuClueParser.parseAll(clueTexts, roomNames = roomNames, personNames = personNames)
+            .filter { it.suspect in 1..size }
     },
     marks = List(size * size) { 0 },
     notes = List(size * size) { 0 },

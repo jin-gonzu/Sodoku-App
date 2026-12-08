@@ -325,4 +325,28 @@ class MurdokuLevelsTest {
             level.copy(regions = emptyList()).toState()
         }
     }
+
+    @Test
+    fun `Mehr Charaktere als Grid-Groesse werden auf die Grid-Personen reduziert (Issue 50)`() {
+        // Die JSON führt 9 Charaktere (u. a. das Opfer mit Quote „The Victim. She
+        // was alone“), das Grid nutzt Personen 1..6. Ohne Reduktion erzeugte der
+        // Quote des 9. Charakters Clues für Person 9 – nie erfüllbar (holds()
+        // liefert für nicht existierende Verdächtige false), damit war das Level
+        // still nicht abschließbar.
+        assertEquals(6, level.size)
+        assertEquals("überzählige Charaktere verwerfen (die ersten size bleiben)", 6, level.personNames.size)
+        assertEquals(6, level.clueTexts.size)
+        assertEquals(listOf("Alexander", "Bella", "Carol", "Dalia", "Evangeline", "Viraj"), level.personNames)
+        val state = level.toState()
+        assertTrue("keine Clues für Geister-Verdächtige", state.clues.all { it.suspect in 1..level.size })
+    }
+
+    @Test
+    fun `toState verwirft Clues mit Geister-suspect ausserhalb des Grids (Issue 50)`() {
+        // Defense in Depth: auch ein Level mit mehr clueTexts als size darf nie
+        // Geister-Verdächtige in die Spiellogik lassen.
+        val padded = level.copy(clueTexts = level.clueTexts + "I was beside the box.")
+        val state = padded.toState()
+        assertTrue(state.clues.all { it.suspect in 1..level.size })
+    }
 }
