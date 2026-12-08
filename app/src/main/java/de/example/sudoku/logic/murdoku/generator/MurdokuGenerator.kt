@@ -1,8 +1,11 @@
 package de.example.sudoku.logic.murdoku.generator
 
+import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.logic.murdoku.MurdokuSolver
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyAnalyzer
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
+import de.example.sudoku.logic.murdoku.rules.CandidateSets
 import de.example.sudoku.logic.murdoku.rules.ClueFamilies
 import de.example.sudoku.logic.murdoku.solver.HumanSolveOutcome
 import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
@@ -22,12 +25,16 @@ import de.example.sudoku.model.walkableCellsOf
  *
  *  1. Gebiete partitionieren und eine gültige Lösung platzieren (genau ein
  *     Verdächtiger im Opfer-Gebiet ⇒ eindeutiger Täter), siehe [MurdokuBoardGen].
- *  2. Pro Verdächtigem einen wahren Clue wählen (Schwierigkeit steuert die
- *     erlaubten Clue-Typen), siehe [MurdokuClueGen].
- *  3. Verifizieren: Der Constraint Solver ([LevelValidator]) muss genau eine Lösung
- *     finden und der Täter muss eindeutig sein; danach werden redundante Clues entfernt
- *     (Pruning), solange die Eindeutigkeit erhalten bleibt. Anschließend stellt der
- *     Human Solver ([HumanSolver]) die vollständige logische Lösbarkeit sicher.
+ *  2. Clues konstruktiv auswählen (Issue #59): Pro Verdächtigem genau ein Start-Clue
+ *     (meist restriktiv, mit ~1/3 bewusst breit), dann AND-Zuspitzung am jeweils
+ *     offensten Verdächtigen (Kandidatenzahl als Billig-Metric, ohne Solver-Aufruf),
+ *     bis jede Person-Domain auf eine Zelle geschrumpft ist. Harte Clue-Regeln
+ *     (keine Duplikate, max. 1 Pin pro Person, max. 1 Line-Clue pro Level,
+ *     Family-Caps) gelten per Konstruktion – kein Pruning, keine Reparatur.
+ *  3. Verifizieren EINMAL am Ende (checkLevel-Äquivalent): Der Constraint Solver
+ *     ([LevelValidator]) muss genau eine Lösung finden, der Human Solver
+ *     ([HumanSolver]) vollständige logische Lösbarkeit; danach wird das Level
+ *     nicht mehr verändert (assertShippable-Disziplin).
  *
  *  Best-of-N (inspiriert vom Referenzprojekt murdoku): Es werden mehrere Versuche
  *  mit abgeleiteten Seeds gestartet; nicht das erste, sondern das BESTE Level gewinnt.
@@ -62,13 +69,17 @@ private sealed interface AttemptOutcome {
     ) : AttemptOutcome
 }
 
-/** Ergebnis der Human-Solvable-Reparatur: finales Clue-Set + der zugehörige Human-Solve-Lauf (Issue #31). */
-private class RepairedClues(val clues: List<MurdokuClue>, val outcome: HumanSolveOutcome)
-
-/** Ergebnis des Pruning: Ok mit entfernter Reihenfolge (für die Human-Solvable-Reparatur) oder Failed. */
-private sealed interface PruneOutcome {
-    data class Ok(val clues: List<MurdokuClue>, val removedOrder: List<MurdokuClue>) : PruneOutcome
-    data class Failed(val reason: AttemptRejectReason, val validation: ValidationResult? = null) : PruneOutcome
+/**
+ * Ergebnis der konstruktiven Clue-Auswahl (Issue #59): fertiges Clue-Set inklusive
+ * des erfolgreichen Human-Solve-Laufs, oder der Ablehnungsgrund des Versuchs.
+ */
+private sealed interface ConstructOutcome {
+    data class Ok(val clues: List<MurdokuClue>, val human: HumanSolveOutcome) : ConstructOutcome
+    data class Failed(
+        val reason: AttemptRejectReason,
+        val validation: ValidationResult? = null,
+        val humanResult: HumanSolveResult? = null
+    ) : ConstructOutcome
 }
 
 /** Fortschritt der Generierung: Versuch [attempt] von [maxAttempts], Phase, verstrichene Zeit. */
@@ -97,6 +108,18 @@ internal object MurdokuGenerator {
 
     /** Deckel für die Kandidaten-Menge pro Versuch (Pruning testet jeden Clue per Solver). */
     private const val MAX_CANDIDATES = 400
+
+    /**
+     * Wahrscheinlichkeit für einen restriktiven (statt breiten) Start-Clue pro
+     * Verdächtigem in der konstruktiven Auswahl (Issue #59, Referenz: ~2/3).
+     */
+    private const val RESTRICTIVE_START_PROBABILITY = 2.0 / 3.0
+
+    /** Max. Solver-Läufe der Eindeutigkeitsprüfung mit Nachschärfen pro Versuch (Issue #59). */
+    private const val MAX_UNIQUENESS_RETRIES = 12
+
+    /** Max. Ergänzungen für die logische Lösbarkeit pro Versuch (Issue #59). */
+    private const val MAX_HUMAN_REPAIRS = 40
 
     /** Indizes in R.array.murdoku_area_names. */
     private const val AREA_NAME_COUNT = 22
@@ -318,33 +341,28 @@ internal object MurdokuGenerator {
         val objects = furnishResult.objects
         report(GenerationPhase.FURNISH)
 
-        // 3. Clues: alle in der Lösung wahren Kandidaten (sehr restriktiv ⇒ eindeutig),
-        //    dann per Pruning reduzieren (schwierigkeits-abhängige Reihenfolge)
-        val all = capCandidates(
-            suspects.flatMap {
-                MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng)
-            }, rng
-        )
-        if (all.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
-        report(GenerationPhase.COLLECT_CLUES)
-        val pruned = when (val p = pruneToUnique(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, cancelled)) {
-            is PruneOutcome.Ok -> p
-            is PruneOutcome.Failed -> return AttemptOutcome.Rejected(p.reason, p.validation)
+        // 3. Clues konstruktiv auswählen (Issue #59): Start-Clue pro Verdächtigem,
+        //    AND-Zuspitzung am offensten Verdächtigen (Kandidatenzahl als Billig-Metric,
+        //    kein Solver pro Schritt), harte Clue-Regeln per Konstruktion.
+        val raw = suspects.flatMap {
+            MurdokuClueGen.candidatesFor(it, solution, size, regions, victimPerson, objects, rng)
         }
+        if (raw.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
+        val all = capCandidates(raw, rng)
+        report(GenerationPhase.COLLECT_CLUES)
         report(GenerationPhase.PRUNE)
+        val constructed = constructClues(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, cancelled)
+        val ok = when (constructed) {
+            is ConstructOutcome.Ok -> constructed
+            is ConstructOutcome.Failed ->
+                return AttemptOutcome.Rejected(constructed.reason, constructed.validation, constructed.humanResult)
+        }
 
-        // 4. Verifikation: harte Kriterien – mathematische Eindeutigkeit (Constraint Solver)
-        //    UND vollständige logische Lösbarkeit (Human Solver auf der Deduction Engine, §12.2).
-        //    Beim Pruning entfernte Clues werden dazu nötigenfalls zurückgeholt (Reparatur),
-        //    damit das Level nicht nur eindeutig, sondern nachvollziehbar lösbar bleibt.
-        val repaired = ensureHumanSolvable(
-            size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all, cancelled
-        ) ?: return AttemptOutcome.Rejected(
-            AttemptRejectReason.NOT_HUMAN_SOLVABLE,
-            validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues, victimPerson = victimPerson),
-            humanResult = humanOutcome(size, regions, victimCell, victimPerson, objects, pruned.clues).result
-        )
-        val finalClues = repaired.clues
+        // 4. Verifizieren EINMAL am Ende (checkLevel-Äquivalent, §12.2): mathematische
+        //    Eindeutigkeit (Constraint Solver, volles Node-Limit) UND vollständige
+        //    logische Lösbarkeit (Human Solver aus der Konstruktion, Issue #31).
+        //    Danach wird das gelieferte Level nicht mehr verändert (assertShippable).
+        val finalClues = ok.clues
         report(GenerationPhase.VERIFY)
 
         // finale Validierung mit vollem Node-Limit – harte Anforderung (§16.1)
@@ -356,10 +374,10 @@ internal object MurdokuGenerator {
         val culprit = MurdokuRules.culprit(solution, size, regions, victimCell, victimPerson)
         if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
 
-        // Human-Solve-Lauf aus der Reparatur wiederverwenden (Issue #31) – der
-        // letzte erfolgreiche Lauf lief exakt auf finalClues. RepairedClues ist
-        // nur bei FULLY_SOLVABLE nicht-null, ein erneuter Check wäre toter Code.
-        val human = repaired.outcome
+        // Human-Solve-Lauf aus der Konstruktion wiederverwenden (Issue #31) – der
+        // letzte erfolgreiche Lauf lief exakt auf finalClues. ConstructOutcome.Ok
+        // ist nur bei FULLY_SOLVABLE möglich, ein erneuter Check wäre toter Code.
+        val human = ok.human
 
         val level = GeneratedMurdokuLevel(
             title = "Generiert ${baseSeed + attempt}",
@@ -389,12 +407,11 @@ internal object MurdokuGenerator {
      * damit wichtige Clue-Typen nicht allein durch Zufall ausgeschlossen werden).
      */
     /**
-     * Deckel für die Kandidaten-Menge (Pruning testet jeden Clue einzeln per Solver).
-     * Zufällige Auswahl: zwei stratifizierte Varianten (pro Verdächtigem/Familie bzw.
-     * absolute Clues zuerst, Konzept §11.3) wurden gemessen und verworfen – das Abschneiden
-     * vor dem Pruning entfernt Ersetzungskandidaten, die enforceClueConstraints braucht,
-     * und senkt die Akzeptanzrate drastisch (0 bzw. 6 akzeptierte Versuche bei Seed 55/7x7
-     * statt zuverlässig akzeptierter Level mit Zufallsauswahl).
+     * Deckel für die Kandidaten-Menge: begrenzt die Kandidaten der konstruktiven
+     * Auswahl (Issue #59) auf eine handhabbare Größe. Zufällige Auswahl – zwei
+     * stratifizierte Varianten (pro Verdächtigem/Familie bzw. absolute Clues zuerst,
+     * Konzept §11.3) wurden gemessen und verworfen (0 bzw. 6 akzeptierte Versuche
+     * bei Seed 55/7x7 statt zuverlässig akzeptierter Level mit Zufallsauswahl).
      */
     internal fun capCandidates(all: List<MurdokuClue>, rng: MurdokuRng): List<MurdokuClue> {
         if (all.size <= MAX_CANDIDATES) return all
@@ -426,64 +443,191 @@ internal object MurdokuGenerator {
     )
 
     /**
-     * Stellt sicher, dass das finale Clue-Set vollständig logisch lösbar ist (harte
-     * Anforderung, Konzept §12.2/§16.2): wird beim Pruning entfernte Information
-     * gebraucht, werden entfernte Clues in umgekehrter Entfernungsreihenfolge
-     * zurückgeholt, bis der Human Solver FULLY_SOLVABLE meldet. Rückholt nur Clues,
-     * die die harten Clue-Regeln (keine Pins, max. 1 Line-Suspect, keine Duplikate)
-     * nicht verletzen und die Eindeutigkeit bewahren. null = nicht lösbar ⇒ Versuch
-     * wird verworfen. Ohne Zeitprüfung (Issue #27): Ein Versuch läuft immer komplett.
-     * Gibt den erfolgreichen Human-Solve-Lauf mit zurück, damit tryGenerate ihn
-     * nicht erneut starten muss (Issue #31).
+     * Konstruktive Clue-Auswahl (Issue #59) – ersetzt Pruning + Reparatur:
+     *  1. Pro Verdächtigem genau ein Start-Clue: mit ~2/3 der restriktivste Kandidat
+     *     (kleinste Domain), mit ~1/3 ein zufälliger breiter (Abwechslung).
+     *  2. AND-Zuspitzung: Am jeweils offensten Verdächtigen (meiste Kandidatenplätze,
+     *     Billig-Metric über [MurdokuClueEval.violated], KEIN Solver-Aufruf pro
+     *     Schritt) wird ein weiterer wahrer Clue ergänzt, bis jede Domain eine
+     *     Zelle umfasst. Harte Regeln gelten per Konstruktion ([canAdd]): keine
+     *     doppelten Signaturen, max. 1 exakter Achsen-Clue pro Person, max. 1
+     *     Line-Clue-Verdächtiger pro Level, Family-Caps.
+     *  3. checkLevel EINMAL am Ende: Eindeutigkeit (Constraint Solver) und
+     *     vollständige logische Lösbarkeit (Human Solver). Bei Mehrdeutigkeit wird
+     *     gezielt ein unterscheidender wahrer Clue nachgeschärft (max.
+     *     [MAX_UNIQUENESS_RETRIES] Solver-Läufe); fehlt dem Human Solver
+     *     Information, werden weitere wahre Clues ergänzt (max. [MAX_HUMAN_REPAIRS]).
+     *     Danach wird das Set nicht mehr verändert (assertShippable-Disziplin).
      */
-    private fun ensureHumanSolvable(
+    private fun constructClues(
         size: Int,
         regions: IntArray,
         victimCell: Int,
         victimPerson: Int,
         objects: IntArray,
-        clues: List<MurdokuClue>,
-        removedOrder: List<MurdokuClue>,
-        all: List<MurdokuClue>,
+        candidates: List<MurdokuClue>,
+        difficulty: Difficulty,
+        rng: MurdokuRng,
         cancelled: () -> Boolean
-    ): RepairedClues? {
-        var current = clues
-        humanOutcome(size, regions, victimCell, victimPerson, objects, current).let {
-            if (it.result == HumanSolveResult.FULLY_SOLVABLE) return RepairedClues(current, it)
+    ): ConstructOutcome {
+        val cellCount = size * size
+        val walkable = walkableCellsOf(objects.toList()).toSet()
+        val blocked = CandidateSets.blockedCells(objects, cellCount, walkable)
+        val suspects = candidates.map { it.suspect }.distinct()
+        val cap = MurdokuClueGen.familyCapFor(suspects.size)
+        val rank = MurdokuClueGen.removalRank(difficulty)
+        val preferHardClues = difficulty == Difficulty.HARD || difficulty == Difficulty.VERY_HARD
+        // Präferenz-Reihenfolge pro Verdächtigem: EASY/MEDIUM behalten absolute/einfache
+        // Clues, HARD/VERY_HARD bevorzugen komplexe – Zufall innerhalb gleicher Ränge.
+        val bySuspect = candidates.groupBy { it.suspect }.mapValues { (_, list) ->
+            val sign = if (preferHardClues) -1 else 1
+            rng.shuffled(list.toMutableList()).sortedBy { sign * (rank[it.type] ?: 0) }
         }
-        val removedSet = (all - current).toSet()
-        // zuletzt entfernte Clues zuerst zurückholen (die haben den Bruch verursacht)
-        val removed = removedOrder.asReversed().filter { it in removedSet } + (removedSet - removedOrder.toSet())
-        // Reparatur-Schritte: cada Clue wieder hinzufügen ist billig (nur Human-Solve,
-        // ~ms) – wahre Clues können die Eindeutigkeit nicht zerstören (sie war vorher
-        // UNIQUE), die finale Voll-Validierung mit vollem Node-Limit erfolgt später.
-        for ((i, clue) in removed.withIndex()) {
-            if (i >= 150) return null
-            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            if (!keepsHardClueRules(current, clue)) continue
-            current = current + clue
-            humanOutcome(size, regions, victimCell, victimPerson, objects, current).let {
-                if (it.result == HumanSolveResult.FULLY_SOLVABLE) return RepairedClues(current, it)
-            }
-        }
-        return null
-    }
+        val current = mutableListOf<MurdokuClue>()
 
-    /** Prüft, ob das Hinzufügen von [clue] die harten Clue-Regeln nicht verletzt. */
-    private fun keepsHardClueRules(current: List<MurdokuClue>, clue: MurdokuClue): Boolean {
-        // keine doppelten Signaturen
-        if (current.any { clueSignature(it) == clueSignature(clue) }) return false
-        // pro Verdächtigem max. 1 exakter Achsen-Clue (kein Pin)
-        if (clue.type in ClueFamilies.EXACT_AXIS_TYPES) {
-            val exact = current.count { it.suspect == clue.suspect && it.type in ClueFamilies.EXACT_AXIS_TYPES }
-            if (exact + 1 > 1) return false
+        /** Harte Clue-Regeln (Konzept §12.2) – per Konstruktion erzwungen.
+         *  [relaxCaps] lässt Family-Caps zu, wenn sonst kein wahrer Clue addierbar ist
+         *  (Caps sind ein weiches Vielfaltsziel, keine Ablehnungsursache). */
+        fun canAdd(clue: MurdokuClue, relaxCaps: Boolean = false): Boolean {
+            // keine doppelten Signaturen (gleicher Hinweis-Text)
+            val sig = clueSignature(clue)
+            if (current.any { clueSignature(it) == sig }) return false
+            // pro Verdächtigem max. 1 exakter Achsen-Clue (kein Pin)
+            if (clue.type in ClueFamilies.EXACT_AXIS_TYPES &&
+                current.any { it.suspect == clue.suspect && it.type in ClueFamilies.EXACT_AXIS_TYPES }) return false
+            // max. 1 Verdächtiger mit Line-Clue pro Level
+            if (clue.type in ClueFamilies.LINE_TYPES &&
+                current.any { it.suspect != clue.suspect && it.type in ClueFamilies.LINE_TYPES }) return false
+            // Family-Caps (Abwechslung der Clue-Familien) – bevorzugt, notfalls relaxiert
+            if (!relaxCaps) {
+                val family = MurdokuClueGen.familyOf(clue.type)
+                if (current.count { MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
+            }
+            return true
         }
-        // max. 1 Verdächtiger mit Line-Clue pro Level
-        if (clue.type in ClueFamilies.LINE_TYPES) {
-            val otherLineSuspect = current.any { it.suspect != clue.suspect && it.type in ClueFamilies.LINE_TYPES }
-            if (otherLineSuspect) return false
+
+        /**
+         * Kandidatenplätze von [suspect] unter [clues]: Zellen, auf denen eine
+         * Trial-Belegung keinen Clue definitiv verletzt. Billig-Metric für die
+         * Zuspitzung – bewusst KEIN Constraint-Solver.
+         */
+        fun domainOf(suspect: Int, clues: List<MurdokuClue>): List<Int> {
+            val values = IntArray(cellCount)
+            val personCell = IntArray(size + 1) { -1 }
+            val out = mutableListOf<Int>()
+            for (cell in 0 until cellCount) {
+                if (blocked[cell]) continue
+                values[cell] = suspect
+                personCell[suspect] = cell
+                if (clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell) }) {
+                    out.add(cell)
+                }
+                values[cell] = 0
+                personCell[suspect] = -1
+            }
+            return out
         }
-        return true
+
+        // 1. Start-Clue pro Verdächtigem (restriktiv ~2/3, breit ~1/3)
+        for (s in suspects) {
+            val addable = bySuspect[s].orEmpty().filter { canAdd(it, relaxCaps = true) }
+            if (addable.isEmpty()) {
+                return ConstructOutcome.Failed(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
+            }
+            val clue = if (rng.chance(RESTRICTIVE_START_PROBABILITY)) {
+                addable.minByOrNull { domainOf(s, listOf(it)).size } ?: return ConstructOutcome.Failed(
+                    AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE
+                )
+            } else {
+                rng.pick(addable)
+            }
+            current.add(clue)
+        }
+
+        // 2. AND-Zuspitzung am offensten Verdächtigen, bis jede Domain eine Zelle
+        //    umfasst. Nur Clues, die die Domain tatsächlich verkleinern, werden
+        //    ergänzt – sonst Plateau: die Domain-Metric sieht Zeilen/Spalten-Konflikte
+        //    zwischen Personen nicht, die letzte Unterscheidung macht checkLevel (3.).
+        var sharpenBudget = suspects.size * 3 + 20
+        while (sharpenBudget-- > 0) {
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
+            val open = suspects.map { it to domainOf(it, current) }
+                .filter { it.second.size > 1 }
+                .sortedByDescending { it.second.size }
+            if (open.isEmpty()) break
+            var added = false
+            for ((s, domain) in open) {
+                val addable = bySuspect[s].orEmpty().filter { it !in current && canAdd(it) }
+                val best = addable.minByOrNull { domainOf(s, current + it).size }
+                if (best != null && domainOf(s, current + best).size < domain.size) {
+                    current.add(best)
+                    added = true
+                    break
+                }
+            }
+            if (!added) break // Plateau der Billig-Metric -> checkLevel entscheidet
+        }
+
+        // 3. Eindeutigkeit EINMAL am Ende prüfen; bei Mehrdeutigkeit gezielt
+        //    unterscheidende wahre Clues nachschärfen (max. MAX_UNIQUENESS_RETRIES).
+        val pruneLimit = pruneNodeLimitFor(size)
+        var validation = LevelValidator.validate(size, regions, victimCell, objects, current, pruneLimit, victimPerson)
+        var retries = 0
+        while (validation == ValidationResult.MULTIPLE && retries < MAX_UNIQUENESS_RETRIES) {
+            retries++
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
+            val givens = IntArray(cellCount)
+            givens[victimCell] = victimPerson
+            val solver = MurdokuSolver(size, regions, victimCell, givens, current, objects, walkable)
+            solver.nodeLimit = pruneLimit
+            val solutions = solver.findSolutions(2)
+            if (solutions.size < 2) break
+            // Alle Kandidaten sind in der Lösung wahr; ein Clue, der in der zweiten
+            // Lösung NICHT holds, unterscheidet die Lösungen sicher (eliminiert sie).
+            val differing = suspects.filter { solutions[0].indexOf(it) != solutions[1].indexOf(it) }
+            fun pickDistinguishing(s: Int, relaxed: Boolean) =
+                bySuspect[s].orEmpty().firstOrNull { c ->
+                    c !in current && canAdd(c, relaxed) &&
+                        !MurdokuClueEval.holds(c, solutions[1], size, regions, victimCell, objects)
+                }
+            val sharpened = differing.firstNotNullOfOrNull { s ->
+                pickDistinguishing(s, false) ?: pickDistinguishing(s, true)
+            }
+            if (sharpened == null) return ConstructOutcome.Failed(AttemptRejectReason.NOT_UNIQUE, validation)
+            current.add(sharpened)
+            validation = LevelValidator.validate(size, regions, victimCell, objects, current, pruneLimit, victimPerson)
+        }
+        if (validation != ValidationResult.UNIQUE) {
+            return ConstructOutcome.Failed(rejectReasonFor(validation), validation)
+        }
+
+        // 4. Vollständige logische Lösbarkeit EINMAL prüfen; fehlende Information
+        //    durch weitere wahre Clues ergänzen (AND-Zuspitzung statt Rückhol-Reparatur).
+        //    Gezielt: Bevorzugt Clues der Verdächtigen, an deren Restkandidaten der
+        //    Human Solver hängen geblieben ist (finalState.candidates).
+        var human = humanOutcome(size, regions, victimCell, victimPerson, objects, current)
+        var repairs = 0
+        while (human.result != HumanSolveResult.FULLY_SOLVABLE && repairs < MAX_HUMAN_REPAIRS) {
+            repairs++
+            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
+            val focus = suspects.filter { (human.finalState.candidates.getOrNull(it)?.size ?: 0) > 1 }
+            val order = if (focus.isNotEmpty()) focus + (suspects - focus.toSet()) else suspects
+            // ergänzenswerten Clue suchen: zuerst mit Family-Caps, notfalls relaxiert
+            fun pickNext(persons: List<Int>, relaxed: Boolean) = persons
+                .flatMap { s -> bySuspect[s].orEmpty().map { s to it } }
+                .filter { it.second !in current && canAdd(it.second, relaxed) }
+                .minByOrNull { (_, c) -> domainOf(c.suspect, current + c).size }
+            val next = pickNext(order, false) ?: pickNext(order, true)
+            if (next == null) {
+                return ConstructOutcome.Failed(AttemptRejectReason.NOT_HUMAN_SOLVABLE, null, human.result)
+            }
+            current.add(next.second)
+            human = humanOutcome(size, regions, victimCell, victimPerson, objects, current)
+        }
+        if (human.result != HumanSolveResult.FULLY_SOLVABLE) {
+            return ConstructOutcome.Failed(AttemptRejectReason.NOT_HUMAN_SOLVABLE, null, human.result)
+        }
+        return ConstructOutcome.Ok(current.toList(), human)
     }
 
     /**
@@ -503,68 +647,6 @@ internal object MurdokuGenerator {
     }
 
     /**
-     * Pruning: entfernt aus [clues] schrittweise jeden Clue, solange das Level dadurch
-     * nicht seine Eindeutigkeit verliert. Die Reihenfolge hängt von [difficulty] ab:
-     * EASY entfernt komplexe Clues zuerst (behält einfache/absolute), VERY_HARD umgekehrt.
-     * Pro Verdächtigem bleiben mindestens zwei Clues stehen (Duplikat-Auflösung in
-     * enforceClueConstraints braucht einen Puffer). null, wenn schon die volle Menge
-     * nicht eindeutig lösbar ist. Ohne Zeitprüfung (Issue #27): Das Pruning läuft
-     * immer komplett – sein Ergebnis hängt nur vom Seed ab.
-     */
-    private fun pruneToUnique(
-        size: Int,
-        regions: IntArray,
-        victimCell: Int,
-        victimPerson: Int,
-        objects: IntArray,
-        clues: List<MurdokuClue>,
-        difficulty: Difficulty,
-        rng: MurdokuRng,
-        cancelled: () -> Boolean
-    ): PruneOutcome {
-        val initial = LevelValidator.validate(size, regions, victimCell, objects, clues, victimPerson = victimPerson)
-        if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(rejectReasonFor(initial), initial)
-        // Entfernungs-Reihenfolge: Rang höher = wird zuerst entfernt.
-        // Duplikate (gleicher Hinweis-Text bei mehreren Personen) kommen ganz nach vorn,
-        // solange der Verdächtige noch mehr als zwei Clues hat.
-        val rank = MurdokuClueGen.removalRank(difficulty)
-        val sigCounts = clues.groupingBy { clueSignature(it) }.eachCount()
-        val order = rng.shuffled(clues).sortedWith(
-            compareByDescending<MurdokuClue> { (sigCounts[clueSignature(it)] ?: 1) > 1 }
-                .thenByDescending { rank[it.type] ?: 0 }
-        )
-        val pruneLimit = pruneNodeLimitFor(size)
-        var current = clues
-        val removed = mutableListOf<MurdokuClue>()
-        var sinceCheck = 0
-        for (clue in order) {
-            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            // Jeder Verdächtige behält mindestens zwei Clues (wenn vorhanden), damit
-            // enforceClueConstraints identische Hinweise noch durch Entfernen auflösen kann.
-            val remainingForSuspect = current.count { it.suspect == clue.suspect }
-            if (remainingForSuspect <= 2) continue
-            val candidate = current - clue
-            if (isUnique(size, regions, victimCell, victimPerson, objects, candidate, pruneLimit)) {
-                current = candidate
-                removed += clue
-                // Lösbarkeits-Checkpoint (harte Anforderung §16.2): alle 25 Entfernungen
-                // prüfen, ob der Human Solver das Level noch vollständig löst. Beim Bruch
-                // stoppen – die Reparatur (ensureHumanSolvable) fügt nur die wenigen
-                // betroffenen Clues wieder hinzu.
-                if (++sinceCheck >= 25) {
-                    sinceCheck = 0
-                    if (humanOutcome(size, regions, victimCell, victimPerson, objects, current).result != HumanSolveResult.FULLY_SOLVABLE) {
-                        break
-                    }
-                }
-            }
-        }
-        val enforced = enforceClueConstraints(size, regions, victimCell, victimPerson, objects, current, clues, cancelled)
-            ?: return PruneOutcome.Failed(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
-        return PruneOutcome.Ok(enforced, removed)
-    }
-
-    /**
      * Eindeutige Signatur eines Clues (Typ + Parameter + Alternativen) für Duplikat-Vergleiche.
      * Zwei Clues mit gleicher Signatur ergeben denselben Hinweis-Text.
      */
@@ -577,127 +659,12 @@ internal object MurdokuGenerator {
     }
 
     /**
-     * Logik-Regeln fürs finale Clue-Set:
-     *  a) doppelte Clues (gleicher Hinweis-Text) auflösen – entfernen oder durch anderen
-     *     wahren Kandidaten ersetzen; klappt das nicht, ist der Versuch ungültig – hart,
-     *  b) pro Verdächtigem höchstens EIN exakter Achsen-Clue (sonst ist die Zelle gepinnt) – hart,
-     *  c) höchstens EIN Verdächtiger mit fester Zeile/Spalte („Line-Clue“) pro Level – hart,
-     *  d) Family-Caps: keine Clue-Familie öfter als [MurdokuClueGen.familyCapFor] – best-effort
-     *     (inspiriert vom Referenzprojekt; sorgt für Abwechslung der Clue-Typen).
-     * Hart = lässt sich eine Regel nicht erzwingen, ohne Eindeutigkeit oder Mindest-Clue
-     * zu verlieren, ist der ganze Versuch ungültig (null → nächster Seed).
-     * Ohne Zeitprüfung (Issue #27): canRemove entscheidet nur über Eindeutigkeit,
-     * nie über die Wanduhr – sonst bliebe ein Clue je nach Maschinengeschwindigkeit stehen.
-     */
-    private fun enforceClueConstraints(
-        size: Int,
-        regions: IntArray,
-        victimCell: Int,
-        victimPerson: Int,
-        objects: IntArray,
-        clues: List<MurdokuClue>,
-        candidates: List<MurdokuClue>,
-        cancelled: () -> Boolean
-    ): List<MurdokuClue>? {
-        var current = clues
-        val pruneLimit = pruneNodeLimitFor(size)
-        fun canRemove(clue: MurdokuClue): Boolean {
-            // Jeder Verdächtige behält mindestens einen Clue.
-            if (current.count { it.suspect == clue.suspect } <= 1) return false
-            return isUnique(size, regions, victimCell, victimPerson, objects, current - clue, pruneLimit)
-        }
-        fun remove(clue: MurdokuClue) { current = current - clue }
-        // a) doppelte Clues auflösen: erst entfernen; zerstört das die Eindeutigkeit, durch
-        //    einen anderen wahren Kandidaten des Verdächtigen ersetzen (andere Signatur).
-        //    Klappt beides nicht -> harte Regel: Versuch ungültig (null).
-        var guard = 0
-        while (guard++ < 100) {
-            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            val dup = current.groupBy { clueSignature(it) }.entries.firstOrNull { it.value.size > 1 } ?: break
-            var resolved = false
-            for (clue in dup.value) {
-                if (canRemove(clue)) {
-                    remove(clue)
-                    resolved = true
-                    break
-                }
-                val replacement = candidates.firstOrNull { c ->
-                    c.suspect == clue.suspect &&
-                        clueSignature(c) != dup.key &&
-                        current.none { clueSignature(it) == clueSignature(c) } &&
-                        isUnique(size, regions, victimCell, victimPerson, objects, (current - clue) + c, pruneLimit)
-                }
-                if (replacement != null) {
-                    remove(clue)
-                    current = current + replacement
-                    resolved = true
-                    break
-                }
-            }
-            if (!resolved) return null // harte Regel: gleicher Hinweis-Text bei 2 Personen
-        }
-        // b) pro Verdächtigem max. 1 exakter Achsen-Clue (hart)
-        for (suspect in current.map { it.suspect }.distinct()) {
-            val exact = current.filter { it.suspect == suspect && it.type in MurdokuClueGen.EXACT_AXIS_TYPES }
-            for (clue in exact.drop(1)) {
-                if (!canRemove(clue)) return null
-                remove(clue)
-            }
-        }
-        // c) max. 1 Line-Clue pro Level (hart)
-        val lineSuspects = current.map { it.suspect }.distinct()
-            .filter { s -> current.any { it.suspect == s && it.type in MurdokuClueGen.LINE_TYPES } }
-        for (suspect in lineSuspects.drop(1)) {
-            val lines = current.filter { it.suspect == suspect && it.type in MurdokuClueGen.LINE_TYPES }
-            // mindestens ein anderer Clue des Verdächtigen muss bleiben
-            for (clue in lines) {
-                if (!canRemove(clue)) return null
-                remove(clue)
-            }
-        }
-        // d) Family-Caps (best-effort, nicht hart): keine Familie öfter als familyCapFor(suspects).
-        //    Wird nur soweit durchgesetzt, wie es die Eindeutigkeit erlaubt –
-        //    ein Verstoß wird stattdessen per scoreLevel bestraft (Best-of-N wählt saubereres Level).
-        val suspectCount = current.map { it.suspect }.distinct().size
-        val cap = MurdokuClueGen.familyCapFor(suspectCount)
-        for (guard in 0 until 200) {
-            if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            if (MurdokuClueGen.familyCapOk(current, suspectCount)) break
-            val overFamily = MurdokuClueGen.familyCounts(current)
-                .filter { it.value > cap }
-                .maxByOrNull { it.value }?.key ?: break
-            var fixed = false
-            for (clue in current.filter { MurdokuClueGen.familyOf(it.type) == overFamily }) {
-                if (canRemove(clue)) {
-                    remove(clue)
-                    fixed = true
-                    break
-                }
-            }
-            if (!fixed) break // best-effort: Verstoß bleibt, wird per Score bestraft
-        }
-        return current
-    }
-
-    /**
      * Reduziertes Node-Limit für Prune-Checks (Issue #31): Prune-Kandidaten sind
      * Teilmengen eines bereits als eindeutig validierten Sets – die Lösungszahl ist
      * klein, das volle Limit (bis 150 Mio. Knoten bei 16x16) braucht es hier nicht.
      * ABORTED wirkt konservativ: Der Clue bleibt stehen.
      */
     internal fun pruneNodeLimitFor(size: Int): Long = LevelValidator.nodeLimitFor(size) / 10
-
-    /** true, wenn es zu [clues] genau eine Lösung gibt und der Täter eindeutig feststeht. */
-    private fun isUnique(
-        size: Int,
-        regions: IntArray,
-        victimCell: Int,
-        victimPerson: Int,
-        objects: IntArray,
-        clues: List<MurdokuClue>,
-        nodeLimit: Long = LevelValidator.nodeLimitFor(size)
-    ): Boolean = LevelValidator.validate(size, regions, victimCell, objects, clues, nodeLimit, victimPerson) ==
-        ValidationResult.UNIQUE
 
     /**
      * Passender Reject-Reason für eine fehlgeschlagene Validierung (Issue #29):
