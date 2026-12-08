@@ -1,5 +1,6 @@
 package de.example.sudoku.logic.murdoku.solver
 
+
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 import org.junit.Assert.assertEquals
@@ -83,5 +84,59 @@ class HumanSolverTest {
         val b = HumanSolver.solve(size, regions, victimCell, givens, clues, values = IntArray(25))
         assertEquals(a.result, b.result)
         assertEquals(a.steps.size, b.steps.size)
+    }
+
+    /**
+     * Absichtlich unsounde Test-Regel: erzwingt ein vollständiges Brett, in dem
+     * Person 1 die Pinning-Clues verletzt (1 gehört auf Zelle 0, steht aber auf 24).
+     */
+    private object UnsoundPlacementRule : DeductionRule {
+        override val id = "unsound_test"
+        override val description = "Test-Regel: platziert Personen auf feste Zellen, Person 1 falsch."
+        override val difficultyWeight = 1
+
+        private val forced = listOf(1 to 24, 2 to 7, 3 to 14, 4 to 16)
+
+        override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
+            for ((p, cell) in forced) {
+                if (state.isPlaced(p)) continue
+                return DeductionStep(
+                    ruleId = id, kind = DeductionKind.PLACE, affectedPerson = p,
+                    eliminatedCells = emptySet(), remainingCells = setOf(cell),
+                    referencedClues = emptyList(),
+                    explanation = "unsound: Person $p einfach auf Zelle $cell setzen",
+                    difficultyWeight = difficultyWeight, stepIndex = stepIndex
+                )
+            }
+            return null
+        }
+    }
+
+    @Test
+    fun `unsounde Regel darf trotz vollem Brett nicht FULLY_SOLVABLE melden`() {
+        // Issue #47: Die unsounde Regel erzwingt eine vollständige Belegung, in der
+        // Person 1 die eigenen Pinning-Clues verletzt (Zeile 0/Spalte 0 gefordert,
+        // steht aber auf Zelle 24). Brett voll, Täter eindeutig - der alten Prüfung
+        // genügte das für FULLY_SOLVABLE. Die finale Clue-Verifikation muss das
+        // Ergebnis als PARTIALLY_SOLVABLE entlarven.
+        val clues = listOf(
+            MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0),
+            MurdokuClue(1, MurdokuClueType.IN_COL, value = 0),
+            MurdokuClue(2, MurdokuClueType.IN_ROW, value = 1),
+            MurdokuClue(2, MurdokuClueType.IN_COL, value = 2),
+            MurdokuClue(3, MurdokuClueType.IN_ROW, value = 2),
+            MurdokuClue(3, MurdokuClueType.IN_COL, value = 4),
+            MurdokuClue(4, MurdokuClueType.IN_ROW, value = 3),
+            MurdokuClue(4, MurdokuClueType.IN_COL, value = 1)
+        )
+        val outcome = HumanSolver.solve(
+            size = size, regions = regions, victimCell = victimCell, givens = givens, clues = clues,
+            engine = DeductionEngine(listOf(UnsoundPlacementRule))
+        )
+        // das Brett ist voll, Person 1 steht unsound auf 24, der Täter ist eindeutig ...
+        assertEquals(size, outcome.finalState.values.count { it != 0 })
+        assertEquals(24, outcome.finalState.values.indexOf(1))
+        // ... trotzdem darf das Ergebnis nicht FULLY_SOLVABLE sein
+        assertEquals(HumanSolveResult.PARTIALLY_SOLVABLE, outcome.result)
     }
 }

@@ -1,14 +1,22 @@
 package de.example.sudoku.logic.murdoku.solver
 
+import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
 import de.example.sudoku.model.MurdokuClue
 
 /** Ergebnis des Human Solvers (Konzept §4.2). */
 enum class HumanSolveResult {
-    /** Vollständig durch Deduction Rules lösbar. */
+    /**
+     * Vollständig durch Deduction Rules lösbar UND die gefundene Belegung
+     * erfüllt alle Clues (finale Verifikation, Issue #47).
+     */
     FULLY_SOLVABLE,
-    /** Teilweise logisch lösbar (Fortschritt, aber nicht vollständig). */
+    /**
+     * Teilweise logisch lösbar (Fortschritt, aber nicht vollständig) – oder die
+     * finale Belegung verletzt einen Clue, z. B. durch einen unsounden
+     * Deduction-Schritt.
+     */
     PARTIALLY_SOLVABLE,
     /** Mit den vorhandenen Regeln nicht lösbar (keine anwendbare Regel). */
     NOT_SOLVABLE,
@@ -64,6 +72,13 @@ internal object HumanSolver {
         val result = when {
             steps.any { it.kind == DeductionKind.CONTRADICTION } -> HumanSolveResult.CONTRADICTORY
             state.values.count { it != 0 } == size &&
+                // Finale Clue-Verifikation (Issue #47): Eine unsounde Regel kann eine
+                // vollständige Belegung erzwingen, die die Clues verletzt. Ohne diese
+                // Prüfung würde FULLY_SOLVABLE solche Fehler verdecken (genau so
+                // blieben #44–#46 unentdeckt). Verletzte Clues ⇒ PARTIALLY_SOLVABLE.
+                state.clues.all {
+                    MurdokuClueEval.holds(it, state.values, size, state.regions, state.victimCell, state.objects)
+                } &&
                 MurdokuRules.culprit(state.values, size, state.regions, state.victimCell, state.victimPerson) >= 0 ->
                 HumanSolveResult.FULLY_SOLVABLE
             steps.isEmpty() -> HumanSolveResult.NOT_SOLVABLE
