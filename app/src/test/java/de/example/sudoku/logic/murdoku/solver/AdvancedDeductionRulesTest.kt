@@ -3,6 +3,8 @@ package de.example.sudoku.logic.murdoku.solver
 import de.example.sudoku.logic.murdoku.solver.rules.NakedPairRule
 import de.example.sudoku.logic.murdoku.solver.rules.PointingRule
 import de.example.sudoku.logic.murdoku.solver.rules.SubsetRule
+import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuClueType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,8 +20,8 @@ class AdvancedDeductionRulesTest {
     private val engine = DeductionEngine()
 
     /** Baut einen Zustand und überschreibt die Kandidatenmengen gezielt (Regeln laufen auf state.candidates). */
-    private fun stateWith(cands: Map<Int, Set<Int>>): DeductionState {
-        val s = engine.initialState(size, regions, victimCell, givens, emptyList(), IntArray(25), emptySet(), IntArray(25), emptyList())
+    private fun stateWith(cands: Map<Int, Set<Int>>, clues: List<MurdokuClue> = emptyList()): DeductionState {
+        val s = engine.initialState(size, regions, victimCell, givens, clues, IntArray(25), emptySet(), IntArray(25), emptyList())
         for ((p, cells) in cands) s.candidates[p] = cells.toSortedSet()
         return s
     }
@@ -74,22 +76,47 @@ class AdvancedDeductionRulesTest {
     }
 
     @Test
-    fun `Pointing - Kandidaten in Zeile liegen in einem Gebiet`() {
-        // p1: Kandidaten {0,1} in Zeile 0, beide Gebiet 0 -> Rest of Zeile 0 (Zelle 2, Gebiet 1) scheidet für p2 aus
-        val s = stateWith(mapOf(1 to setOf(0, 1), 2 to setOf(2, 5), 3 to setOf(10, 11), 4 to setOf(20, 21)))
+    fun `Pointing - Kandidaten einer Zeile in einem Gebiet begruenden keinen Ausschluss`() {
+        // Gegenbeispiel aus Issue #46: p1 {0, 12} – in Zeile 0 liegt nur Kandidat 0
+        // (Gebiet 0). Die frühere Regel eliminierte daraus p2 auf Zelle 2 (Rest der
+        // Zeile außerhalb Gebiet 0) – obwohl p1 laut Lösung auf 12 (Zeile 2) stehen
+        // kann und p2 dann auf 2 völlig frei ist. Ohne IN_AREA-Clue fehlt die
+        // Prämisse „p steht zwingend im Gebiet“ – Pointing darf nicht feuern.
+        val s = stateWith(mapOf(1 to setOf(0, 12), 2 to setOf(2, 5), 3 to setOf(10, 11), 4 to setOf(20, 21)))
+        assertNull(PointingRule.findStep(s, 0))
+    }
+
+    @Test
+    fun `Pointing - IN_AREA und eine Zeile im Gebiet streichen p im Rest der Zeile`() {
+        // p1 muss in Gebiet 1 stehen (IN_AREA) und kommt dort nur in Zeile 1 vor
+        // (Zellen 5, 6) -> p1 scheidet im Rest der Zeile 1 außerhalb des Gebiets aus
+        val s = stateWith(
+            mapOf(1 to setOf(5, 6, 7), 2 to setOf(10, 11), 3 to setOf(12, 13), 4 to setOf(20, 21)),
+            clues = listOf(MurdokuClue(1, MurdokuClueType.IN_AREA, other = 1))
+        )
         val step = PointingRule.findStep(s, 0)!!
         assertEquals("pointing", step.ruleId)
-        assertEquals(2, step.affectedPerson)
-        assertEquals(setOf(2), step.eliminatedCells)
-        assertEquals(setOf(5), step.remainingCells)
+        assertEquals(DeductionKind.ELIMINATE, step.kind)
+        assertEquals(1, step.affectedPerson)
+        assertEquals(setOf(7), step.eliminatedCells)
+        assertEquals(setOf(5, 6), step.remainingCells)
+        assertEquals(listOf(0), step.referencedClues)
         assertEquals(2, step.difficultyWeight)
     }
 
     @Test
-    fun `Pointing - Zeile mit gemischten Gebieten ergibt null`() {
-        // p1: Zeile 0 gemischt (Gebiet 0 und 1) -> kein Pointing; alle übrigen Mengen nicht uniform
-        val s = stateWith(mapOf(1 to setOf(0, 2), 2 to setOf(10, 11), 3 to setOf(20, 21), 4 to setOf(15, 24)))
-        assertNull(PointingRule.findStep(s, 0))
+    fun `Pointing - IN_AREA und eine Spalte im Gebiet streichen p im Rest der Spalte`() {
+        // p1 muss in Gebiet 1 stehen und kommt dort nur in Spalte 1 vor
+        // (Zellen 6, 16) -> Zelle 11 (Spalte 1, Gebiet 0) scheidet für p1 aus
+        val s = stateWith(
+            mapOf(1 to setOf(6, 16, 11), 2 to setOf(10, 12), 3 to setOf(13, 14), 4 to setOf(20, 21)),
+            clues = listOf(MurdokuClue(1, MurdokuClueType.IN_AREA, other = 1))
+        )
+        val step = PointingRule.findStep(s, 0)!!
+        assertEquals("pointing", step.ruleId)
+        assertEquals(1, step.affectedPerson)
+        assertEquals(setOf(11), step.eliminatedCells)
+        assertEquals(setOf(6, 16), step.remainingCells)
     }
 
     @Test

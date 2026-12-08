@@ -5,6 +5,7 @@ import de.example.sudoku.logic.murdoku.solver.DeductionKind
 import de.example.sudoku.logic.murdoku.solver.DeductionRule
 import de.example.sudoku.logic.murdoku.solver.DeductionState
 import de.example.sudoku.logic.murdoku.solver.DeductionStep
+import de.example.sudoku.model.MurdokuClueType
 
 /**
  * Fortgeschrittene Deduction Rules (Konzept §3.2 „kombinierte Regeln“):
@@ -106,13 +107,20 @@ internal object NakedPairRule : DeductionRule {
 }
 
 /**
- * Pointing (Gewichtung 2): Alle Kandidaten von p in einer Zeile liegen in demselben
- * Gebiet ⇒ der Rest dieser Zeile (außerhalb des Gebiets) scheidet für andere aus.
- * Analog für Spalten.
+ * Pointing (Gewichtung 2): Person p muss laut IN_AREA-Clue in Gebiet A stehen,
+ * und alle ihre Kandidaten in A liegen in derselben Zeile/Spalte ⇒ p steht dort
+ * sicher – p selbst scheidet im Rest dieser Zeile/Spalte außerhalb von A aus.
+ *
+ * Die frühere Variante schloss aus „p's Kandidaten in Zeile r liegen alle in
+ * einem Gebiet", dass andere Personen im Rest der Zeile ausscheiden – unsound
+ * (Issue #46): Die Prämisse erzwingt nicht, dass p in Zeile r steht (p's
+ * Kandidaten dürfen über mehrere Zeilen verteilt sein). Das Sudoku-Pendant
+ * gilt nur, weil jede Ziffer zwingend in jeder Box vorkommt – Personen in
+ * Murdoku nicht; die Gebiets-Mitgliedschaft muss hier per Clue belegt sein.
  */
 internal object PointingRule : DeductionRule {
     override val id = "pointing"
-    override val description = "Kandidaten einer Person in Zeile/Spalte liegen in einem Gebiet."
+    override val description = "Person muss in einem Gebiet stehen und kommt dort nur in einer Zeile/Spalte vor."
     override val difficultyWeight = 2
 
     override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
@@ -120,49 +128,44 @@ internal object PointingRule : DeductionRule {
             if (state.isPlaced(p)) continue
             val cp = state.candidates[p]
             if (cp.size < 2) continue
-            // Zeilen prüfen
-            for (row in 0 until state.size) {
-                val inRow = cp.filter { MurdokuGeometry.rowOf(it, state.size) == row }
-                if (inRow.isEmpty()) continue
-                val regions = inRow.map { state.regions[it] }.toSet()
-                if (regions.size != 1) continue
-                val region = regions.first()
-                for (q in 1..state.size) {
-                    if (q == p || state.isPlaced(q)) continue
-                    val hit = state.candidates[q].filter {
+            // Gebiete, in denen p laut IN_AREA-Clue zwingend steht
+            val requiredRegions = state.clues
+                .filter { it.suspect == p && it.type == MurdokuClueType.IN_AREA }
+                .map { it.other }
+                .toSet()
+            for (region in requiredRegions) {
+                val inArea = cp.filter { state.regions[it] == region }
+                if (inArea.size < 2) continue // ein Kandidat in A übernimmt ClueEliminationRule
+                val rows = inArea.map { MurdokuGeometry.rowOf(it, state.size) }.toSet()
+                if (rows.size == 1) {
+                    val row = rows.first()
+                    val hit = cp.filter {
                         MurdokuGeometry.rowOf(it, state.size) == row && state.regions[it] != region
                     }.toSortedSet()
                     if (hit.isNotEmpty()) {
                         return DeductionStep(
-                            ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = q,
+                            ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = p,
                             eliminatedCells = hit,
-                            remainingCells = (state.candidates[q] - hit).toSortedSet(),
+                            remainingCells = (cp - hit).toSortedSet(),
                             referencedClues = state.clueIndicesOf(p),
-                            explanation = "Person $p steht in Zeile $row sicher in Gebiet $region – Person $q scheidet im Rest der Zeile aus.",
+                            explanation = "Person $p muss in Gebiet $region stehen und kommt dort nur in Zeile $row vor – im Rest der Zeile scheidet sie aus.",
                             difficultyWeight = difficultyWeight, stepIndex = stepIndex
                         )
                     }
                 }
-            }
-            // Spalten prüfen
-            for (col in 0 until state.size) {
-                val inCol = cp.filter { MurdokuGeometry.colOf(it, state.size) == col }
-                if (inCol.isEmpty()) continue
-                val regions = inCol.map { state.regions[it] }.toSet()
-                if (regions.size != 1) continue
-                val region = regions.first()
-                for (q in 1..state.size) {
-                    if (q == p || state.isPlaced(q)) continue
-                    val hit = state.candidates[q].filter {
+                val cols = inArea.map { MurdokuGeometry.colOf(it, state.size) }.toSet()
+                if (cols.size == 1) {
+                    val col = cols.first()
+                    val hit = cp.filter {
                         MurdokuGeometry.colOf(it, state.size) == col && state.regions[it] != region
                     }.toSortedSet()
                     if (hit.isNotEmpty()) {
                         return DeductionStep(
-                            ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = q,
+                            ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = p,
                             eliminatedCells = hit,
-                            remainingCells = (state.candidates[q] - hit).toSortedSet(),
+                            remainingCells = (cp - hit).toSortedSet(),
                             referencedClues = state.clueIndicesOf(p),
-                            explanation = "Person $p steht in Spalte $col sicher in Gebiet $region – Person $q scheidet im Rest der Spalte aus.",
+                            explanation = "Person $p muss in Gebiet $region stehen und kommt dort nur in Spalte $col vor – im Rest der Spalte scheidet sie aus.",
                             difficultyWeight = difficultyWeight, stepIndex = stepIndex
                         )
                     }
