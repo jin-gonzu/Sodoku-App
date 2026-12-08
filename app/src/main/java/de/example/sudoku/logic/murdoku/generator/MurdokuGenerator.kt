@@ -337,7 +337,7 @@ internal object MurdokuGenerator {
         // finale Validierung mit vollem Node-Limit – harte Anforderung (§16.1)
         val finalValidation = LevelValidator.validate(size, regions, victimCell, objects, finalClues, victimPerson = victimPerson)
         if (finalValidation != ValidationResult.UNIQUE) {
-            return AttemptOutcome.Rejected(AttemptRejectReason.NOT_UNIQUE, validation = finalValidation)
+            return AttemptOutcome.Rejected(rejectReasonFor(finalValidation), validation = finalValidation)
         }
 
         val culprit = MurdokuRules.culprit(solution, size, regions, victimCell, victimPerson)
@@ -509,7 +509,7 @@ internal object MurdokuGenerator {
         rng: MurdokuRng
     ): PruneOutcome {
         val initial = LevelValidator.validate(size, regions, victimCell, objects, clues, victimPerson = victimPerson)
-        if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(AttemptRejectReason.NOT_UNIQUE, initial)
+        if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(rejectReasonFor(initial), initial)
         // Entfernungs-Reihenfolge: Rang höher = wird zuerst entfernt.
         // Duplikate (gleicher Hinweis-Text bei mehreren Personen) kommen ganz nach vorn,
         // solange der Verdächtige noch mehr als zwei Clues hat.
@@ -668,6 +668,15 @@ internal object MurdokuGenerator {
         objects: IntArray,
         clues: List<MurdokuClue>
     ): Boolean = LevelValidator.isUnique(size, regions, victimCell, objects, clues, victimPerson)
+
+    /**
+     * Passender Reject-Reason für eine fehlgeschlagene Validierung (Issue #29):
+     * NO_CULPRIT (eindeutige Lösung, aber kein eindeutiger Täter) ist kein
+     * Eindeutigkeitsproblem und bekommt deshalb einen eigenen Grund.
+     */
+    private fun rejectReasonFor(validation: ValidationResult): AttemptRejectReason =
+        if (validation == ValidationResult.NO_CULPRIT) AttemptRejectReason.NO_CULPRIT
+        else AttemptRejectReason.NOT_UNIQUE
 
     class GenerationException(message: String) : Exception(message)
 }

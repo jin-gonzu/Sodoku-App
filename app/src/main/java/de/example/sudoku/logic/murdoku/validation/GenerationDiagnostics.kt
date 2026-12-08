@@ -6,11 +6,13 @@ import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
  * Grund, warum ein Generierungsversuch verworfen wurde (Konzept §11.4, §16.14).
  * BUDGET_EXCEEDED entfällt mit Issue #27: Das Zeitbudget kürzt nur die Anzahl der
  * Versuche, ein begonnener Versuch wird nie mehr wegen der Uhr verworfen.
+ * NO_CULPRIT seit Issue #29: eindeutige Lösung, aber kein eindeutiger Täter.
  */
 enum class AttemptRejectReason {
     PLACE_SOLUTION_FAILED,
     NO_CANDIDATES,
     NOT_UNIQUE,
+    NO_CULPRIT,
     CONSTRAINTS_UNSATISFIABLE,
     NOT_HUMAN_SOLVABLE
 }

@@ -59,6 +59,30 @@ class LevelValidatorTest {
     }
 
     @Test
+    fun `eindeutige Lösung mit zwei Verdächtigen im Opfer-Gebiet ergibt NO_CULPRIT`() {
+        // Issue #29: Alle Personen per Achsen-Clues gepinnt ⇒ genau eine Lösung.
+        // Das Opfer-Gebiet (Region 1 = Zellen 9/16/23) enthält aber ZWEI
+        // Verdächtige (p2@9, p4@16) neben dem Opfer (p5@23) – kein eindeutiger
+        // Täter, aber auch keine Mehrdeutigkeit: eigener Grund statt MULTIPLE.
+        val regions = IntArray(25).also { it[9] = 1; it[16] = 1; it[23] = 1 }
+        val clues = listOf(
+            MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0),
+            MurdokuClue(1, MurdokuClueType.IN_COL, value = 0),
+            MurdokuClue(2, MurdokuClueType.IN_ROW, value = 1),
+            MurdokuClue(2, MurdokuClueType.IN_COL, value = 4),
+            MurdokuClue(3, MurdokuClueType.IN_ROW, value = 2),
+            MurdokuClue(3, MurdokuClueType.IN_COL, value = 2),
+            MurdokuClue(4, MurdokuClueType.IN_ROW, value = 3),
+            MurdokuClue(4, MurdokuClueType.IN_COL, value = 1),
+            MurdokuClue(5, MurdokuClueType.IN_ROW, value = 4),
+            MurdokuClue(5, MurdokuClueType.IN_COL, value = 3)
+        )
+        val result = LevelValidator.validate(size, regions, victimCell, IntArray(25), clues)
+        assertEquals(ValidationResult.NO_CULPRIT, result)
+        assertFalse(LevelValidator.isUnique(size, regions, victimCell, IntArray(25), clues))
+    }
+
+    @Test
     fun `Opfer-Fixierung erkennt Schein-Mehrdeutigkeit als UNIQUE`() {
         // p1..p3 per Achsen-Clues gepinnt, p4 aufs Opfer-Gebiet (Zellen 16/23)
         // beschränkt, Opfer (p5) ohne Clue. Ohne Fixierung gibt es zwei Lösungen

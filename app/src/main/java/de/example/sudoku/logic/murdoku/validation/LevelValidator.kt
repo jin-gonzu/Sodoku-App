@@ -13,10 +13,16 @@ import de.example.sudoku.model.walkableCellsOf
 enum class ValidationResult {
     /** Genau eine Lösung und eindeutiger Täter. */
     UNIQUE,
-    /** Mehrere Lösungen (oder keine eindeutige Täterzuordnung). */
+    /** Mehrere Lösungen. */
     MULTIPLE,
     /** Keine Lösung – widersprüchlich. */
     CONTRADICTORY,
+    /**
+     * Genau eine Lösung, aber kein eindeutiger Täter: 0 oder mindestens 2
+     * Verdächtige im Opfer-Gebiet (Issue #29). Keine Mehrdeutigkeit – das
+     * Level ist trotzdem ungültig, aber mit eigenem Grund gemeldet.
+     */
+    NO_CULPRIT,
     /** Solver abgebrochen (Node-Limit erreicht). */
     ABORTED
 }
@@ -77,7 +83,10 @@ internal object LevelValidator {
         return when {
             solutions.isEmpty() -> ValidationResult.CONTRADICTORY
             solutions.size > 1 -> ValidationResult.MULTIPLE
-            MurdokuRules.culprit(solutions[0], size, regions, victimCell, victimPerson) < 0 -> ValidationResult.MULTIPLE
+            // Eindeutige Lösung, aber kein eindeutiger Täter: eigener Grund statt
+            // MULTIPLE (Issue #29) – die Diagnose „mehrere Lösungen“ wäre falsch.
+            MurdokuRules.culprit(solutions[0], size, regions, victimCell, victimPerson) < 0 ->
+                ValidationResult.NO_CULPRIT
             else -> ValidationResult.UNIQUE
         }
     }
