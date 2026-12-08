@@ -1,5 +1,6 @@
 package de.example.sudoku.logic.murdoku
 
+import android.util.Log
 import de.example.sudoku.model.MurdokuObject
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -129,6 +130,7 @@ object MurdokuLevelJson {
     )
 
     /** Teppich-ID in der carpet_objects-Ebene. */
+    private const val TAG = "MurdokuLevelJson"
     private const val CARPET_ID = 5
 
     class LevelFormatException(message: String) : Exception(message)
@@ -165,7 +167,8 @@ object MurdokuLevelJson {
                     runCatching {
                         parse(context.assets.open(path).bufferedReader().use { it.readText() })
                             .copy(difficulty = difficulty)
-                    }.getOrNull()
+                            .also { it.requireValid() } // Issue #38: unspielbare Level überspringen
+                    }.onFailure { Log.w(TAG, "Level-Datei übersprungen: $path", it) }.getOrNull()
                 }
             }
             .awaitAll()

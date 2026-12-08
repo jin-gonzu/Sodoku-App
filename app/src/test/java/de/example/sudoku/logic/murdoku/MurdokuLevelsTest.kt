@@ -8,6 +8,7 @@ import de.example.sudoku.ui.murdokuMultiGroups
 import de.example.sudoku.ui.murdokuObjectLayers
 import de.example.sudoku.ui.regionTextures
 import de.example.sudoku.ui.textureIndexForFloorType
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -286,5 +287,42 @@ class MurdokuLevelsTest {
         // Brett startet leer (JSON enthaelt keine Vorgaben/Lösung)
         assertTrue(state.values.all { it == 0 })
         assertTrue(state.givens.all { it == 0 })
+    }
+
+    @Test
+    fun `requireValid akzeptiert das gebündelte Level ohne Ausnahme (Issue 38)`() {
+        // das reale Asset-Level (inkl. mehr Charaktere als Grid-Größe, leere names)
+        // muss die neue Validierung unverändert bestehen
+        level.requireValid()
+        level.toState()
+    }
+
+    @Test
+    fun `toState wirft bei inkonsistentem Level statt kaputten Zustand zu bauen (Issue 38)`() {
+        val cells = level.size * level.size
+        // falsche regions-Länge
+        assertThrows(IllegalArgumentException::class.java) {
+            level.copy(regions = List(cells - 1) { 0 }).requireValid()
+        }
+        // size außerhalb des erlaubten Bereichs
+        assertThrows(IllegalArgumentException::class.java) {
+            level.copy(size = 0).requireValid()
+        }
+        // ungültige Objekt-ID
+        assertThrows(IllegalArgumentException::class.java) {
+            level.copy(objects = List(cells) { MurdokuObject.entries.size + 1 }).requireValid()
+        }
+        // falsch lange Lösung wurde vorher still durch Null-Liste ersetzt
+        assertThrows(IllegalArgumentException::class.java) {
+            level.copy(bundledSolution = List(cells + 1) { 0 }).requireValid()
+        }
+        // Opfer-Person außerhalb 1..size
+        assertThrows(IllegalArgumentException::class.java) {
+            level.copy(bundledVictimPerson = level.size + 5).requireValid()
+        }
+        // und toState selbst scheitert, statt einen kaputten Zustand zu bauen
+        assertThrows(IllegalArgumentException::class.java) {
+            level.copy(regions = emptyList()).toState()
+        }
     }
 }

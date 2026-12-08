@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuMessage
+import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.walkableCellsOf
 
@@ -70,10 +71,45 @@ data class BundledMurdokuLevel(
 }
 
 /**
+ * Validiert das Level gegen dasselbe Regel-Set wie SavedMurdokuGame.toState() (Issue #38):
+ * Ein fehlerhaftes Asset-/Store-JSON muss hier mit einer klaren Exception scheitern,
+ * statt einen MurdokuState mit inkonsistenten Listen zu erzeugen, der erst mitten
+ * im Spiel oder Rendering als IndexOutOfBounds auffällt.
+ *
+ * JSON-Import-Level dürfen mehr Charaktere als die Grid-Größe führen
+ * (personNames/clueTexts >= size, vgl. #50); names ist bei ihnen leer.
+ */
+fun BundledMurdokuLevel.requireValid() {
+    require(size in 4..16) { "size muss in 4..16 liegen, war $size" }
+    val cells = size * size
+    require(regions.size == cells) { "regions braucht $cells Einträge, hat ${regions.size}" }
+    require(objects.size == cells) { "objects braucht $cells Einträge, hat ${objects.size}" }
+    require(regions.all { it >= 0 })
+    require(objects.all { it in 0..MurdokuObject.entries.size })
+    require(names.isEmpty() || names.size == size)
+    require(regionNames.all { it >= 0 })
+    require(carpetFrames.isEmpty() || carpetFrames.size == cells)
+    require(objectFrames.isEmpty() || objectFrames.size == cells)
+    require(carpetFrames.all { it >= -1 } && objectFrames.all { it >= -1 })
+    // Spiellogik (generierte Level): leer oder passend; falsche Längen wurden
+    // vorher still durch Null-Listen ersetzt
+    require(bundledGivens.isEmpty() || bundledGivens.size == cells)
+    require(bundledSolution.isEmpty() || bundledSolution.size == cells)
+    require((bundledGivens + bundledSolution).all { it in 0..size })
+    require(bundledVictimPerson in -1..size)
+    require(structuredClues.all { it.suspect in 1..size && it.suspect != bundledVictimPerson })
+    require(personNames.isEmpty() || personNames.size >= size)
+    require(clueTexts.isEmpty() || clueTexts.size >= size)
+}
+
+/**
  * Baut den Spielzustand aus einem gebündelten Level: Layout und Optik 1:1 übernommen,
  * Brett leer (die JSON enthält keine Vorgaben/Lösung – die Spiellogik wird separat erzeugt).
+ * Wirft bei inkonsistenten Daten (siehe [requireValid]).
  */
-fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
+fun BundledMurdokuLevel.toState(): MurdokuState {
+    requireValid()
+    return MurdokuState(
     size = size,
     regions = regions,
     regionNames = regionNames,
@@ -109,3 +145,4 @@ fun BundledMurdokuLevel.toState(): MurdokuState = MurdokuState(
     roomNames = roomNames,
     roomLabelPositions = roomLabelPositions
 )
+}
