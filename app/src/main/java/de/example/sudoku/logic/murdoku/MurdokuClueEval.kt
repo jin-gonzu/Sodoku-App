@@ -127,6 +127,11 @@ internal object MurdokuClueEval {
                 MurdokuGeometry.beside(cell, clue.other, size, regions)
             MurdokuClueType.NEXT_TO_EVERY_OBJECT -> objects.size == values.size &&
                 besideEveryObjectOfType(cell, clue.other, size, regions, objects)
+            MurdokuClueType.NEXT_TO_SAME_OBJECT_AS -> {
+                val o = cellOf(clue.other)
+                objects.size == values.size && o >= 0 &&
+                    besideSameInstanceOf(cell, o, clue.value, size, regions, objects)
+            }
         }
     }
 
@@ -270,6 +275,12 @@ internal object MurdokuClueEval {
                 !MurdokuGeometry.beside(cell, clue.other, size, regions)
             MurdokuClueType.NEXT_TO_EVERY_OBJECT -> objects.size == values.size &&
                 (0 until values.size).any { objects[it] == clue.other && !MurdokuGeometry.beside(cell, it, size, regions) }
+            MurdokuClueType.NEXT_TO_SAME_OBJECT_AS -> {
+                // Beide platziert, aber keine gemeinsame Instanz des Typs → definitiv verletzt.
+                val o = cellOf(clue.other)
+                objects.size == values.size && o >= 0 &&
+                    !besideSameInstanceOf(cell, o, clue.value, size, regions, objects)
+            }
         }
     }
 
@@ -337,4 +348,26 @@ internal object MurdokuClueEval {
     private fun besideEveryObjectOfType(cell: Int, type: Int, size: Int, regions: IntArray, objects: IntArray): Boolean =
         (0 until objects.size).any { objects[it] == type } &&
             (0 until objects.size).all { objects[it] != type || MurdokuGeometry.beside(cell, it, size, regions) }
+
+    /**
+     * NEXT_TO_SAME_OBJECT_AS – Instanz-Semantik (Issue #60, „neben demselben <Objekt>
+     * wie <Person>“): Es gibt eine Instanz des Typs [type], neben der BOTH [cellA]
+     * und [cellB] orthogonal (und im selben Gebiet) stehen. Mehrzellen-Objekte
+     * (Bett, Tisch, Auto, Teppich, Kutsche) sind dabei EINE Instanz – zwei Stühle
+     * nebeneinander sind zwei Instanzen.
+     */
+    private fun besideSameInstanceOf(
+        cellA: Int,
+        cellB: Int,
+        type: Int,
+        size: Int,
+        regions: IntArray,
+        objects: IntArray
+    ): Boolean {
+        val instances = MurdokuInstances.instancesOf(objects, size)
+        val besideA = MurdokuInstances.instancesBeside(cellA, objects, instances, size, regions, type)
+        if (besideA.isEmpty()) return false
+        val besideB = MurdokuInstances.instancesBeside(cellB, objects, instances, size, regions, type)
+        return besideA.any { it in besideB }
+    }
 }

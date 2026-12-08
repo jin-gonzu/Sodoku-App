@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku.generator
 
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
+import de.example.sudoku.logic.murdoku.MurdokuInstances
 import de.example.sudoku.logic.murdoku.rules.ClueFamilies
 import de.example.sudoku.logic.murdoku.rules.ClueFamily
 import de.example.sudoku.model.Difficulty
@@ -105,6 +106,18 @@ internal object MurdokuClueGen {
             }
             if (regions[cell] == regions[oc] && countInRegion(solution, regions, size, myRegion) == 2) {
                 raw += MurdokuClue(suspect, MurdokuClueType.ALONE_IN_AREA_WITH, other = other)
+            }
+            // „neben demselben Objekt“ (Issue #60): für jeden Typ, neben dessen
+            // Instanz BOTH der Verdächtige und die Bezugsperson stehen.
+            if (objects.size == size * size) {
+                val instances = MurdokuInstances.instancesOf(objects, size)
+                val mine = MurdokuInstances.instancesBeside(cell, objects, instances, size, regions)
+                val theirs = MurdokuInstances.instancesBeside(oc, objects, instances, size, regions)
+                for (id in mine) {
+                    if (id !in theirs) continue
+                    val t = objects[MurdokuInstances.cellsOf(instances, id).first()]
+                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, other = other, value = t)
+                }
             }
         }
         if (countInRegion(solution, regions, size, myRegion) == 1) {

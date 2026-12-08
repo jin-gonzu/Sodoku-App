@@ -30,7 +30,8 @@ internal object ClueFamilies {
     val RELATIONAL_SIMPLE_TYPES: Set<MurdokuClueType> = setOf(
         MurdokuClueType.NEXT_TO_VICTIM, MurdokuClueType.NOT_NEXT_TO_VICTIM,
         MurdokuClueType.NEXT_TO, MurdokuClueType.SAME_AREA_AS, MurdokuClueType.DIFF_AREA_FROM,
-        MurdokuClueType.ALONE_IN_AREA, MurdokuClueType.ALONE_IN_AREA_WITH
+        MurdokuClueType.ALONE_IN_AREA, MurdokuClueType.ALONE_IN_AREA_WITH,
+        MurdokuClueType.NEXT_TO_SAME_OBJECT_AS
     )
 
     val RELATIONAL_HARD_TYPES: Set<MurdokuClueType> = setOf(

@@ -69,7 +69,15 @@ enum class MurdokuClueType {
      * (ordinal+1) – Schnittmenge aller Instanzen, nicht Vereinigung.
      * Hinten angefügt (Ordinal-Stabilität).
      */
-    NEXT_TO_EVERY_OBJECT
+    NEXT_TO_EVERY_OBJECT,
+    /**
+     * Steht neben DEMSELBEN Objekt wie die Bezugsperson [MurdokuClue.other] –
+     * Instanz-Identität statt bloßem Zelltyp (Issue #60): Ein Mehrzellen-Objekt
+     * (z. B. ein 2-Zellen-Bett) ist EINE Instanz; erfüllt, wenn beide neben
+     * derselben Instanz des Typs [MurdokuClue.value] (ordinal+1) stehen.
+     * Hinten angefügt (Ordinal-Stabilität).
+     */
+    NEXT_TO_SAME_OBJECT_AS
 }
 
 @Serializable

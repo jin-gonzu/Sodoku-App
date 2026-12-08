@@ -101,6 +101,10 @@ internal fun MurdokuClue.asText(
         }
         MurdokuClueType.NEXT_TO_EVERY_OBJECT ->
             stringResource(R.string.murdoku_clue_next_to_every_object, s, objName(other))
+        MurdokuClueType.NEXT_TO_SAME_OBJECT_AS ->
+            stringResource(
+                R.string.murdoku_clue_next_to_same_object, s, objName(value), personLabel(other, victimPerson)
+            )
         MurdokuClueType.ANY_OF -> {
             val parts = ArrayList<String>(alternatives.size)
             for (alt in alternatives) parts.add(alt.asText(size, victimPerson, objects, regionLabels))
