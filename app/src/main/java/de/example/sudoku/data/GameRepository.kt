@@ -90,6 +90,24 @@ class GameRepository(private val store: DataStore<Preferences>) {
         store.edit { it[KEY_STATS] = json.encodeToString(stats) }
     }
 
+    /**
+     * Atomares Read-Modify-Write der Statistik (Issue #35): läuft in einer
+     * DataStore-Transaktion und ist damit gegen konkurrierende Updates aus
+     * Sudoku- und Murdoku-ViewModel serialisiert – das frühere getrennte
+     * loadStats/saveStats in den ViewModels konnte Updates verlieren.
+     */
+    suspend fun updateStats(transform: (Stats) -> Stats): Stats {
+        var updated = Stats()
+        store.edit { prefs ->
+            val current = prefs[KEY_STATS]
+                ?.let { runCatching { json.decodeFromString<Stats>(it) }.getOrNull() }
+                ?: Stats()
+            updated = transform(current)
+            prefs[KEY_STATS] = json.encodeToString(updated)
+        }
+        return updated
+    }
+
     suspend fun saveSettings(settings: Settings) {
         store.edit {
             it[KEY_SHOW_ERRORS] = settings.showErrors

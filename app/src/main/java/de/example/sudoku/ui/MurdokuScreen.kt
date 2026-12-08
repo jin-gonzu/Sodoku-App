@@ -259,8 +259,14 @@ fun MurdokuContent(
                         scaleX = zoom, scaleY = zoom,
                         translationX = pan.x, translationY = pan.y
                     )
+                    // Issue #53: Zwei getrennte pointerInput-Blöcke – detectTapGestures
+                    // ist eine suspendierende Endlosschleife; im selben Block würde der
+                    // detectTransformGestures-Aufruf darunter NIE erreicht und Pinch-Zoom/
+                    // Panning bliebe tot. Nur der Doppel-Tipp-Reset lief vorher.
                     .pointerInput(Unit) {
                         detectTapGestures(onDoubleTap = { zoom = 1f; pan = Offset.Zero })
+                    }
+                    .pointerInput(Unit) {
                         detectTransformGestures { _, panChange, zoomChange, _ ->
                             zoom = (zoom * zoomChange).coerceIn(1f, 4f)
                             pan = if (zoom == 1f) Offset.Zero else pan + panChange
@@ -431,7 +437,12 @@ fun MurdokuContent(
                             .forEach { appendLine("• " + it.asText(s.victimPerson, s.objects, regionLabels)) }
                     }
                     3 -> h.explanation
-                    4 -> stringResource(R.string.murdoku_hint_stage4) + " " + h.cells.joinToString(", ")
+                    // Issue #56: Zellen als Zeile/Spalte auflösen – rohe Indizes sind
+                    // auf dem Brett nicht auffindbar (vgl. RxCy-Notation im Sudoku-Teil).
+                    4 -> stringResource(R.string.murdoku_hint_stage4) + " " +
+                        h.cells.joinToString(", ") { c ->
+                            "Z" + (c / s.size + 1) + "/S" + (c % s.size + 1)
+                        }
                     else -> stringResource(R.string.murdoku_hint_stage5, h.ruleId, h.difficultyWeight) +
                         "\n" + h.explanation
                 }

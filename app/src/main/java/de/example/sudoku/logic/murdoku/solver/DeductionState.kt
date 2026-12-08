@@ -77,10 +77,20 @@ internal data class DeductionState(
     }
 
     override fun hashCode(): Int {
+        // Alle an equals beteiligten Felder (Issue #49): Ein Hash über eine
+        // Teilmenge würde ungleiche Zustände systematisch kollidieren lassen.
         var h = size
+        h = 31 * h + victimCell
+        h = 31 * h + victimPerson
         h = 31 * h + regions.contentHashCode()
-        h = 31 * h + values.contentHashCode()
+        h = 31 * h + givens.contentHashCode()
         h = 31 * h + clues.hashCode()
+        h = 31 * h + objects.contentHashCode()
+        h = 31 * h + walkable.hashCode()
+        h = 31 * h + values.contentHashCode()
+        h = 31 * h + candidates.contentHashCode()
+        h = 31 * h + marks.hashCode()
+        h = 31 * h + culpritIdentified
         return h
     }
 }

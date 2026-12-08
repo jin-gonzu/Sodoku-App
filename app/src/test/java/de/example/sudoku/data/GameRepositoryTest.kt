@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -238,5 +240,22 @@ class GameRepositoryTest {
         repo.saveGame(SavedGame.from(state, 0))
         val restored = repo.load().game!!.toState()
         assertEquals(cages, restored.cages)
+    }
+
+    @Test
+    fun `updateStats - parallele Updates aus zwei Kontexten gehen nicht verloren (Issue 35)`() = runBlocking {
+        // Issue #35: Sudoku- und Murdoku-ViewModel machen je read-modify-write auf
+        // denselben Stats. updateStats serialisiert über die DataStore-Transaktion –
+        // 2 x 25 parallel gestartete Updates müssen alle 50 ankommen.
+        val repo = makeRepo()
+        val jobs = (1..25).map { i ->
+            launch { repo.updateStats { it.update("A") { e -> e.copy(played = e.played + 1) } } }
+        } + (1..25).map {
+            launch { repo.updateStats { it.update("B") { e -> e.copy(solved = e.solved + 1) } } }
+        }
+        jobs.joinAll()
+        val stats = repo.loadStats()
+        assertEquals(25, stats["A"].played)
+        assertEquals(25, stats["B"].solved)
     }
 }

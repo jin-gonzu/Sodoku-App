@@ -4,6 +4,7 @@ import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyAnalyzer
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
 import de.example.sudoku.logic.murdoku.rules.ClueFamilies
+import de.example.sudoku.logic.murdoku.solver.HumanSolveOutcome
 import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
 import de.example.sudoku.logic.murdoku.solver.HumanSolver
 import de.example.sudoku.logic.murdoku.validation.AttemptDiagnostics
@@ -59,6 +60,9 @@ private sealed interface AttemptOutcome {
         val humanResult: HumanSolveResult? = null
     ) : AttemptOutcome
 }
+
+/** Ergebnis der Human-Solvable-Reparatur: finales Clue-Set + der zugehörige Human-Solve-Lauf (Issue #31). */
+private class RepairedClues(val clues: List<MurdokuClue>, val outcome: HumanSolveOutcome)
 
 /** Ergebnis des Pruning: Ok mit entfernter Reihenfolge (für die Human-Solvable-Reparatur) oder Failed. */
 private sealed interface PruneOutcome {
@@ -325,13 +329,14 @@ internal object MurdokuGenerator {
         //    UND vollständige logische Lösbarkeit (Human Solver auf der Deduction Engine, §12.2).
         //    Beim Pruning entfernte Clues werden dazu nötigenfalls zurückgeholt (Reparatur),
         //    damit das Level nicht nur eindeutig, sondern nachvollziehbar lösbar bleibt.
-        val finalClues = ensureHumanSolvable(
+        val repaired = ensureHumanSolvable(
             size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all
         ) ?: return AttemptOutcome.Rejected(
             AttemptRejectReason.NOT_HUMAN_SOLVABLE,
             validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues, victimPerson = victimPerson),
             humanResult = humanOutcome(size, regions, victimCell, victimPerson, objects, pruned.clues).result
         )
+        val finalClues = repaired.clues
         report(GenerationPhase.VERIFY)
 
         // finale Validierung mit vollem Node-Limit – harte Anforderung (§16.1)
@@ -343,7 +348,9 @@ internal object MurdokuGenerator {
         val culprit = MurdokuRules.culprit(solution, size, regions, victimCell, victimPerson)
         if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
 
-        val human = humanOutcome(size, regions, victimCell, victimPerson, objects, finalClues)
+        // Human-Solve-Lauf aus der Reparatur wiederverwenden (Issue #31) – der
+        // letzte erfolgreiche Lauf lief exakt auf finalClues.
+        val human = repaired.outcome
         if (human.result != HumanSolveResult.FULLY_SOLVABLE) {
             return AttemptOutcome.Rejected(
                 AttemptRejectReason.NOT_HUMAN_SOLVABLE,
@@ -424,6 +431,8 @@ internal object MurdokuGenerator {
      * die die harten Clue-Regeln (keine Pins, max. 1 Line-Suspect, keine Duplikate)
      * nicht verletzen und die Eindeutigkeit bewahren. null = nicht lösbar ⇒ Versuch
      * wird verworfen. Ohne Zeitprüfung (Issue #27): Ein Versuch läuft immer komplett.
+     * Gibt den erfolgreichen Human-Solve-Lauf mit zurück, damit tryGenerate ihn
+     * nicht erneut starten muss (Issue #31).
      */
     private fun ensureHumanSolvable(
         size: Int,
@@ -434,10 +443,10 @@ internal object MurdokuGenerator {
         clues: List<MurdokuClue>,
         removedOrder: List<MurdokuClue>,
         all: List<MurdokuClue>
-    ): List<MurdokuClue>? {
+    ): RepairedClues? {
         var current = clues
-        if (humanOutcome(size, regions, victimCell, victimPerson, objects, current).result == HumanSolveResult.FULLY_SOLVABLE) {
-            return current
+        humanOutcome(size, regions, victimCell, victimPerson, objects, current).let {
+            if (it.result == HumanSolveResult.FULLY_SOLVABLE) return RepairedClues(current, it)
         }
         val removedSet = (all - current).toSet()
         // zuletzt entfernte Clues zuerst zurückholen (die haben den Bruch verursacht)
@@ -449,8 +458,8 @@ internal object MurdokuGenerator {
             if (i >= 150) return null
             if (!keepsHardClueRules(current, clue)) continue
             current = current + clue
-            if (humanOutcome(size, regions, victimCell, victimPerson, objects, current).result == HumanSolveResult.FULLY_SOLVABLE) {
-                return current
+            humanOutcome(size, regions, victimCell, victimPerson, objects, current).let {
+                if (it.result == HumanSolveResult.FULLY_SOLVABLE) return RepairedClues(current, it)
             }
         }
         return null
@@ -519,6 +528,7 @@ internal object MurdokuGenerator {
             compareByDescending<MurdokuClue> { (sigCounts[clueSignature(it)] ?: 1) > 1 }
                 .thenByDescending { rank[it.type] ?: 0 }
         )
+        val pruneLimit = pruneNodeLimitFor(size)
         var current = clues
         val removed = mutableListOf<MurdokuClue>()
         var sinceCheck = 0
@@ -528,7 +538,7 @@ internal object MurdokuGenerator {
             val remainingForSuspect = current.count { it.suspect == clue.suspect }
             if (remainingForSuspect <= 2) continue
             val candidate = current - clue
-            if (isUnique(size, regions, victimCell, victimPerson, objects, candidate)) {
+            if (isUnique(size, regions, victimCell, victimPerson, objects, candidate, pruneLimit)) {
                 current = candidate
                 removed += clue
                 // Lösbarkeits-Checkpoint (harte Anforderung §16.2): alle 25 Entfernungen
@@ -583,10 +593,11 @@ internal object MurdokuGenerator {
         candidates: List<MurdokuClue>
     ): List<MurdokuClue>? {
         var current = clues
+        val pruneLimit = pruneNodeLimitFor(size)
         fun canRemove(clue: MurdokuClue): Boolean {
             // Jeder Verdächtige behält mindestens einen Clue.
             if (current.count { it.suspect == clue.suspect } <= 1) return false
-            return isUnique(size, regions, victimCell, victimPerson, objects, current - clue)
+            return isUnique(size, regions, victimCell, victimPerson, objects, current - clue, pruneLimit)
         }
         fun remove(clue: MurdokuClue) { current = current - clue }
         // a) doppelte Clues auflösen: erst entfernen; zerstört das die Eindeutigkeit, durch
@@ -606,7 +617,7 @@ internal object MurdokuGenerator {
                     c.suspect == clue.suspect &&
                         clueSignature(c) != dup.key &&
                         current.none { clueSignature(it) == clueSignature(c) } &&
-                        isUnique(size, regions, victimCell, victimPerson, objects, (current - clue) + c)
+                        isUnique(size, regions, victimCell, victimPerson, objects, (current - clue) + c, pruneLimit)
                 }
                 if (replacement != null) {
                     remove(clue)
@@ -659,6 +670,14 @@ internal object MurdokuGenerator {
         return current
     }
 
+    /**
+     * Reduziertes Node-Limit für Prune-Checks (Issue #31): Prune-Kandidaten sind
+     * Teilmengen eines bereits als eindeutig validierten Sets – die Lösungszahl ist
+     * klein, das volle Limit (bis 150 Mio. Knoten bei 16x16) braucht es hier nicht.
+     * ABORTED wirkt konservativ: Der Clue bleibt stehen.
+     */
+    internal fun pruneNodeLimitFor(size: Int): Long = LevelValidator.nodeLimitFor(size) / 10
+
     /** true, wenn es zu [clues] genau eine Lösung gibt und der Täter eindeutig feststeht. */
     private fun isUnique(
         size: Int,
@@ -666,8 +685,10 @@ internal object MurdokuGenerator {
         victimCell: Int,
         victimPerson: Int,
         objects: IntArray,
-        clues: List<MurdokuClue>
-    ): Boolean = LevelValidator.isUnique(size, regions, victimCell, objects, clues, victimPerson)
+        clues: List<MurdokuClue>,
+        nodeLimit: Long = LevelValidator.nodeLimitFor(size)
+    ): Boolean = LevelValidator.validate(size, regions, victimCell, objects, clues, nodeLimit, victimPerson) ==
+        ValidationResult.UNIQUE
 
     /**
      * Passender Reject-Reason für eine fehlgeschlagene Validierung (Issue #29):

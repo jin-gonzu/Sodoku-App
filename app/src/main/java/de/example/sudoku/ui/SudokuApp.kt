@@ -19,7 +19,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -93,6 +95,21 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
     var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
+    /** Anstehender Modus-Wechsel mit Bestätigungsfrage (Issue #37), null = kein Dialog. */
+    var pendingModeSwitch by rememberSaveable { mutableStateOf<String?>(null) }
+
+    /** Sudoku-Modus starten; gilt der laufende Stand als angefangen, vorher fragen (Issue #37). */
+    fun switchSudokuMode(target: GameMode) {
+        val runningGame = !state.finished && state.values != state.puzzle
+        if (state.mode != target && runningGame) {
+            pendingModeSwitch = target.name
+        } else {
+            gameKind = GameKind.SUDOKU
+            if (state.mode != target) vm.newGame(target, state.difficulty)
+            vm.setLastKind(GameKind.SUDOKU.name)
+            currentScreen = AppScreen.GAME
+        }
+    }
 
     /** Level aus einer Liste starten: als neuen Murdoku-Fall laden und ins Spiel wechseln. */
     fun startMurdokuLevel(level: BundledMurdokuLevel) {
@@ -104,16 +121,17 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         currentScreen = AppScreen.GAME
     }
 
-    // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen noch Dialog offen sind.
-    val timerPaused = currentScreen != AppScreen.GAME || showNewGameDialog
+    // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen
+    // noch ein Dialog offen ist. Nur das AKTIVE Spiel wird getickt (Issue #33) – sonst liefe
+    // die Uhr des inaktiven Spiels im Hintergrund weiter und verfälschte Bestzeiten.
+    val timerPaused = currentScreen != AppScreen.GAME || showNewGameDialog || showMurdokuGenerateDialog
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, timerPaused) {
+    LaunchedEffect(lifecycleOwner, timerPaused, gameKind) {
         if (!timerPaused) {
             lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     delay(1000)
-                    vm.tick()
-                    murdokuVm.tick()
+                    if (gameKind == GameKind.MURDOKU) murdokuVm.tick() else vm.tick()
                 }
             }
         }
@@ -186,18 +204,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
             when (currentScreen) {
                 AppScreen.HOME -> {
                     HomeScreen(
-                        onSudoku = {
-                            gameKind = GameKind.SUDOKU
-                            if (state.mode != GameMode.NORMAL) vm.newGame(GameMode.NORMAL, state.difficulty)
-                            vm.setLastKind(GameKind.SUDOKU.name)
-                            currentScreen = AppScreen.GAME
-                        },
-                        onKiller = {
-                            gameKind = GameKind.SUDOKU
-                            if (state.mode != GameMode.KILLER) vm.newGame(GameMode.KILLER, state.difficulty)
-                            vm.setLastKind(GameKind.SUDOKU.name)
-                            currentScreen = AppScreen.GAME
-                        },
+                        onSudoku = { switchSudokuMode(GameMode.NORMAL) },
+                        onKiller = { switchSudokuMode(GameMode.KILLER) },
                         onMurdoku = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
@@ -343,6 +351,30 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                 currentScreen = AppScreen.GAME
             },
             onDismiss = { showNewGameDialog = false }
+        )
+    }
+
+    // Issue #37: Modus-Wechsel vom Home-Screen vernichtet einen angefangenen
+    // Sudoku/Killer-Spielstand (beide teilen sich denselben Slot) – vorher fragen.
+    pendingModeSwitch?.let { modeName ->
+        val target = GameMode.entries.first { it.name == modeName }
+        AlertDialog(
+            onDismissRequest = { pendingModeSwitch = null },
+            title = { Text(stringResource(R.string.discard_game_title)) },
+            text = { Text(stringResource(R.string.discard_game_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val discard = target // Reihenfolge: erst Dialog zu, dann neues Spiel
+                    pendingModeSwitch = null
+                    gameKind = GameKind.SUDOKU
+                    vm.newGame(discard, state.difficulty)
+                    vm.setLastKind(GameKind.SUDOKU.name)
+                    currentScreen = AppScreen.GAME
+                }) { Text(stringResource(R.string.discard_game_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingModeSwitch = null }) { Text(stringResource(R.string.dialog_cancel)) }
+            }
         )
     }
 

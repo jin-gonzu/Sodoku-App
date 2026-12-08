@@ -89,6 +89,13 @@ class UpdateManager(
 
     /** Lädt die APK des übergebenen Releases in den app-eigenen Download-Ordner. */
     fun startDownload(info: ReleaseInfo) {
+        // Guard analog checkForUpdate (Issue #39): ein zweiter Start mitten im
+        // Download überschreibt downloadId/-File und registriert einen zweiten
+        // Completion-Receiver, ohne den ersten zu entfernen (Receiver-Leak).
+        when (_state.value) {
+            is UiState.Checking, is UiState.Downloading -> return
+            else -> {}
+        }
         scope.launch {
             try {
                 val dm = downloadManager()
@@ -198,6 +205,8 @@ class UpdateManager(
     }
 
     private fun registerCompletionReceiver() {
+        // alten Receiver sicher entfernen (Issue #39), dann neu registrieren
+        unregisterReceiver()
         val r = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)

@@ -1,6 +1,7 @@
 package de.example.sudoku
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -160,11 +161,14 @@ class MurdokuViewModel(
                         colorSchemeIndex = colorSchemeIndex, themeId = themeId,
                         onProgress = { _generationProgress.value = it }
                     )
-                }.getOrNull()
+                }.onFailure { Log.e(TAG, "Murdoku-Generierung fehlgeschlagen (size=$size, $difficulty)", it) }
+                    .getOrNull()
             }
             _generationProgress.value = null
             if (generated == null) {
-                _state.update { it.copy(isLoading = false, message = MurdokuMessage.NewGame(difficulty)) }
+                // Issue #36: Kein falsches "Neues Spiel" melden – der alte Fall bleibt
+                // unangetastet auf dem Brett, eigene Fehlermeldung statt Erfolgsnachricht.
+                _state.update { it.copy(isLoading = false, message = MurdokuMessage.GenerationFailed) }
                 return@launch
             }
             // Generiertes Level als JSON sichern, damit es später wieder spielbar ist.
@@ -435,7 +439,15 @@ class MurdokuViewModel(
             victimPerson = s.victimPerson,
             stage = stage
         )
-        _state.update { it.copy(stagedHint = hint, hints = it.hints + 1, activeHint = null) }
+        // Issue #42: hints nur beim ERSTEN Stufen-Aufruf eines logischen Schritts
+        // (Stufe 1) erhöhen – weitere Stufen desselben Schritts sind kein neuer Hinweis.
+        _state.update {
+            it.copy(
+                stagedHint = hint,
+                hints = if (stage == 1) it.hints + 1 else it.hints,
+                activeHint = null
+            )
+        }
     }
 
     // ---------------------------------------------------------------- Undo
@@ -498,7 +510,9 @@ class MurdokuViewModel(
         val time = _elapsed.value
         updateStats(statKey(GameMode.MURDOKU, s.difficulty)) { e ->
             val streak = e.streak + 1
-            val best = if (e.bestSeconds == 0 || time < e.bestSeconds) time else e.bestSeconds
+            // Issue #42: Bestzeiten nur ohne Hinweise zählen – wie im Sudoku-Teil,
+            // damit die Statistik nicht zwei Spielstile mischt.
+            val best = if (s.hints == 0 && (e.bestSeconds == 0 || time < e.bestSeconds)) time else e.bestSeconds
             e.copy(solved = e.solved + 1, bestSeconds = best, streak = streak, bestStreak = maxOf(e.bestStreak, streak))
         }
     }
@@ -509,15 +523,18 @@ class MurdokuViewModel(
      */
     private fun updateStats(key: String, transform: (StatEntry) -> StatEntry) {
         viewModelScope.launch {
-            val current = runCatching { repository.loadStats() }.getOrDefault(_stats.value)
-            val updated = current.update(key, transform)
+            // Atomares Read-Modify-Write im Repository (Issue #35): serialisiert gegen
+            // parallele Updates des anderen ViewModels – kein Lost-Update mehr.
+            val updated = runCatching {
+                repository.updateStats { it.update(key, transform) }
+            }.getOrDefault(_stats.value)
             _stats.value = updated
-            runCatching { repository.saveStats(updated) }
         }
     }
 
     companion object {
 
+        private const val TAG = "MurdokuViewModel"
         private const val MAX_UNDO = 200
 
         fun factory(context: Context): ViewModelProvider.Factory {

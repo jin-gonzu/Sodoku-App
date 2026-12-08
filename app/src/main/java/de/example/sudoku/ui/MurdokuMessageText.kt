@@ -14,6 +14,7 @@ fun MurdokuMessage.asString(
     MurdokuMessage.Select -> stringResource(R.string.msg_select)
     MurdokuMessage.Generating -> stringResource(R.string.msg_generating)
     is MurdokuMessage.NewGame -> stringResource(R.string.murdoku_msg_new, stringResource(difficulty.labelRes))
+    MurdokuMessage.GenerationFailed -> stringResource(R.string.murdoku_msg_generation_failed)
     is MurdokuMessage.LevelLoaded -> stringResource(R.string.murdoku_msg_level_loaded, title)
     is MurdokuMessage.VictimSet -> stringResource(R.string.murdoku_msg_victim_set, personName(person))
     MurdokuMessage.Resumed -> stringResource(R.string.msg_resumed)

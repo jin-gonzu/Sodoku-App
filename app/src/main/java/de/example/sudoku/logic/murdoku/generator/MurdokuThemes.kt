@@ -45,7 +45,7 @@ internal object MurdokuThemes {
         Theme(
             id = "büro",
             displayName = "Büro",
-            rooms = listOf("Großraumbüro", "Chefbüro", "Besprechungsraum", "Empfang", "Flur", "Druckraum", " Kopierraum", "Sekretariat", "Archiv", "Serverraum", "Pausenraum", "Garderobe", "Terrasse", "Konferenzraum", "Bibliothek"),
+            rooms = listOf("Großraumbüro", "Chefbüro", "Besprechungsraum", "Empfang", "Flur", "Druckraum", "Kopierraum", "Sekretariat", "Archiv", "Serverraum", "Pausenraum", "Garderobe", "Terrasse", "Konferenzraum", "Bibliothek"),
             outdoor = listOf("Terrasse")
         ),
         Theme(

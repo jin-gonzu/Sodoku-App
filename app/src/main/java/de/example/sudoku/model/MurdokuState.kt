@@ -17,6 +17,8 @@ fun personLabel(person: Int, victimPerson: Int): String {
     // victimPerson < 1 = Opfer noch nicht gesetzt: niemand wird übersprungen, „V“ bleibt reserviert.
     if (victimPerson >= 1 && person > victimPerson) idx--
     var letter = 'A' + idx
+    // „V“ bleibt fürs Opfer reserviert: Erst ab 22 Verdächtigen (size > 22, App-
+    // Maximum ist 16) erreicht die Folge den Buchstaben V – Zukunftssicherung.
     if (letter >= 'V') letter += 1
     return letter.toString()
 }

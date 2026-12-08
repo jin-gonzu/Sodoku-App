@@ -80,6 +80,9 @@
     <string name="dialog_difficulty">Schwierigkeitsgrad:</string>
     <string name="dialog_start">Spiel starten</string>
     <string name="dialog_cancel">Abbrechen</string>
+    <string name="discard_game_title">Laufendes Spiel verwerfen?</string>
+    <string name="discard_game_text">Du hast ein Spiel angefangen. Wenn du den Modus wechselst, geht der aktuelle Spielstand verloren.</string>
+    <string name="discard_game_confirm">Verwerfen</string>
     <string name="win_title">Geschafft! 🎉</string>
     <string name="win_text">Du hast das Rätsel gelöst.</string>
     <string name="win_time">Zeit: %1$s</string>
@@ -127,6 +130,7 @@
 
     <!-- Murdoku -->
     <string name="murdoku_msg_new">Neuer Fall (%1$s) – platziere alle Personen und finde den Täter!</string>
+    <string name="murdoku_msg_generation_failed">Level konnte nicht generiert werden – der alte Fall bleibt stehen. Bitte erneut versuchen.</string>
     <string name="murdoku_msg_level_loaded">Level „%1$s“ geladen – platziere alle Personen und finde den Täter!</string>
     <string name="murdoku_msg_victim_set">Opfer %1$s positioniert.</string>
     <string name="murdoku_msg_placed">Person %1$s platziert.</string>

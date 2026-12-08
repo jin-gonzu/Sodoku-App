@@ -339,7 +339,7 @@ internal object MurdokuFurnishingRecipes {
         "wohnzimmer" to Archetype.LIVING, "lounge" to Archetype.LIVING, "empfang" to Archetype.LIVING, "foyer" to Archetype.LIVING, "flur" to Archetype.LIVING, "pausenraum" to Archetype.LIVING, "wartebereich" to Archetype.LIVING, "bar" to Archetype.DINING, "bauernhaus" to Archetype.LIVING, "spielzimmer" to Archetype.LIVING, "ballsaal" to Archetype.LIVING, "wintergarten" to Archetype.LIVING,
         "musikzimmer" to Archetype.MUSIC,
         "esszimmer" to Archetype.DINING, "speisesaal" to Archetype.DINING, "cafeteria" to Archetype.DINING,
-        "arbeitszimmer" to Archetype.OFFICE, "büro" to Archetype.OFFICE, "großraumbüro" to Archetype.OFFICE, "chefbüro" to Archetype.OFFICE, "besprechungsraum" to Archetype.OFFICE, "sekretariat" to Archetype.OFFICE, "direktor" to Archetype.OFFICE, "labor" to Archetype.OFFICE, "kriminaltechnik" to Archetype.OFFICE, "verhörraum" to Archetype.OFFICE, "untersuchungszimmer" to Archetype.OFFICE, "op" to Archetype.OFFICE, "röntgen" to Archetype.OFFICE, "klassenzimmer" to Archetype.OFFICE, "lehrerzimmer" to Archetype.OFFICE, "serverraum" to Archetype.OFFICE,
+        "arbeitszimmer" to Archetype.OFFICE, "büro" to Archetype.OFFICE, "großraumbüro" to Archetype.OFFICE, "chefbüro" to Archetype.OFFICE, "besprechungsraum" to Archetype.OFFICE, "sekretariat" to Archetype.OFFICE, "direktor" to Archetype.OFFICE, "labor" to Archetype.OFFICE, "kriminaltechnik" to Archetype.OFFICE, "verhörraum" to Archetype.OFFICE, "untersuchungszimmer" to Archetype.OFFICE, "op" to Archetype.OFFICE, "röntgen" to Archetype.OFFICE, "klassenzimmer" to Archetype.OFFICE, "lehrerzimmer" to Archetype.OFFICE, "serverraum" to Archetype.OFFICE, "kopierraum" to Archetype.OFFICE, "druckraum" to Archetype.OFFICE,
         "bibliothek" to Archetype.LIBRARY,
         "aula" to Archetype.AUDITORIUM,
         "lager" to Archetype.STORAGE, "abstellraum" to Archetype.STORAGE, "keller" to Archetype.STORAGE, "dachboden" to Archetype.STORAGE, "archiv" to Archetype.STORAGE, "asservatenkammer" to Archetype.STORAGE, "teilelager" to Archetype.STORAGE, "reifenlager" to Archetype.STORAGE, "schuppen" to Archetype.STORAGE,
@@ -418,7 +418,8 @@ internal object MurdokuFurnishingRecipes {
 
     /** Archetyp eines Raums anhand seines Namens und ob er outdoor ist. */
     fun archetypeOf(roomName: String, outside: Boolean): Archetype {
-        val key = roomName.lowercase().removePrefix("room.")
+        // trim() härtet gegen führende/nachstehende Leerzeichen in Theme-Raumnamen (Issue #52)
+        val key = roomName.trim().lowercase().removePrefix("room.")
         return ARCHETYPE_OF[key] ?: keywordArchetype(key, outside)
     }
 

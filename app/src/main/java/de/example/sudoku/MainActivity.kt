@@ -17,6 +17,8 @@ import de.example.sudoku.ui.SudokuApp
 import de.example.sudoku.ui.SudokuTheme
 import de.example.sudoku.ui.UpdateDialogs
 import de.example.sudoku.update.UpdateManager
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 class MainActivity : ComponentActivity() {
 
@@ -53,9 +55,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        // Blockierend: der Write muss durch sein, bevor der Prozess (Swipe away, Herunterfahren) sterben kann.
-        viewModel.saveNowBlocking()
-        murdokuViewModel.saveNowBlocking()
+        // Blockierend: der Write muss durch sein, bevor der Prozess (Swipe away, Herunterfahren)
+        // sterben kann. Beide Saves PARALLEL und mit reduziertem Timeout (Issue #40) –
+        // Worst Case ~1 s statt ~4 s blockierter Main-Thread.
+        runBlocking {
+            launch { viewModel.saveNowBlocking() }
+            launch { murdokuViewModel.saveNowBlocking() }
+        }
         super.onStop()
     }
 }

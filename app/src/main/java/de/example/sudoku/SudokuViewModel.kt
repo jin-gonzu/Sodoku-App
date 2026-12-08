@@ -534,10 +534,12 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
      */
     private fun updateStats(key: String, transform: (StatEntry) -> StatEntry) {
         viewModelScope.launch {
-            val current = runCatching { repository.loadStats() }.getOrDefault(_stats.value)
-            val updated = current.update(key, transform)
+            // Atomares Read-Modify-Write im Repository (Issue #35): serialisiert gegen
+            // parallele Updates des anderen ViewModels – kein Lost-Update mehr.
+            val updated = runCatching {
+                repository.updateStats { it.update(key, transform) }
+            }.getOrDefault(_stats.value)
             _stats.value = updated
-            runCatching { repository.saveStats(updated) }
         }
     }
 

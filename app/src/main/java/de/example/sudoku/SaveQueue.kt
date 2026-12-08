@@ -71,7 +71,7 @@ internal class SaveQueue<T>(
     }
 
     /** Blockierender Write (z. B. aus Activity.onStop()), mit Timeout. */
-    fun saveNow(item: T, timeoutMs: Long = 2_000) {
+    fun saveNow(item: T, timeoutMs: Long = 1_000) {
         val s = synchronized(sendLock) { seq.incrementAndGet() }
         val written = runBlocking {
             withTimeoutOrNull(timeoutMs) {
