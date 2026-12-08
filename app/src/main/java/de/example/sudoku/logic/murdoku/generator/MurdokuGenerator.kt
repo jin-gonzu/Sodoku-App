@@ -349,15 +349,9 @@ internal object MurdokuGenerator {
         if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
 
         // Human-Solve-Lauf aus der Reparatur wiederverwenden (Issue #31) – der
-        // letzte erfolgreiche Lauf lief exakt auf finalClues.
+        // letzte erfolgreiche Lauf lief exakt auf finalClues. RepairedClues ist
+        // nur bei FULLY_SOLVABLE nicht-null, ein erneuter Check wäre toter Code.
         val human = repaired.outcome
-        if (human.result != HumanSolveResult.FULLY_SOLVABLE) {
-            return AttemptOutcome.Rejected(
-                AttemptRejectReason.NOT_HUMAN_SOLVABLE,
-                validation = ValidationResult.UNIQUE,
-                humanResult = human.result
-            )
-        }
 
         val level = GeneratedMurdokuLevel(
             title = "Generiert ${baseSeed + attempt}",

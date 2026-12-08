@@ -19,6 +19,12 @@ enum class HintStage { SUBTLE, COMBINATION, EXPLANATION, CELLS, FULL_STEP }
 data class StagedHint(
     /** Stufe 1..5. */
     val stage: Int,
+    /**
+     * Identität des logischen Schritts (regelunabhängig von der Stufe, Issue #42):
+     * Gleicher Schritt über alle Stufen hinweg – danach entscheidet requestHint,
+     * ob ein Klick ein NEUER Hinweis ist oder nur die nächste Stufe desselben.
+     */
+    val stepKey: String,
     val ruleId: String,
     /** Betroffene Person (ab Stufe 1). */
     val person: Int,
@@ -38,6 +44,7 @@ internal object StagedHintBuilder {
         val s = stage.coerceIn(1, 5)
         return StagedHint(
             stage = s,
+            stepKey = stepKeyOf(step),
             ruleId = if (s >= 5) step.ruleId else "",
             person = step.affectedPerson,
             clueIndices = if (s >= 2) step.referencedClues else emptyList(),
@@ -45,5 +52,12 @@ internal object StagedHintBuilder {
             cells = if (s >= 4) (step.eliminatedCells + step.remainingCells) else emptySet(),
             difficultyWeight = if (s >= 5) step.difficultyWeight else 0
         )
+    }
+
+    /** Stabiler Schlüssel des Deduction-Schritts (unabhängig von der Hinweis-Stufe). */
+    private fun stepKeyOf(step: DeductionStep): String = buildString {
+        append(step.ruleId).append('|').append(step.kind).append('|')
+        append(step.affectedPerson).append('|')
+        append(step.eliminatedCells.sorted().joinToString(","))
     }
 }

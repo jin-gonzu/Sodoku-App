@@ -17,6 +17,7 @@ import de.example.sudoku.ui.SudokuApp
 import de.example.sudoku.ui.SudokuTheme
 import de.example.sudoku.ui.UpdateDialogs
 import de.example.sudoku.update.UpdateManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
@@ -58,9 +59,12 @@ class MainActivity : ComponentActivity() {
         // Blockierend: der Write muss durch sein, bevor der Prozess (Swipe away, Herunterfahren)
         // sterben kann. Beide Saves PARALLEL und mit reduziertem Timeout (Issue #40) –
         // Worst Case ~1 s statt ~4 s blockierter Main-Thread.
+        // launch auf Dispatchers.IO: saveNowBlocking blockiert seinen Thread
+        // (inneres runBlocking). Ohne eigenen Dispatcher würden beide Saves auf
+        // dem single-threaded Event-Loop von runBlocking doch sequenziell laufen.
         runBlocking {
-            launch { viewModel.saveNowBlocking() }
-            launch { murdokuViewModel.saveNowBlocking() }
+            launch(Dispatchers.IO) { viewModel.saveNowBlocking() }
+            launch(Dispatchers.IO) { murdokuViewModel.saveNowBlocking() }
         }
         super.onStop()
     }

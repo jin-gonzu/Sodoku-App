@@ -439,12 +439,14 @@ class MurdokuViewModel(
             victimPerson = s.victimPerson,
             stage = stage
         )
-        // Issue #42: hints nur beim ERSTEN Stufen-Aufruf eines logischen Schritts
-        // (Stufe 1) erhöhen – weitere Stufen desselben Schritts sind kein neuer Hinweis.
+        // Issue #42: hints nur pro NEUEM logischem Schritt erhöhen (Identität über
+        // stepKey) – weitere Stufen desselben Schritts zählen nicht, auch der
+        // Zyklus-Wrap von Stufe 5 zurück auf 1 nicht.
         _state.update {
+            val isNewStep = s.stagedHint?.stepKey != hint?.stepKey
             it.copy(
                 stagedHint = hint,
-                hints = if (stage == 1) it.hints + 1 else it.hints,
+                hints = if (hint != null && isNewStep) it.hints + 1 else it.hints,
                 activeHint = null
             )
         }
