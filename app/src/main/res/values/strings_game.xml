@@ -350,7 +350,8 @@
     <string name="murdoku_gen_phase_place">Lösung wird platziert …</string>
     <string name="murdoku_gen_phase_furnish">Räume werden möbliert …</string>
     <string name="murdoku_gen_phase_clues">Hinweise werden gesammelt …</string>
-    <string name="murdoku_gen_phase_prune">Hinweise werden geprüft …</string>
+    <string name="murdoku_gen_phase_tighten">Hinweise werden zugespitzt …</string>
+    <string name="murdoku_gen_phase_loosen">Hinweise werden gelockert …</string>
     <string name="murdoku_gen_phase_verify">Lösbarkeit wird verifiziert …</string>
     <string name="murdoku_gen_attempt">Versuch %1$d/%2$d</string>
     <string-array name="murdoku_gen_quips">

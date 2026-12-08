@@ -5,48 +5,64 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Rang-basierte Klassifikation (Referenz-Parität): Die Schwierigkeitsklasse
+ * folgt allein dem Technik-Rang des Lösungswegs – nicht Clue-Anzahl oder
+ * Score-Summen. Leiter (auf DIESE Engine kalibriert): Direktdeduktion = EASY,
+ * versteckte Single/Pointing = MEDIUM, Naked Pair/Subset = HARD,
+ * Mord-Regel vor dem Ende = VERY_HARD.
+ */
 class DifficultyAnalyzerTest {
 
     private fun metrics(
-        totalSteps: Int = 10,
-        multiStep: Int = 0,
-        combinations: Int = 0,
-        maxWeight: Int = 1,
-        chain: Int = 2
+        maxTechniqueRank: Int,
+        chainSteps: Int = 0,
+        murderRuleEarly: Boolean = false
     ) = DifficultyMetrics(
-        totalSteps = totalSteps,
-        directEliminations = totalSteps - multiStep,
-        multiStepConclusions = multiStep,
+        totalSteps = 10,
+        directEliminations = 10,
+        multiStepConclusions = 0,
         distinctRulesUsed = 2,
         distinctClueFamilies = 2,
-        maxChainLength = chain,
-        combinationCount = combinations,
+        maxChainLength = 2,
+        combinationCount = 0,
         avgRemainingCandidates = 3.0,
-        maxRuleWeight = maxWeight,
-        culpritStepIndex = totalSteps - 1
+        maxRuleWeight = maxTechniqueRank,
+        culpritStepIndex = if (murderRuleEarly) 0 else 9,
+        maxTechniqueRank = maxTechniqueRank,
+        chainSteps = chainSteps,
+        murderRuleEarly = murderRuleEarly
     )
 
     @Test
-    fun `wenige direkte Schritte sind EASY`() {
-        assertEquals(Difficulty.EASY, DifficultyAnalyzer.classify(metrics(totalSteps = 10)))
+    fun `Rang 1 ist EASY, Rang 2 MEDIUM, Rang 3 HARD`() {
+        assertEquals(Difficulty.EASY, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 1)))
+        assertEquals(Difficulty.MEDIUM, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 2)))
+        assertEquals(Difficulty.HARD, DifficultyAnalyzer.classify(metrics(maxTechniqueRank = 3)))
     }
 
     @Test
-    fun `lange Ketten und schwere Regeln sind VERY_HARD`() {
-        val m = metrics(totalSteps = 120, multiStep = 40, combinations = 20, maxWeight = 3, chain = 30)
+    fun `Mord-Regel vor dem Ende ist Rang 4 und VERY_HARD`() {
+        val m = metrics(maxTechniqueRank = 2, murderRuleEarly = true)
+        assertEquals(4, DifficultyAnalyzer.techniqueRank(m))
         assertEquals(Difficulty.VERY_HARD, DifficultyAnalyzer.classify(m))
     }
 
     @Test
-    fun `fitPenalty ist 0 bei passender Klasse und wächst mit der Abweichung`() {
-        val easy = metrics(totalSteps = 10)
+    fun `Ziel-Ränge folgen der Klassenordnung`() {
+        assertEquals(1, DifficultyAnalyzer.targetRankOf(Difficulty.EASY))
+        assertEquals(2, DifficultyAnalyzer.targetRankOf(Difficulty.MEDIUM))
+        assertEquals(3, DifficultyAnalyzer.targetRankOf(Difficulty.HARD))
+        assertEquals(4, DifficultyAnalyzer.targetRankOf(Difficulty.VERY_HARD))
+    }
+
+    @Test
+    fun `fitPenalty ist 0 bei passender Klasse und wächst pro Stufe um 1000`() {
+        val easy = metrics(maxTechniqueRank = 1)
         assertEquals(0, DifficultyAnalyzer.fitPenalty(easy, Difficulty.EASY))
-        val hard = metrics(totalSteps = 120, multiStep = 40, combinations = 20, maxWeight = 3, chain = 30)
-        assertTrue(DifficultyAnalyzer.fitPenalty(hard, Difficulty.EASY) > 0)
-        assertEquals(0, DifficultyAnalyzer.fitPenalty(hard, Difficulty.VERY_HARD))
-        assertTrue(
-            DifficultyAnalyzer.fitPenalty(hard, Difficulty.MEDIUM) <
-                DifficultyAnalyzer.fitPenalty(hard, Difficulty.EASY)
-        )
+        val hard = metrics(maxTechniqueRank = 3)
+        assertEquals(1000, DifficultyAnalyzer.fitPenalty(hard, Difficulty.MEDIUM))
+        assertEquals(2000, DifficultyAnalyzer.fitPenalty(hard, Difficulty.EASY))
+        assertTrue(DifficultyAnalyzer.fitPenalty(hard, Difficulty.EASY) > DifficultyAnalyzer.fitPenalty(hard, Difficulty.MEDIUM))
     }
 }

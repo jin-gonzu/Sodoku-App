@@ -14,7 +14,13 @@ enum class AttemptRejectReason {
     NOT_UNIQUE,
     NO_CULPRIT,
     CONSTRAINTS_UNSATISFIABLE,
-    NOT_HUMAN_SOLVABLE
+    NOT_HUMAN_SOLVABLE,
+    /** Zu viele Verdächtige sind direkt aus dem Start-Clue platzierbar (Anker). */
+    TOO_MANY_ANCHORS,
+    /** Easy-Pfad: Das Opfer wird nicht erst zuletzt platziert. */
+    VICTIM_NOT_LAST,
+    /** Family-Cap nicht reparierbar – der Versuch verstößt gegen die Vielfhaltsregel. */
+    FAMILY_CAP
 }
 
 /** Diagnose eines einzelnen Generierungsversuchs. */

@@ -201,6 +201,19 @@ internal object MurdokuClueGen {
     val EXACT_AXIS_TYPES: Set<MurdokuClueType> get() = ClueFamilies.EXACT_AXIS_TYPES
 
     /**
+     * Easy-Palette (analog EASY_ALLOWED_TYPES im Referenzprojekt): einfache,
+     * für sich allein verständliche Clue-Typen – keine Richtungs-Offsets, keine
+     * Diagonalen, keine Gebiets-Zählungen, keine ANY_OF-Verknüpfungen.
+     */
+    val EASY_ALLOWED_TYPES: Set<MurdokuClueType> =
+        ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES + setOf(
+            MurdokuClueType.ON_OBJECT, MurdokuClueType.ALONE_ON_OBJECT,
+            MurdokuClueType.NOT_ON_OBJECT,
+            MurdokuClueType.NEXT_TO_OBJECT_TYPE, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE,
+            MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE
+        )
+
+    /**
      * Maximale Anzahl Clues derselben Familie im finalen Set (weich – wird per Score
      * bestraft, nicht hart erzwungen). Mindestens 3, damit kleine Level genug Clues
      * verteilen können; bei vielen Suspects entsprechend höher.

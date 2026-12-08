@@ -56,6 +56,21 @@ internal object ClueFamilies {
     val EXACT_AXIS_TYPES: Set<MurdokuClueType> =
         LINE_TYPES + setOf(MurdokuClueType.EXACT_ROW_OFFSET, MurdokuClueType.EXACT_COL_OFFSET)
 
+    /**
+     * Harte Clue-Typen – das Kompositionsziel für HARD/VERY_HARD (analog
+     * HARD_CLUE_TYPES im Referenzprojekt): breite relationale/soziale Clues, die
+     * der Spieler nur durch Kreuzreferenzieren anderer Personen nutzen kann.
+     */
+    val HARD_CLUE_TYPES: Set<MurdokuClueType> =
+        RELATIONAL_HARD_TYPES + COMPLEX_TYPES + setOf(MurdokuClueType.NEXT_TO_SAME_OBJECT_AS)
+
+    /** true, wenn der Clue-Typ zur harten Komposition gehört. */
+    fun isHardClue(type: MurdokuClueType): Boolean = type in HARD_CLUE_TYPES
+
+    /** Anzahl der Verdächtigen mit mindestens einem harten Clue. */
+    fun hardClueSuspects(clues: List<MurdokuClue>): Int =
+        clues.filter { isHardClue(it.type) }.map { it.suspect }.distinct().size
+
     /** Ordnet einen Clue-Typ seiner Familie zu. */
     fun familyOf(type: MurdokuClueType): ClueFamily = when {
         type in ABSOLUTE_TYPES -> ClueFamily.ABSOLUTE

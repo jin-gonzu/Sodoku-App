@@ -312,7 +312,8 @@ fun MurdokuContent(
                                     GenerationPhase.PLACE_SOLUTION -> stringResource(R.string.murdoku_gen_phase_place)
                                     GenerationPhase.FURNISH -> stringResource(R.string.murdoku_gen_phase_furnish)
                                     GenerationPhase.COLLECT_CLUES -> stringResource(R.string.murdoku_gen_phase_clues)
-                                    GenerationPhase.PRUNE -> stringResource(R.string.murdoku_gen_phase_prune)
+                                    GenerationPhase.TIGHTEN -> stringResource(R.string.murdoku_gen_phase_tighten)
+                                    GenerationPhase.LOOSEN -> stringResource(R.string.murdoku_gen_phase_loosen)
                                     GenerationPhase.VERIFY -> stringResource(R.string.murdoku_gen_phase_verify)
                                     null -> stringResource(R.string.msg_generating)
                                 }
