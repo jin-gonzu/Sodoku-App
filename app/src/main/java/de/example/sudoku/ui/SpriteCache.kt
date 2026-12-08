@@ -14,19 +14,23 @@ import java.util.concurrent.ConcurrentHashMap
  */
 internal object SpriteCache {
 
-    private val cache = ConcurrentHashMap<Long, ImageBitmap>()
+    /**
+     * Cache-Key: Drawable-Res plus Farbe (null = Original, ungefärbt). Eigener Key-Typ
+     * statt Long-Bitmap-Verknüpfung: der frühere Sentinel -1L für „ungefärbt" fiel durch
+     * die 32-Bit-Maske auf 0xFFFFFFFF und kollidierte mit einem Level, das ein Objekt
+     * explizit mit reinem Weiß färbt (Issue #55) – je nach Aufrufreihenfolge bekam
+     * eines von beiden das falsche Sprite.
+     */
+    private data class CacheKey(val resId: Int, val color: Long?)
 
-    private fun key(resId: Int, color: Long): Long =
-        (resId.toLong() shl 32) or (color and 0xFFFFFFFFL)
-
-    fun get(resId: Int, color: Long): ImageBitmap? = cache[key(resId, color)]
+    private val cache = ConcurrentHashMap<CacheKey, ImageBitmap>()
 
     /**
      * Dekodiert [resId] und färbt es mit [color] (null = Originalfarbe), Ergebnis im Cache.
      * Thread-sicher; der Aufrufer bestimmt den Dispatcher (z. B. Dispatchers.Default).
      */
     fun load(context: Context, resId: Int, color: Long?): ImageBitmap {
-        val k = key(resId, color ?: -1L)
+        val k = CacheKey(resId, color)
         cache[k]?.let { return it }
         val bmp = BitmapFactory.decodeResource(context.resources, resId)
         val result = (if (color != null) recolorSprite(bmp, color) else bmp).asImageBitmap()
