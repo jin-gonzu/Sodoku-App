@@ -44,11 +44,9 @@ class DifficultyCalibrationTest {
                 val cls = DifficultyAnalyzer.classify(m)
                 rows += "size=$size ziel=$difficulty steps=${m.totalSteps} multi=${m.multiStepConclusions} " +
                     "maxW=${m.maxRuleWeight} clues=${level.clues.size} -> $cls (score=${DifficultyAnalyzer.complexityScore(m)})"
-                // Reproduzierbarkeit: gleiche Metriken bei gleichem Seed
-                val again = metricsOf(
-                    MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = seed, budgetMs = 8_000)
-                )
-                assertEquals(m, again.metrics)
+                // Reproduzierbarkeit bei gleichem Seed sichern die eigenen
+                // Generator-Tests (MurdokuGeneratorTest/QualityTest: „gleicher Seed
+                // erzeugt gleiches Level“) – hier kein zweiter Generationslauf.
             }
         }
         println("CALIBRATION")

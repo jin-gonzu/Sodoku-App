@@ -52,12 +52,17 @@ class MurdokuGeneratorTest {
 
     @Test
     fun `generiertes Level ist eindeutig lösbar mit Täter`() {
-        for (size in listOf(5, 6, 7)) {
-            for (difficulty in Difficulty.entries) {
-                val level = MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = 1000L + size, budgetMs = 8_000)
-                assertEquals(size * size, level.solution.size)
-                assertUnique(level)
-            }
+        // Kein Kreuzprodukt: die volle Matrix (3 Größen × 4 Schwierigkeiten) kostet
+        // über 60 s. Beide Dimensionen werden einzeln abgedeckt – alle Schwierigkeiten
+        // auf dem größten Standardbrett, die übrigen Größen mit einer Schwierigkeit.
+        val combos = buildList {
+            for (difficulty in Difficulty.entries) add(7 to difficulty)
+            for (size in listOf(5, 6)) add(size to Difficulty.EASY)
+        }
+        for ((size, difficulty) in combos) {
+            val level = MurdokuGenerator.generate(size = size, difficulty = difficulty, seed = 1000L + size, budgetMs = 8_000)
+            assertEquals(size * size, level.solution.size)
+            assertUnique(level)
         }
     }
 
