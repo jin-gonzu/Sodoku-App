@@ -40,6 +40,10 @@ internal data class HumanSolveOutcome(
  * Ablauf: Start im Anfangszustand → anwendbare Regel suchen → Schritt ausführen →
  * Kandidatenzustand aktualisieren → wiederholen, bis gelöst oder keine Regel mehr
  * anwendbar. Jeder Schritt wird protokolliert.
+ *
+ * Determinismus (Issue #27): Der Lauf wird ausschließlich über [stepLimit] begrenzt –
+ * keine Wanduhr. Ein Zeitabbruch würde das Ergebnis von der Maschinengeschwindigkeit
+ * abhängig machen.
  */
 internal object HumanSolver {
 
@@ -57,13 +61,11 @@ internal object HumanSolver {
         marks: List<Int> = emptyList(),
         stepLimit: Int = DEFAULT_STEP_LIMIT,
         engine: DeductionEngine = DeductionEngine(),
-        deadlineMs: Long = Long.MAX_VALUE,
         victimPerson: Int = 0
     ): HumanSolveOutcome {
         var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson)
         val steps = mutableListOf<DeductionStep>()
         while (steps.size < stepLimit) {
-            if (System.currentTimeMillis() > deadlineMs) break // Zeitbudget (§11.2)
             val step = engine.nextStep(state, steps.size) ?: break
             steps.add(step)
             state = engine.apply(state, step)

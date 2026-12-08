@@ -28,8 +28,12 @@ import de.example.sudoku.model.walkableCellsOf
  *     Human Solver ([HumanSolver]) die vollständige logische Lösbarkeit sicher.
  *
  *  Best-of-N (inspiriert vom Referenzprojekt murdoku): Es werden mehrere Versuche
- *  mit abgeleiteten Seeds innerhalb eines Zeitbudgets gestartet; nicht das erste,
- *  sondern das BESTE Level gewinnt. Harte Kriterien (Konzept §12.2): mathematische
+ *  mit abgeleiteten Seeds gestartet; nicht das erste, sondern das BESTE Level gewinnt.
+ *  Determinismus (Konzept §11.1, Issue #27): Der Ablauf eines Versuchs hängt
+ *  ausschließlich vom Seed ab – das Zeitbudget wird NUR zwischen Versuchen als
+ *  harte Obergrenze geprüft, niemals als Entscheidungskriterium innerhalb eines
+ *  Versuchs (kein Pruning-Abbruch, kein canRemove-Notstopp, kein Human-Solver-Abbruch
+ *  durch die Uhr). Harte Kriterien (Konzept §12.2): mathematische
  *  Eindeutigkeit ([LevelValidator]/Constraint Solver) UND vollständige logische
  *  Lösbarkeit ([HumanSolver] auf der Deduction Engine). Weiche Kriterien
  *  ([scoreLevel] + Schwierigkeits-Fit aus dem Lösungsweg via [DifficultyAnalyzer]):
@@ -80,7 +84,7 @@ internal object MurdokuGenerator {
     /** Standard-Brettgröße (wie die mitgelieferten Level). */
     const val DEFAULT_SIZE = 7
 
-    /** Default-Zeitbudget pro Generierung in Millisekunden (darf länger dauern). */
+    /** Default-Zeitbudget pro Generierung in Millisekunden (harte Obergrenze, Issue #27). */
     const val DEFAULT_BUDGET_MS = 60_000L
 
     /** Maximale Versuche pro Generierung (harte Grenze ist das Zeitbudget). */
@@ -120,6 +124,11 @@ internal object MurdokuGenerator {
     /**
      * Generiert ein eindeutiges, vollständig logisch lösbares Murdoku-Level.
      * [seed] = null ⇒ zufälliger Seed; gleicher Seed ⇒ gleiches Level (Konzept §11.1).
+     * [budgetMs] ist eine HARTE Obergrenze für die Gesamtlaufzeit und wird nur
+     * zwischen Versuchen geprüft (Issue #27): Ein begonneneter Versuch läuft
+     * immer komplett durch, sein Ergebnis hängt nie von der Wanduhr ab – das
+     * Budget darf höchstens die Anzahl der Versuche (Akzeptanzrate) kürzen,
+     * nie das Ergebnis eines akzeptierten Laufs.
      * Best-of-N: aus bis zu [MAX_ATTEMPTS] Versuchen wird das beste Level gewählt –
      * Score = strukturelle Clue-Qualität ([scoreLevel]) + Schwierigkeits-Fit aus dem
      * tatsächlichen Lösungsweg ([DifficultyAnalyzer]). Wirft [GenerationException],
@@ -143,12 +152,16 @@ internal object MurdokuGenerator {
         var best: CandidateLevel? = null
         var bestScore = Int.MAX_VALUE
         for (attempt in 0 until MAX_ATTEMPTS) {
+            // Budget nur als harte Obergrenze ZWISCHEN Versuchen (Issue #27): Es wird
+            // schlicht kein neuer Versuch mehr gestartet. Innerhalb eines Versuchs
+            // gibt es keine Zeitprüfung – sonst wäre das akzeptierte Level von der
+            // Maschinengeschwindigkeit abhängig (gleicher Seed ≠ gleiches Level).
             if (System.currentTimeMillis() > deadline) break
             val attemptStart = System.currentTimeMillis()
             val rng = MurdokuRng(baseSeed + attempt * 0x9E3779B9L)
             when (val outcome = tryGenerate(
                 size, difficulty, baseSeed, attempt, rng, colorSchemeIndex, themeId,
-                onProgress, startMs, deadline
+                onProgress, startMs
             )) {
                 is AttemptOutcome.Accepted -> {
                     onAttempt?.invoke(
@@ -248,8 +261,7 @@ internal object MurdokuGenerator {
         colorSchemeIndex: Int,
         themeId: String?,
         onProgress: ((GenerationProgress) -> Unit)? = null,
-        startMs: Long = 0L,
-        deadlineMs: Long
+        startMs: Long = 0L
     ): AttemptOutcome {
         fun report(phase: GenerationPhase) {
             onProgress?.invoke(
@@ -303,7 +315,7 @@ internal object MurdokuGenerator {
         )
         if (all.isEmpty()) return AttemptOutcome.Rejected(AttemptRejectReason.NO_CANDIDATES)
         report(GenerationPhase.COLLECT_CLUES)
-        val pruned = when (val p = pruneToUnique(size, regions, victimCell, victimPerson, objects, all, difficulty, rng, deadlineMs)) {
+        val pruned = when (val p = pruneToUnique(size, regions, victimCell, victimPerson, objects, all, difficulty, rng)) {
             is PruneOutcome.Ok -> p
             is PruneOutcome.Failed -> return AttemptOutcome.Rejected(p.reason, p.validation)
         }
@@ -314,11 +326,11 @@ internal object MurdokuGenerator {
         //    Beim Pruning entfernte Clues werden dazu nötigenfalls zurückgeholt (Reparatur),
         //    damit das Level nicht nur eindeutig, sondern nachvollziehbar lösbar bleibt.
         val finalClues = ensureHumanSolvable(
-            size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all, deadlineMs
+            size, regions, victimCell, victimPerson, objects, pruned.clues, pruned.removedOrder, all
         ) ?: return AttemptOutcome.Rejected(
             AttemptRejectReason.NOT_HUMAN_SOLVABLE,
             validation = LevelValidator.validate(size, regions, victimCell, objects, pruned.clues, victimPerson = victimPerson),
-            humanResult = humanOutcome(size, regions, victimCell, victimPerson, objects, pruned.clues, deadlineMs).result
+            humanResult = humanOutcome(size, regions, victimCell, victimPerson, objects, pruned.clues).result
         )
         report(GenerationPhase.VERIFY)
 
@@ -331,7 +343,7 @@ internal object MurdokuGenerator {
         val culprit = MurdokuRules.culprit(solution, size, regions, victimCell, victimPerson)
         if (culprit < 0) return AttemptOutcome.Rejected(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
 
-        val human = humanOutcome(size, regions, victimCell, victimPerson, objects, finalClues, deadlineMs)
+        val human = humanOutcome(size, regions, victimCell, victimPerson, objects, finalClues)
         if (human.result != HumanSolveResult.FULLY_SOLVABLE) {
             return AttemptOutcome.Rejected(
                 AttemptRejectReason.NOT_HUMAN_SOLVABLE,
@@ -380,15 +392,16 @@ internal object MurdokuGenerator {
         return rng.shuffled(all).take(MAX_CANDIDATES)
     }
 
-    /** Human-Solver-Lauf auf dem Clue-Set (nur Deduction Rules, nie die gespeicherte Lösung). */
+    /** Human-Solver-Lauf auf dem Clue-Set (nur Deduction Rules, nie die gespeicherte Lösung).
+     *  Ohne Zeitprüfung (Issue #27): Das deterministische stepLimit begrenzt den Lauf,
+     *  ein Abbruch durch die Wanduhr würde das Ergebnis maschinenabhängig machen. */
     private fun humanOutcome(
         size: Int,
         regions: IntArray,
         victimCell: Int,
         victimPerson: Int,
         objects: IntArray,
-        clues: List<MurdokuClue>,
-        deadlineMs: Long = Long.MAX_VALUE
+        clues: List<MurdokuClue>
     ) = HumanSolver.solve(
         size = size,
         regions = regions,
@@ -400,8 +413,7 @@ internal object MurdokuGenerator {
         walkable = walkableCellsOf(objects.toList()).toSet(),
         // harte Obergrenze: ein lösbares Level braucht deutlich weniger Schritte
         // (Multi-Eliminationsregel), damit die Reparatur im Generator nicht ausufert
-        stepLimit = 250,
-        deadlineMs = deadlineMs
+        stepLimit = 250
     )
 
     /**
@@ -411,7 +423,7 @@ internal object MurdokuGenerator {
      * zurückgeholt, bis der Human Solver FULLY_SOLVABLE meldet. Rückholt nur Clues,
      * die die harten Clue-Regeln (keine Pins, max. 1 Line-Suspect, keine Duplikate)
      * nicht verletzen und die Eindeutigkeit bewahren. null = nicht lösbar ⇒ Versuch
-     * wird verworfen.
+     * wird verworfen. Ohne Zeitprüfung (Issue #27): Ein Versuch läuft immer komplett.
      */
     private fun ensureHumanSolvable(
         size: Int,
@@ -421,11 +433,10 @@ internal object MurdokuGenerator {
         objects: IntArray,
         clues: List<MurdokuClue>,
         removedOrder: List<MurdokuClue>,
-        all: List<MurdokuClue>,
-        deadlineMs: Long
+        all: List<MurdokuClue>
     ): List<MurdokuClue>? {
         var current = clues
-        if (humanOutcome(size, regions, victimCell, victimPerson, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
+        if (humanOutcome(size, regions, victimCell, victimPerson, objects, current).result == HumanSolveResult.FULLY_SOLVABLE) {
             return current
         }
         val removedSet = (all - current).toSet()
@@ -436,10 +447,9 @@ internal object MurdokuGenerator {
         // UNIQUE), die finale Voll-Validierung mit vollem Node-Limit erfolgt später.
         for ((i, clue) in removed.withIndex()) {
             if (i >= 150) return null
-            if (System.currentTimeMillis() > deadlineMs) return null // Budget erschöpft
             if (!keepsHardClueRules(current, clue)) continue
             current = current + clue
-            if (humanOutcome(size, regions, victimCell, victimPerson, objects, current, deadlineMs).result == HumanSolveResult.FULLY_SOLVABLE) {
+            if (humanOutcome(size, regions, victimCell, victimPerson, objects, current).result == HumanSolveResult.FULLY_SOLVABLE) {
                 return current
             }
         }
@@ -485,7 +495,8 @@ internal object MurdokuGenerator {
      * EASY entfernt komplexe Clues zuerst (behält einfache/absolute), VERY_HARD umgekehrt.
      * Pro Verdächtigem bleiben mindestens zwei Clues stehen (Duplikat-Auflösung in
      * enforceClueConstraints braucht einen Puffer). null, wenn schon die volle Menge
-     * nicht eindeutig lösbar ist.
+     * nicht eindeutig lösbar ist. Ohne Zeitprüfung (Issue #27): Das Pruning läuft
+     * immer komplett – sein Ergebnis hängt nur vom Seed ab.
      */
     private fun pruneToUnique(
         size: Int,
@@ -495,8 +506,7 @@ internal object MurdokuGenerator {
         objects: IntArray,
         clues: List<MurdokuClue>,
         difficulty: Difficulty,
-        rng: MurdokuRng,
-        deadlineMs: Long
+        rng: MurdokuRng
     ): PruneOutcome {
         val initial = LevelValidator.validate(size, regions, victimCell, objects, clues, victimPerson = victimPerson)
         if (initial != ValidationResult.UNIQUE) return PruneOutcome.Failed(AttemptRejectReason.NOT_UNIQUE, initial)
@@ -513,9 +523,6 @@ internal object MurdokuGenerator {
         val removed = mutableListOf<MurdokuClue>()
         var sinceCheck = 0
         for (clue in order) {
-            if (System.currentTimeMillis() > deadlineMs) {
-                return PruneOutcome.Failed(AttemptRejectReason.BUDGET_EXCEEDED)
-            }
             // Jeder Verdächtige behält mindestens zwei Clues (wenn vorhanden), damit
             // enforceClueConstraints identische Hinweise noch durch Entfernen auflösen kann.
             val remainingForSuspect = current.count { it.suspect == clue.suspect }
@@ -530,13 +537,13 @@ internal object MurdokuGenerator {
                 // betroffenen Clues wieder hinzu.
                 if (++sinceCheck >= 25) {
                     sinceCheck = 0
-                    if (humanOutcome(size, regions, victimCell, victimPerson, objects, current, deadlineMs).result != HumanSolveResult.FULLY_SOLVABLE) {
+                    if (humanOutcome(size, regions, victimCell, victimPerson, objects, current).result != HumanSolveResult.FULLY_SOLVABLE) {
                         break
                     }
                 }
             }
         }
-        val enforced = enforceClueConstraints(size, regions, victimCell, victimPerson, objects, current, clues, deadlineMs)
+        val enforced = enforceClueConstraints(size, regions, victimCell, victimPerson, objects, current, clues)
             ?: return PruneOutcome.Failed(AttemptRejectReason.CONSTRAINTS_UNSATISFIABLE)
         return PruneOutcome.Ok(enforced, removed)
     }
@@ -563,6 +570,8 @@ internal object MurdokuGenerator {
      *     (inspiriert vom Referenzprojekt; sorgt für Abwechslung der Clue-Typen).
      * Hart = lässt sich eine Regel nicht erzwingen, ohne Eindeutigkeit oder Mindest-Clue
      * zu verlieren, ist der ganze Versuch ungültig (null → nächster Seed).
+     * Ohne Zeitprüfung (Issue #27): canRemove entscheidet nur über Eindeutigkeit,
+     * nie über die Wanduhr – sonst bliebe ein Clue je nach Maschinengeschwindigkeit stehen.
      */
     private fun enforceClueConstraints(
         size: Int,
@@ -571,12 +580,10 @@ internal object MurdokuGenerator {
         victimPerson: Int,
         objects: IntArray,
         clues: List<MurdokuClue>,
-        candidates: List<MurdokuClue>,
-        deadlineMs: Long
+        candidates: List<MurdokuClue>
     ): List<MurdokuClue>? {
         var current = clues
         fun canRemove(clue: MurdokuClue): Boolean {
-            if (System.currentTimeMillis() > deadlineMs) return false
             // Jeder Verdächtige behält mindestens einen Clue.
             if (current.count { it.suspect == clue.suspect } <= 1) return false
             return isUnique(size, regions, victimCell, victimPerson, objects, current - clue)

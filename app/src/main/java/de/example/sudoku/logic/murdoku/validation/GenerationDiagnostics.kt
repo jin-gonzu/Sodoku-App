@@ -2,14 +2,17 @@ package de.example.sudoku.logic.murdoku.validation
 
 import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
 
-/** Grund, warum ein Generierungsversuch verworfen wurde (Konzept §11.4, §16.14). */
+/**
+ * Grund, warum ein Generierungsversuch verworfen wurde (Konzept §11.4, §16.14).
+ * BUDGET_EXCEEDED entfällt mit Issue #27: Das Zeitbudget kürzt nur die Anzahl der
+ * Versuche, ein begonnener Versuch wird nie mehr wegen der Uhr verworfen.
+ */
 enum class AttemptRejectReason {
     PLACE_SOLUTION_FAILED,
     NO_CANDIDATES,
     NOT_UNIQUE,
     CONSTRAINTS_UNSATISFIABLE,
-    NOT_HUMAN_SOLVABLE,
-    BUDGET_EXCEEDED
+    NOT_HUMAN_SOLVABLE
 }
 
 /** Diagnose eines einzelnen Generierungsversuchs. */

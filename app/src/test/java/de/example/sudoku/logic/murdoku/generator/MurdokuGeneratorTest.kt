@@ -327,6 +327,18 @@ class MurdokuGeneratorTest {
     }
 
     @Test
+    fun `Budget kürzt nur die Versuchsanzahl, nie das Ergebnis`() {
+        // Issue #27: Das Zeitbudget ist eine harte Obergrenze ZWISCHEN Versuchen –
+        // es darf höchstens die Akzeptanzrate senken, aber nie das akzeptierte Level
+        // verändern. 7x7 MEDIUM/Seed 1007 stoppt deterministisch per Early-Stop nach
+        // 2 Versuchen (~100 ms), deshalb reicht das knappe Budget auch auf langsamen
+        // Maschinen locker und der Vergleich ist nicht zeitkritisch.
+        val knapp = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 1007L, budgetMs = 2_000)
+        val grosszuegig = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 1007L, budgetMs = 60_000)
+        assertEquals(knapp, grosszuegig)
+    }
+
+    @Test
     fun `DEFAULT_BUDGET_MS ist großzügig`() {
         assertTrue(
             "Budget sollte mindestens 30s sein, damit Best-of-N genug Versuche hat",
