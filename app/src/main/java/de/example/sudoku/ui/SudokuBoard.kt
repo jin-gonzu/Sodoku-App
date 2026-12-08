@@ -20,7 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
@@ -202,7 +202,9 @@ private fun BoardCell(
         modifier
             .background(bg)
             .clickable { onSelect(index) }
-            .clearAndSetSemantics {
+            // ergänzende statt ersetzende Semantics: clearAndSetSemantics hätte
+            // die onClick-Aktion von clickable gelöscht (Issue #54, TalkBack)
+            .semantics {
                 contentDescription = description
                 selected = isSelected
             },

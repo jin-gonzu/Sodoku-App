@@ -23,7 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -119,7 +119,9 @@ internal fun MurdokuActionButton(
             .clip(CircleShape)
             .background(if (enabled) container else Color(0xFFE0E0E0))
             .clickable(enabled) { onClick() }
-            .clearAndSetSemantics {
+            // ergänzende statt ersetzende Semantics (Issue #54, TalkBack):
+            // erhält die onClick-Aktion und den Disabled-Zustand von clickable
+            .semantics {
                 this.contentDescription = contentDescription
             },
         contentAlignment = Alignment.Center

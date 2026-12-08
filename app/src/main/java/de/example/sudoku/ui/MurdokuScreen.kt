@@ -61,7 +61,7 @@ import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.logic.murdoku.generator.GenerationPhase
 import de.example.sudoku.R
 import de.example.sudoku.model.personLabel
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 
 /** Aktives Werkzeug der Murdoku-Aktionsleiste: Button wählen, dann Feld antippen. */
@@ -141,7 +141,7 @@ fun MurdokuContent(
                     .size(26.dp)
                     .clip(CircleShape)
                     .clickable { onBack() }
-                    .clearAndSetSemantics { contentDescription = backDesc },
+                    .semantics { contentDescription = backDesc },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -173,7 +173,7 @@ fun MurdokuContent(
                     .size(26.dp)
                     .clip(CircleShape)
                     .clickable { showHelp = true }
-                    .clearAndSetSemantics { contentDescription = helpDesc },
+                    .semantics { contentDescription = helpDesc },
                 contentAlignment = Alignment.Center
             ) {
                 Text(

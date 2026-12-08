@@ -31,7 +31,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -137,8 +138,13 @@ internal fun MurdokuCell(
     }
     Box(
         modifier.then(gestureModifier)
-            .clearAndSetSemantics {
+            // ergänzende statt ersetzende Semantics: clearAndSetSemantics hätte
+            // die onClick-Aktion von combinedClickable gelöscht (Issue #54, TalkBack).
+            // detectTapGestures setzt gar keine Semantics-Aktion – die Aktivierung
+            // für Screen Reader wird deshalb explizit angeboten.
+            .semantics {
                 contentDescription = description
+                if (onLongSelect != null) onClick { onSelect(index); true }
             },
         contentAlignment = Alignment.Center
     ) {
