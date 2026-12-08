@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,6 +129,7 @@ fun MurdokuOwnLevelsPage(
     onLevelClick: (BundledMurdokuLevel) -> Unit,
     onGenerateClick: () -> Unit,
     onDeleteLevel: (BundledMurdokuLevel) -> Unit,
+    onExportLevel: (BundledMurdokuLevel) -> Unit = {},
     onBack: () -> Unit
 ) {
     val colors = LocalSudokuColors.current
@@ -150,7 +152,8 @@ fun MurdokuOwnLevelsPage(
             MurdokuLevelCard(
                 level = level,
                 onClick = onLevelClick,
-                onDelete = { pendingDelete = level }
+                onDelete = { pendingDelete = level },
+                onExport = { onExportLevel(level) }
             )
         }
         Button(onClick = onGenerateClick, modifier = Modifier.fillMaxWidth()) {
@@ -229,7 +232,8 @@ fun MurdokuBundledLevelsPage(
 private fun MurdokuLevelCard(
     level: BundledMurdokuLevel,
     onClick: (BundledMurdokuLevel) -> Unit,
-    onDelete: (() -> Unit)? = null
+    onDelete: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null
 ) {
     val colors = LocalSudokuColors.current
     Card(
@@ -251,6 +255,15 @@ private fun MurdokuLevelCard(
                     fontSize = 13.sp,
                     color = colors.info
                 )
+            }
+            if (onExport != null) {
+                IconButton(onClick = onExport) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = stringResource(R.string.murdoku_export_level),
+                        tint = colors.info
+                    )
+                }
             }
             if (onDelete != null) {
                 IconButton(onClick = onDelete) {

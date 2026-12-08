@@ -44,6 +44,7 @@ import de.example.sudoku.model.MurdokuState
 fun MurdokuDebugScreen(
     levels: List<BundledMurdokuLevel>,
     initialLevel: Int = -1,
+    onExportLevel: (BundledMurdokuLevel) -> Unit = {},
     onBack: () -> Unit
 ) {
     // Alle gebündelten Level sind auswählbar (auch welche ohne Objekte).
@@ -152,6 +153,13 @@ fun MurdokuDebugScreen(
                 step = (step + 1) % (maxStep + 1)
                 if (step < 2) resetView() else { panX = 0f; panY = 0f }
             }) { Text("Next") }
+            // Export nur für generierte Level: nur deren JSON (Seed, Lösung, Clues) ist
+            // im App-Speicher abrufbar und für Fehlerberichte relevant.
+            if (level.generated) {
+                OutlinedButton(onClick = { onExportLevel(level) }) {
+                    Text(stringResource(de.example.sudoku.R.string.murdoku_export_level))
+                }
+            }
         }
     }
 }

@@ -41,6 +41,20 @@ object GeneratedLevelStore {
         }
     }
 
+    /**
+     * Liest das gespeicherte JSON des Levels mit [seed] und [size] – exakt die Datei,
+     * die beim Generieren geschrieben wurde (inkl. Seed, Lösung, Clues). null, wenn
+     * keine Datei existiert. Für den Fehlerbericht-Export im Debug-Modus.
+     */
+    fun readJson(context: Context, seed: Long, size: Int): String? =
+        readJson(dir(context), seed, size)
+
+    /** Wie [readJson], aber mit explizitem Verzeichnis (testbar ohne Android). */
+    fun readJson(dir: File, seed: Long, size: Int): String? {
+        val file = fileFor(dir, seed, size)
+        return if (file.isFile) file.readText() else null
+    }
+
     /** Löscht das gespeicherte Level mit [seed] und [size]; true, wenn eine Datei entfernt wurde. */
     fun delete(context: Context, seed: Long, size: Int): Boolean = delete(dir(context), seed, size)
 

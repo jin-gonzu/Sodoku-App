@@ -2,8 +2,11 @@ package de.example.sudoku.logic.murdoku.generator
 
 import de.example.sudoku.model.Difficulty
 import java.io.File
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,6 +35,27 @@ class GeneratedLevelStoreTest {
             assertEquals(1, all.size)
             assertEquals(level2.seed, all[0].seed)
             assertFalse(GeneratedLevelStore.delete(dir, level.seed, 5)) // schon weg
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `readJson liefert das gespeicherte Level-JSON zurueck`() {
+        val dir = createTempDir()
+        try {
+            val level = MurdokuGenerator.generate(size = 5, difficulty = Difficulty.EASY, seed = 79L, budgetMs = 10_000)
+            GeneratedLevelStore.saveTo(dir, level)
+
+            val json = GeneratedLevelStore.readJson(dir, level.seed, level.size)
+            assertNotNull("readJson lieferte null für gespeichertes Level", json)
+            // Roundtrip: Das exportierte JSON dekodiert wieder zum selben Level
+            // (damit ist der Fehlerbericht-Export verlustfrei).
+            val decoded = Json.decodeFromString<GeneratedMurdokuLevel>(json!!)
+            assertEquals(level, decoded)
+
+            assertNull("readJson darf für fehlende Seeds kein JSON liefern",
+                GeneratedLevelStore.readJson(dir, 12345L, level.size))
         } finally {
             dir.deleteRecursively()
         }

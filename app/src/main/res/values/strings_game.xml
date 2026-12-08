@@ -26,6 +26,7 @@
     <string name="murdoku_delete_level_title">Level löschen?</string>
     <string name="murdoku_delete_level_msg">„%1$s“ wird dauerhaft gelöscht.</string>
     <string name="murdoku_delete">Löschen</string>
+    <string name="murdoku_export_level">Level-JSON exportieren</string>
     <string name="murdoku_diff_all">Alle</string>
     <string name="murdoku_diff_very_easy">Sehr leicht</string>
     <string name="murdoku_diff_expert">Experte</string>

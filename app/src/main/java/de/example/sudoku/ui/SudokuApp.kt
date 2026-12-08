@@ -1,5 +1,7 @@
 package de.example.sudoku.ui
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -235,6 +237,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                                 murdokuLevelsVersion++
                             }
                         },
+                        onExportLevel = { level -> shareLevelJson(context, level) },
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
@@ -253,6 +256,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     } else MurdokuDebugScreen(
                         levels = murdokuLevels,
                         initialLevel = murdokuDebugLevel,
+                        onExportLevel = { level -> shareLevelJson(context, level) },
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
@@ -396,6 +400,22 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
 
     // Murdoku: kein automatischer Erfolgsdialog – der Stand wird erst auf expliziten
     // „Hinweise prüfen“-Klick angezeigt (MurdokuViewModel.checkClues).
+}
+
+/**
+ * Teilt das JSON eines generierten Levels über das Android-Share-Sheet – der einfachste
+ * Weg, ein fehlerhaftes Level als Fehlerbericht herauszuschicken (Seed, Lösung und
+ * Clues sind enthalten). Nicht-generierte Level haben kein JSON im App-Speicher.
+ */
+private fun shareLevelJson(context: Context, level: BundledMurdokuLevel) {
+    if (level.generatedSeed < 0) return
+    val json = GeneratedLevelStore.readJson(context, level.generatedSeed, level.size) ?: return
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, level.title)
+        putExtra(Intent.EXTRA_TEXT, json)
+    }
+    context.startActivity(Intent.createChooser(send, null))
 }
 
 /** Ladeanzeige, solange die Murdoku-Level aus den Assets parst werden. */
