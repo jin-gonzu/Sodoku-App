@@ -62,7 +62,8 @@ internal object CandidateSets {
         regions: IntArray,
         victimCell: Int,
         clues: List<MurdokuClue>,
-        objects: IntArray
+        objects: IntArray,
+        victimPerson: Int = 0
     ): Boolean {
         val trial = values.copyOf()
         val personCell = IntArray(size + 1) { -1 }
@@ -70,7 +71,9 @@ internal object CandidateSets {
         trial[cell] = person
         personCell[person] = cell
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
-        return clues.none { MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell) }
+        return clues.none {
+            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson)
+        }
     }
 
     /** Strukturelle Kandidaten einer Person (ohne Clue-Filter). */
@@ -104,7 +107,8 @@ internal object CandidateSets {
         clues: List<MurdokuClue>,
         objects: IntArray,
         blocked: BooleanArray,
-        marks: List<Int>
+        marks: List<Int>,
+        victimPerson: Int = 0
     ): List<Int> {
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         val personCell = IntArray(size + 1) { -1 }
@@ -113,7 +117,9 @@ internal object CandidateSets {
             values[cell] = person
             personCell[person] = cell
             val ok = try {
-                clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell) }
+                clues.none {
+                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson)
+                }
             } finally {
                 values[cell] = 0
                 personCell[person] = -1

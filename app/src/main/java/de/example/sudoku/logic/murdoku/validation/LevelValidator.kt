@@ -48,12 +48,15 @@ internal object LevelValidator {
      * sucht bis zu 2 Lösungen; UNIQUE erfordert genau eine Lösung mit eindeutigem
      * Täter ([MurdokuRules.culprit]).
      *
-     * Ist die Opfer-Person bekannt ([victimPerson] in 1..size), wird sie wie im Spiel
-     * auf [victimCell] fixiert (Issue #28): Das Level definiert die Opfer-Position, und
-     * victim-relative Clues beziehen sich auf genau diese Zelle. Ohne Fixierung wäre das
-     * CSP eine Obermenge der spiellogisch gültigen Lösungen – Solver-Lösungen, die das
-     * Opfer woanders platzieren, werten die Clues gegen eine Zelle, auf der gar nicht
-     * das Opfer steht, und können gültige Level als MULTIPLE verwerfen.
+     * Bewegliches Opfer (Issue #57): Ist die Opfer-Person bekannt ([victimPerson]
+     * in 1..size), wird sie NICHT mehr per Vorgabe auf [victimCell] fixiert – das
+     * Opfer wird wie eine normale Person platziert, opfer-relative Clues gegen die
+     * aktuelle Opferzelle ausgewertet, und jede vollständige Belegung muss „genau
+     * ein Verdächtiger im Opfer-Raum“ erfüllen. Lösungen mit woanders platziertem
+     * Opfer sind damit sichtbar: Mehrdeutigkeiten, die die alte Fixierung
+     * verdeckte, werden als MULTIPLE erkannt.
+     * Ohne bekannte Opfer-Person (victimPerson = 0) gilt das alte Fix-Modell über
+     * [victimCell] (Spielkontext: das Opfer wurde dort vom Spieler platziert).
      */
     fun validate(
         size: Int,
@@ -65,9 +68,6 @@ internal object LevelValidator {
         victimPerson: Int = 0
     ): ValidationResult {
         val givens = IntArray(size * size)
-        if (victimPerson in 1..size && victimCell in 0 until size * size) {
-            givens[victimCell] = victimPerson
-        }
         val solver = MurdokuSolver(
             size = size,
             regions = regions,
@@ -75,7 +75,8 @@ internal object LevelValidator {
             givens = givens,
             clues = clues,
             objects = objects,
-            walkable = walkableCellsOf(objects.toList()).toSet()
+            walkable = walkableCellsOf(objects.toList()).toSet(),
+            victimPerson = victimPerson
         )
         solver.nodeLimit = nodeLimit
         val solutions = solver.findSolutions(2)
@@ -85,8 +86,11 @@ internal object LevelValidator {
             solutions.size > 1 -> ValidationResult.MULTIPLE
             // Eindeutige Lösung, aber kein eindeutiger Täter: eigener Grund statt
             // MULTIPLE (Issue #29) – die Diagnose „mehrere Lösungen“ wäre falsch.
-            MurdokuRules.culprit(solutions[0], size, regions, victimCell, victimPerson) < 0 ->
-                ValidationResult.NO_CULPRIT
+            MurdokuRules.culprit(
+                solutions[0], size, regions,
+                if (victimPerson in 1..size) solutions[0].indexOf(victimPerson) else victimCell,
+                victimPerson
+            ) < 0 -> ValidationResult.NO_CULPRIT
             else -> ValidationResult.UNIQUE
         }
     }

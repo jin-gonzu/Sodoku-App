@@ -102,14 +102,6 @@ data class MurdokuState(
     /** true, sobald Opfer-Zelle und -Person gesetzt sind. */
     val victimSet: Boolean get() = victimCell >= 0 && victimPerson in 1..size
 
-    /**
-     * Opfer liegt ab Spielstart als Vorgabe fest auf [victimCell] (generierte Level,
-     * bekannt aus dem Leveldaten) und ist nicht verschiebbar. Bei Asset-Leveln ohne
-     * bekannte Opfer-Position bleibt es false – dort platziert der Spieler das Opfer.
-     */
-    val victimPrePlaced: Boolean get() =
-        victimCell >= 0 && victimPerson in 1..size && givens.getOrElse(victimCell) { 0 } == victimPerson
-
     val walkableSet: Set<Int> get() = walkable.toSet()
 
     /** Zellen mit nicht-begehendem Objekt sind blockiert. */
@@ -140,22 +132,32 @@ data class MurdokuState(
     }
 
     /**
-     * Gelöst = alle platziert, keine Konflikte und alle Clues erfüllt (eindeutige Lösung).
-     * Ist eine Opfer-Person gesetzt ([victimPerson] in 1..size), muss das Opfer
-     * außerdem platziert sein ([victimSet]).
+     * Gelöst = alle platziert, keine Konflikte, alle Clues erfüllt UND eindeutiger
+     * Täter: „Das Opfer war alleine mit dem Mörder“ – genau ein Verdächtiger im
+     * Raum des (vom Spieler platzierten) Opfers – ist eine harte Regel (Issue #57).
      */
     val finished: Boolean by lazy(LazyThreadSafetyMode.NONE) {
         !isLoading && allPlaced && conflicts.isEmpty() && cluesHold &&
-            (victimPerson !in 1..size || victimSet)
+            (victimPerson !in 1..size || (victimSet && culprit >= 0))
     }
 
     val cluesHold: Boolean by lazy(LazyThreadSafetyMode.NONE) {
-        clues.all { MurdokuClueEval.holds(it, values.toIntArray(), size, regions.toIntArray(), victimCell, objects.toIntArray()) }
+        clues.all {
+            MurdokuClueEval.holds(
+                it, values.toIntArray(), size, regions.toIntArray(), victimCell,
+                objects.toIntArray(), victimPerson = victimPerson
+            )
+        }
     }
 
     /** Definiert verletzter Clue (für Prüfen und Solver-Pruning). */
     fun firstViolatedClue(): MurdokuClue? =
-        clues.firstOrNull { MurdokuClueEval.violated(it, values.toIntArray(), size, regions.toIntArray(), victimCell, objects.toIntArray()) }
+        clues.firstOrNull {
+            MurdokuClueEval.violated(
+                it, values.toIntArray(), size, regions.toIntArray(), victimCell,
+                objects.toIntArray(), victimPerson = victimPerson
+            )
+        }
 
     /** Alle verletzten Clues samt meldender Person (immer der Verdächtige des Clues) für den Prüf-Dialog. */
     fun violations(): List<Pair<MurdokuClue, Int>> =
@@ -163,7 +165,7 @@ data class MurdokuState(
             val v = values.toIntArray()
             val r = regions.toIntArray()
             val o = objects.toIntArray()
-            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o)) {
+            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson)) {
                 clue to MurdokuClueEval.offender(clue, v, size, r, o)
             } else null
         }

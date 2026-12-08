@@ -133,9 +133,13 @@ class MurdokuAloneNextToObjectTest {
 
     // --- Endverifikation auf voll platziertem Brett ---
 
-    private fun stateWith(placed: IntArray, clues: List<MurdokuClue>) = MurdokuState(
+    private fun stateWith(
+        placed: IntArray,
+        clues: List<MurdokuClue>,
+        regionsOverride: IntArray? = null
+    ) = MurdokuState(
         size = size,
-        regions = regions.toList(),
+        regions = (regionsOverride ?: regions).toList(),
         victimCell = 8,
         victimPerson = 3,
         givens = placed.toList(),
@@ -163,7 +167,11 @@ class MurdokuAloneNextToObjectTest {
     @Test
     fun `Endverifikation - niemand sonst neben der Pflanze - Fall gelöst`() {
         val placed = IntArray(cells) { 0 }.also { it[8] = 3; it[1] = 1; it[2] = 2 }
-        val s = stateWith(placed, listOf(onlyBesidePlant(1)))
+        // Gebiet 1 = Zellen 2 und 8: Opfer (3) mit genau einem Verdächtigen (2) –
+        // Regel „alleine mit dem Mörder“ (Issue #57). Pflanze (Zelle 4) bleibt mit
+        // A (Zelle 1) im selben Gebiet 0 – „neben“ bleibt erfüllt.
+        val regionsVictim = IntArray(cells) { if (it == 2 || it == 8) 1 else 0 }
+        val s = stateWith(placed, listOf(onlyBesidePlant(1)), regionsVictim)
         assertTrue(s.allPlaced)
         assertTrue(s.finished)
         assertNull(s.firstViolation())

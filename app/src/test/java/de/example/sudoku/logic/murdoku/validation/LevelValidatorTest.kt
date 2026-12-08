@@ -83,12 +83,13 @@ class LevelValidatorTest {
     }
 
     @Test
-    fun `Opfer-Fixierung erkennt Schein-Mehrdeutigkeit als UNIQUE`() {
+    fun `Bewegliches Opfer macht Opfer-Tausch-Mehrdeutigkeit sichtbar`() {
         // p1..p3 per Achsen-Clues gepinnt, p4 aufs Opfer-Gebiet (Zellen 16/23)
-        // beschränkt, Opfer (p5) ohne Clue. Ohne Fixierung gibt es zwei Lösungen
-        // (Opfer-Tausch innerhalb des Gebiets: p4@16/p5@23 und p4@23/p5@16),
-        // obwohl das Level spiellogisch eindeutig ist – mit fixiertem Opfer
-        // bleibt nur die intendierte Lösung.
+        // beschränkt, Opfer (p5) ohne Clue. Issue #57: Das Opfer ist frei platzierbar
+        // – der Tausch p4@16/p5@23 gegen p4@23/p5@16 ist unter Spieler-Semantik eine
+        // ECHTE Mehrdeutigkeit (beide Belegungen erfüllen die Opfer-Regel), keine
+        // scheinbare wie noch unter der Fixierung von Issue #28. Beide Varianten
+        // gelten es abzuweisen: MULTIPLE, mit und ohne bekannte Opfer-Person.
         val clues = listOf(
             MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0),
             MurdokuClue(1, MurdokuClueType.IN_COL, value = 0),
@@ -99,13 +100,13 @@ class LevelValidatorTest {
             MurdokuClue(4, MurdokuClueType.NOT_IN_AREA, other = 0)
         )
         assertEquals(
-            "ohne Fixierung ist das CSP eine Obermenge mit zwei Lösungen",
+            "ohne bekannte Opfer-Person zwei Lösungen",
             ValidationResult.MULTIPLE,
             LevelValidator.validate(size, regions, victimCell, IntArray(25), clues)
         )
         assertEquals(
-            "mit fixiertem Opfer ist das Level eindeutig",
-            ValidationResult.UNIQUE,
+            "mit beweglichem Opfer bleibt die Mehrdeutigkeit sichtbar",
+            ValidationResult.MULTIPLE,
             LevelValidator.validate(size, regions, victimCell, IntArray(25), clues, victimPerson = 5)
         )
     }

@@ -431,7 +431,9 @@ internal object MurdokuGenerator {
     ) = HumanSolver.solve(
         size = size,
         regions = regions,
-        victimCell = victimCell,
+        // Bewegliches Opfer (Issue #57): Der menschliche Löser kennt den Tatort nicht
+        // – das Opfer wird per Elimination platziert wie jede Person ohne Clues.
+        victimCell = -1,
         victimPerson = victimPerson,
         givens = IntArray(size * size),
         clues = clues,
@@ -519,7 +521,7 @@ internal object MurdokuGenerator {
                 if (blocked[cell]) continue
                 values[cell] = suspect
                 personCell[suspect] = cell
-                if (clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell) }) {
+                if (clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson) }) {
                     out.add(cell)
                 }
                 values[cell] = 0
@@ -576,9 +578,11 @@ internal object MurdokuGenerator {
         while (validation == ValidationResult.MULTIPLE && retries < MAX_UNIQUENESS_RETRIES) {
             retries++
             if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            val givens = IntArray(cellCount)
-            givens[victimCell] = victimPerson
-            val solver = MurdokuSolver(size, regions, victimCell, givens, current, objects, walkable)
+            // Bewegliches Opfer (Issue #57): Opfer nicht fixieren, Täter-Bedingung
+            // gilt in der Lösungssuche des Solvers.
+            val solver = MurdokuSolver(
+                size, regions, victimCell, IntArray(cellCount), current, objects, walkable, victimPerson
+            )
             solver.nodeLimit = pruneLimit
             val solutions = solver.findSolutions(2)
             if (solutions.size < 2) break

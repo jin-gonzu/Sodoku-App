@@ -17,16 +17,21 @@ internal object MurdokuClueEval {
         regions: IntArray,
         victimCell: Int,
         objects: IntArray = IntArray(0),
-        personCell: IntArray? = null
+        personCell: IntArray? = null,
+        victimPerson: Int = 0
     ): Boolean {
         fun cellOf(person: Int): Int = personCell?.get(person) ?: values.indexOf(person)
         val cell = cellOf(clue.suspect)
         if (cell < 0) return false
+        // Bewegliches Opfer (Issue #57): victimPerson > 0 wertet opfer-relative Clues
+        // gegen die AKTUELLE Opferzelle aus; unplatziert (-1) ist der Clue weder
+        // erfüllt noch definitiv verletzt. victimPerson = 0 = altes Fix-Modell.
+        val vc = if (victimPerson in 1..size) cellOf(victimPerson) else victimCell
         // Opfer noch nicht gesetzt: Opfer-Clues sind weder erfüllt noch definitiv verletzt.
-        val victimKnown = victimCell in regions.indices
+        val victimKnown = vc in regions.indices
         return when (clue.type) {
             MurdokuClueType.ANY_OF -> clue.alternatives.isNotEmpty() &&
-                clue.alternatives.any { holds(it, values, size, regions, victimCell, objects, personCell) }
+                clue.alternatives.any { holds(it, values, size, regions, victimCell, objects, personCell, victimPerson) }
             MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
                 !nextToObjectType(cell, clue, size, regions, objects)
             MurdokuClueType.NOT_CORNER -> !MurdokuGeometry.isCorner(cell, size)
@@ -46,11 +51,11 @@ internal object MurdokuClueEval {
                 val o = cellOf(clue.other)
                 o >= 0 && regions[cell] != regions[o]
             }
-            MurdokuClueType.NOT_AREA_OF_VICTIM -> victimKnown && regions[cell] != regions[victimCell]
+            MurdokuClueType.NOT_AREA_OF_VICTIM -> victimKnown && regions[cell] != regions[vc]
             MurdokuClueType.NOT_IN_ROW_OF_VICTIM -> victimKnown &&
-                MurdokuGeometry.rowOf(cell, size) != MurdokuGeometry.rowOf(victimCell, size)
+                MurdokuGeometry.rowOf(cell, size) != MurdokuGeometry.rowOf(vc, size)
             MurdokuClueType.NOT_IN_COL_OF_VICTIM -> victimKnown &&
-                MurdokuGeometry.colOf(cell, size) != MurdokuGeometry.colOf(victimCell, size)
+                MurdokuGeometry.colOf(cell, size) != MurdokuGeometry.colOf(vc, size)
             MurdokuClueType.ALONE_IN_AREA -> personsInRegion(values, regions, regions[cell]).let { people ->
                 people.count { it != clue.suspect } == 0
             }
@@ -63,8 +68,8 @@ internal object MurdokuClueEval {
                 val o = cellOf(clue.other)
                 o >= 0 && MurdokuGeometry.beside(cell, o, size, regions)
             }
-            MurdokuClueType.NEXT_TO_VICTIM -> victimKnown && MurdokuGeometry.beside(cell, victimCell, size, regions)
-            MurdokuClueType.NOT_NEXT_TO_VICTIM -> victimKnown && !MurdokuGeometry.beside(cell, victimCell, size, regions)
+            MurdokuClueType.NEXT_TO_VICTIM -> victimKnown && MurdokuGeometry.beside(cell, vc, size, regions)
+            MurdokuClueType.NOT_NEXT_TO_VICTIM -> victimKnown && !MurdokuGeometry.beside(cell, vc, size, regions)
             MurdokuClueType.NEXT_TO_OBJECT -> objects.size == values.size &&
                 besideObjectOfType(cell, objects[clue.other], size, regions, objects)
             MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
@@ -138,13 +143,17 @@ internal object MurdokuClueEval {
         regions: IntArray,
         victimCell: Int,
         objects: IntArray = IntArray(0),
-        personCell: IntArray? = null
+        personCell: IntArray? = null,
+        victimPerson: Int = 0
     ): Boolean {
         fun cellOf(person: Int): Int = personCell?.get(person) ?: values.indexOf(person)
+        // Bewegliches Opfer (Issue #57): Auswertung gegen die aktuelle Opferzelle,
+        // unplatziert (-1) = nicht definitiv verletzt. victimPerson = 0 = Fix-Modell.
+        val vc = if (victimPerson in 1..size) cellOf(victimPerson) else victimCell
         // Disjunktionen sind verletzt, wenn ALLE Alternativen definitiv verletzt sind.
         if (clue.type == MurdokuClueType.ANY_OF) {
             return clue.alternatives.isNotEmpty() &&
-                clue.alternatives.all { violated(it, values, size, regions, victimCell, objects, personCell) }
+                clue.alternatives.all { violated(it, values, size, regions, victimCell, objects, personCell, victimPerson) }
         }
         // Mengen-Clues hängen nicht von der eigenen Zelle des Verdächtigen ab und
         // können schon bei Teilbelegung definitiv verletzt sein.
@@ -172,7 +181,7 @@ internal object MurdokuClueEval {
         val cell = cellOf(clue.suspect)
         if (cell < 0) return false
         // Opfer noch nicht gesetzt: Opfer-Clues sind nicht definitiv verletzt.
-        val victimKnown = victimCell in regions.indices
+        val victimKnown = vc in regions.indices
         return when (clue.type) {
             MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&
                 nextToObjectType(cell, clue, size, regions, objects)
@@ -193,11 +202,11 @@ internal object MurdokuClueEval {
                 val o = cellOf(clue.other)
                 o >= 0 && regions[cell] == regions[o]
             }
-            MurdokuClueType.NOT_AREA_OF_VICTIM -> victimKnown && regions[cell] == regions[victimCell]
+            MurdokuClueType.NOT_AREA_OF_VICTIM -> victimKnown && regions[cell] == regions[vc]
             MurdokuClueType.NOT_IN_ROW_OF_VICTIM -> victimKnown &&
-                MurdokuGeometry.rowOf(cell, size) == MurdokuGeometry.rowOf(victimCell, size)
+                MurdokuGeometry.rowOf(cell, size) == MurdokuGeometry.rowOf(vc, size)
             MurdokuClueType.NOT_IN_COL_OF_VICTIM -> victimKnown &&
-                MurdokuGeometry.colOf(cell, size) == MurdokuGeometry.colOf(victimCell, size)
+                MurdokuGeometry.colOf(cell, size) == MurdokuGeometry.colOf(vc, size)
             MurdokuClueType.ALONE_IN_AREA ->
                 personsInRegion(values, regions, regions[cell]).any { it != clue.suspect }
             MurdokuClueType.ALONE_IN_AREA_WITH -> {
@@ -209,8 +218,8 @@ internal object MurdokuClueEval {
                 val o = cellOf(clue.other)
                 o >= 0 && !MurdokuGeometry.beside(cell, o, size, regions)
             }
-            MurdokuClueType.NEXT_TO_VICTIM -> victimKnown && !MurdokuGeometry.beside(cell, victimCell, size, regions)
-            MurdokuClueType.NOT_NEXT_TO_VICTIM -> victimKnown && MurdokuGeometry.beside(cell, victimCell, size, regions)
+            MurdokuClueType.NEXT_TO_VICTIM -> victimKnown && !MurdokuGeometry.beside(cell, vc, size, regions)
+            MurdokuClueType.NOT_NEXT_TO_VICTIM -> victimKnown && MurdokuGeometry.beside(cell, vc, size, regions)
             MurdokuClueType.NEXT_TO_OBJECT -> objects.size == values.size &&
                 !besideObjectOfType(cell, objects[clue.other], size, regions, objects)
             MurdokuClueType.NEXT_TO_OBJECT_TYPE -> objects.size == values.size &&

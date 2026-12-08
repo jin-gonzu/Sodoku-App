@@ -18,9 +18,9 @@ import org.junit.Test
 /**
  * Spieler-Modell als Maßstab der Validierung (Fehlerbericht Seed 148886735270664):
  * Objekt-Hinweise werden als „neben einem <Objektname>“ angezeigt – die Auswertung
- * zählt deshalb JEDES gleichartige Objekt, und das Opfer liegt bei generierten
- * Leveln fest am Tatort (Vorgabe, Issue #28). Mehrdeutige Level muss die Validierung
- * als MULTIPLE erkennen und damit ablehnen.
+ * zählt deshalb JEDES gleichartige Objekt. Das Opfer wird vom Spieler platziert
+ * (beweglich, Issue #57) – Lösungen mit woanders platziertem Opfer sind sichtbar.
+ * Mehrdeutige Level muss die Validierung als MULTIPLE erkennen und damit ablehnen.
  */
 class AmbiguityValidationTest {
 
@@ -29,23 +29,26 @@ class AmbiguityValidationTest {
     // ---------------------------------------------------------------- Mehrdeutigkeit
 
     /**
-     * 5x5, alles Gebiet 0, Opfer (Person 5) fest auf Zelle 0. Zwei Regale:
-     * Zelle 22 (im Clue referenziert) und Zelle 19 (gleichartig). Person 3 kann
-     * laut Hinweistext neben beiden stehen – zwei Lösungen ⇒ MULTIPLE. Unter der
-     * früheren zellangepinnten Auswertung war dieses Level fälschlich UNIQUE.
+     * 5x5, Gebiet 0 = Spalten 3–4, Opfer (Person 5) frei platzierbar. Zwei Regale
+     * (Zeile 3): Person 3 kann laut Hinweistext („neben einem Regal“, typbasiert)
+     * auf Zelle 23 ODER 24 stehen – mit dem Opfer jeweils auf der anderen
+     * Restspalte. Zwei vollständige, regelkonforme Lösungen (je genau ein
+     * Verdächtiger im Opfer-Gebiet) ⇒ MULTIPLE.
      */
     @Test
     fun `mehrdeutiges Level wird als MULTIPLE abgelehnt`() {
         val size = 5
-        val regions = IntArray(25)
-        val objects = IntArray(25).also { it[19] = shelf; it[22] = shelf }
+        val regions = IntArray(25) { if (it % 5 >= 3) 0 else 1 }
+        val objects = IntArray(25).also { it[18] = shelf; it[19] = shelf }
         val clues = listOf(
+            MurdokuClue(4, MurdokuClueType.IN_ROW, value = 0),
+            MurdokuClue(4, MurdokuClueType.IN_COL, value = 0),
             MurdokuClue(1, MurdokuClueType.IN_ROW, value = 2),
-            MurdokuClue(1, MurdokuClueType.IN_COL, value = 2),
+            MurdokuClue(1, MurdokuClueType.IN_COL, value = 1),
             MurdokuClue(2, MurdokuClueType.IN_ROW, value = 3),
-            MurdokuClue(2, MurdokuClueType.IN_COL, value = 3),
+            MurdokuClue(2, MurdokuClueType.IN_COL, value = 2),
             MurdokuClue(3, MurdokuClueType.IN_ROW, value = 4),
-            MurdokuClue(3, MurdokuClueType.NEXT_TO_OBJECT, other = 22)
+            MurdokuClue(3, MurdokuClueType.NEXT_TO_OBJECT, other = 18)
         )
         val result = LevelValidator.validate(
             size = size, regions = regions, victimCell = 0,
@@ -77,14 +80,19 @@ class AmbiguityValidationTest {
         MurdokuClue(2, MurdokuClueType.CORNER)
     )
 
-    /** Das gemeldete Level ist unter Spieler-Semantik eindeutig (fair) – es bleibt gültig. */
+    /**
+     * Kern des Fehlerberichts, Sicht des Referenz-Modells (Issue #57): Das Opfer ist
+     * frei platzierbar – die zweite vollständige Lösung (Opfer auf einer BETT-Zelle)
+     * wird dadurch sichtbar und muss das Level als MULTIPLE ablehnen. Unter der
+     * früheren Fixierung (Opfer per Vorgabe am Tatort) blieb diese Lösung unsichtbar.
+     */
     @Test
-    fun `gemeldetes Level ist unter Spieler-Semantik eindeutig`() {
+    fun `gemeldetes Level ist mit beweglichem Opfer mehrdeutig`() {
         val result = LevelValidator.validate(
             size = 7, regions = reportedRegions, victimCell = 8,
             objects = reportedObjects, clues = reportedClues, victimPerson = 7
         )
-        assertEquals(ValidationResult.UNIQUE, result)
+        assertEquals(ValidationResult.MULTIPLE, result)
     }
 
     /** Die eindeutige Lösung ist die intendierte Belegung (C auf Spalte 3/Zeile 6, Zelle 37). */
@@ -134,21 +142,24 @@ class AmbiguityValidationTest {
         bundledVictimPerson = victimPerson, bundledVictimCell = victimCell
     )
 
+    /**
+     * Bewegliches Opfer (Issue #57): Das Opfer startet unpositioniert und ist KEINE
+     * Vorgabe – die Opfer-Karte ist wählbar, die Tatort-Zelle editierbar. Die Position
+     * aus den Leveldaten bleibt Metadaten.
+     */
     @Test
-    fun `Opfer liegt bei generierten Leveln als Vorgabe am Tatort`() {
+    fun `Opfer startet unpositioniert und ist frei platzierbar`() {
         val state = bundledLevel(victimPerson = 3, victimCell = 7).toState()
-        assertTrue(state.victimPrePlaced)
-        assertEquals(7, state.victimCell)
-        assertEquals(3, state.values[7])
-        assertEquals(3, state.givens[7])
-        assertTrue(state.victimSet)
-        assertFalse("Opfer-Zelle muss gesperrt sein", state.canEdit(7))
+        assertEquals(-1, state.victimCell)
+        assertEquals(0, state.values[7])
+        assertEquals(0, state.givens[7])
+        assertFalse("Opfer noch nicht positioniert", state.victimSet)
+        assertTrue("Opfer-Zelle muss editierbar sein", state.canEdit(7))
     }
 
     @Test
     fun `Opfer ohne bekannte Position startet unpositioniert`() {
         val state = bundledLevel(victimPerson = 3, victimCell = -1).toState()
-        assertFalse(state.victimPrePlaced)
         assertEquals(-1, state.victimCell)
         assertEquals(0, state.values[7])
         assertTrue(state.canEdit(7))

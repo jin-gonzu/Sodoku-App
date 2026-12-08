@@ -70,8 +70,8 @@ data class GeneratedMurdokuLevel(
         structuredClues = clues,
         bundledGivens = givens,
         bundledSolution = solution,
-        // Opfer-Person ist bekannt und liegt bei generierten Leveln fest am Tatort
-        // (bundledVictimCell) – wie im Original wird das Opfer nicht vom Spieler platziert.
+        // Opfer-Person ist bekannt; die Position aus der Lösung bleibt Metadaten
+        // (bundledVictimCell) – platziert wird das Opfer im Spiel vom Spieler (Issue #57).
         bundledVictimPerson = victimPerson,
         bundledVictimCell = victimCell,
         generated = true,

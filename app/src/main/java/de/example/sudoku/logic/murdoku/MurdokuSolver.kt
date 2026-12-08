@@ -2,7 +2,6 @@ package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
-
 /**
  * CSP-Backtracking-Solver für Murdoku: platziert size Personen so, dass jede Zeile
  * und jede Spalte genau eine Person enthält, die Vorgaben (givens) respektiert,
@@ -19,7 +18,16 @@ internal class MurdokuSolver(
     val givens: IntArray,
     val clues: List<MurdokuClue>,
     objects: IntArray = IntArray(0),
-    walkable: Set<Int> = emptySet()
+    walkable: Set<Int> = emptySet(),
+    /**
+     * Bewegliches Opfer (Issue #57): victimPerson > 0 behandelt das Opfer wie eine
+     * normale Person – opfer-relative Clues werden gegen die aktuelle Opferzelle
+     * ausgewertet, ihre absoluten Varianten nicht mehr vorbefiltert, und jede
+     * vollständige Belegung muss „genau ein Verdächtiger im Opfer-Raum“ erfüllen
+     * ([MurdokuRules.culprit] >= 0). victimPerson = 0 = altes Fix-Modell: das Opfer
+     * liegt über [givens] fest auf [victimCell].
+     */
+    val victimPerson: Int = 0
 ) {
     var nodeLimit: Long = 1_000_000L
     var aborted: Boolean = false
@@ -79,6 +87,9 @@ internal class MurdokuSolver(
     private fun absoluteClueAllows(myClues: List<MurdokuClue>, cell: Int): Boolean {
         val r = MurdokuGeometry.rowOf(cell, size)
         val c = MurdokuGeometry.colOf(cell, size)
+        // Bewegliches Opfer: opfer-relative Clues hängen an der aktuellen Opferzelle
+        // und werden bei der Belegung geprüft – nicht vorbefiltert (Issue #57).
+        val movableVictim = victimPerson in 1..size
         for (clue in myClues) {
             when (clue.type) {
                 MurdokuClueType.IN_ROW -> if (r != clue.value) return false
@@ -89,15 +100,16 @@ internal class MurdokuSolver(
                 MurdokuClueType.LAST_COL -> if (c != size - 1) return false
                 MurdokuClueType.IN_AREA -> if (regions[cell] != clue.other) return false
                 MurdokuClueType.NOT_IN_AREA -> if (regions[cell] == clue.other) return false
-                MurdokuClueType.NOT_AREA_OF_VICTIM -> if (regions[cell] == regions[victimCell]) return false
+                MurdokuClueType.NOT_AREA_OF_VICTIM ->
+                    if (!movableVictim && regions[cell] == regions[victimCell]) return false
                 MurdokuClueType.NOT_IN_ROW_OF_VICTIM ->
-                    if (r == MurdokuGeometry.rowOf(victimCell, size)) return false
+                    if (!movableVictim && r == MurdokuGeometry.rowOf(victimCell, size)) return false
                 MurdokuClueType.NOT_IN_COL_OF_VICTIM ->
-                    if (c == MurdokuGeometry.colOf(victimCell, size)) return false
+                    if (!movableVictim && c == MurdokuGeometry.colOf(victimCell, size)) return false
                 MurdokuClueType.NEXT_TO_VICTIM ->
-                    if (!MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
+                    if (!movableVictim && !MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
                 MurdokuClueType.NOT_NEXT_TO_VICTIM ->
-                    if (MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
+                    if (!movableVictim && MurdokuGeometry.beside(cell, victimCell, size, regions)) return false
                 MurdokuClueType.NEXT_TO_OBJECT -> {
                     // Typ-Semantik wie angezeigt („neben einem <Objektname>“): jedes
                     // gleichartige Objekt zählt, nicht nur die im Clue referenzierte Zelle.
@@ -158,8 +170,12 @@ internal class MurdokuSolver(
             }
         }
         if (bestPerson == -1) {
-            // alle Personen platziert: alle Clues vollständig prüfen
-            if (clues.all { MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell) }) {
+            // alle Personen platziert: alle Clues vollständig prüfen; beim beweglichen
+            // Opfer zusätzlich die Kern-Bedingung „genau ein Verdächtiger im Opfer-Raum“
+            if (clues.all {
+                    MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson)
+                } && (victimPerson !in 1..size ||
+                    MurdokuRules.culprit(values, size, regions, personCell[victimPerson], victimPerson) >= 0)) {
                 out.add(values.copyOf())
             }
             return
@@ -169,7 +185,9 @@ internal class MurdokuSolver(
         for (cell in bestCells) {
             values[cell] = bestPerson
             personCell[bestPerson] = cell
-            val ok = clues.none { MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell) }
+            val ok = clues.none {
+                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson)
+            }
             values[cell] = 0
             personCell[bestPerson] = -1
             if (ok) feasible.add(cell)

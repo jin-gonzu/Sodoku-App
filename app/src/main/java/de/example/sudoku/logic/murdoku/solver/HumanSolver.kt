@@ -71,6 +71,11 @@ internal object HumanSolver {
             state = engine.apply(state, step)
             if (step.kind == DeductionKind.CONTRADICTION) break
         }
+        // Bewegliches Opfer (Issue #57): Bei bekannter Opfer-Person liegt die
+        // aktuelle Opferzelle in der Belegung selbst (per Elimination platziert).
+        val effectiveVictimCell =
+            if (state.victimPerson in 1..state.size) state.values.indexOf(state.victimPerson)
+            else state.victimCell
         val result = when {
             steps.any { it.kind == DeductionKind.CONTRADICTION } -> HumanSolveResult.CONTRADICTORY
             state.values.count { it != 0 } == size &&
@@ -79,9 +84,12 @@ internal object HumanSolver {
                 // Prüfung würde FULLY_SOLVABLE solche Fehler verdecken (genau so
                 // blieben #44–#46 unentdeckt). Verletzte Clues ⇒ PARTIALLY_SOLVABLE.
                 state.clues.all {
-                    MurdokuClueEval.holds(it, state.values, size, state.regions, state.victimCell, state.objects)
+                    MurdokuClueEval.holds(
+                        it, state.values, size, state.regions, state.victimCell, state.objects,
+                        victimPerson = state.victimPerson
+                    )
                 } &&
-                MurdokuRules.culprit(state.values, size, state.regions, state.victimCell, state.victimPerson) >= 0 ->
+                MurdokuRules.culprit(state.values, size, state.regions, effectiveVictimCell, state.victimPerson) >= 0 ->
                 HumanSolveResult.FULLY_SOLVABLE
             steps.isEmpty() -> HumanSolveResult.NOT_SOLVABLE
             else -> HumanSolveResult.PARTIALLY_SOLVABLE

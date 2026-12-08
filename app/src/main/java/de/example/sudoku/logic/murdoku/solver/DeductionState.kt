@@ -41,7 +41,8 @@ internal data class DeductionState(
         if (isPlaced(person)) return emptyList()
         val blocked = CandidateSets.blockedCells(objects, cellCount, walkable)
         return CandidateSets.effectiveCandidates(
-            person, values, size, regions, victimCell, givens, clues, objects, blocked, marks
+            person, values, size, regions, victimCell, givens, clues, objects, blocked, marks,
+            victimPerson = victimPerson
         )
     }
 

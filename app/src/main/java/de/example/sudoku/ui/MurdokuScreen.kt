@@ -401,22 +401,20 @@ fun MurdokuContent(
                 Spacer(Modifier.height(6.dp))
             }
             // Opfer-Karte steht unten (nach den alphabetisch sortierten Verdächtigen).
-            // Opfer-Person ist bekannt (Karte mit „V“). Liegt das Opfer als Vorgabe am
-            // Tatort (generierte Level), ist es nicht auswählbar; sonst wählt der Klick
-            // es zum Platzieren aus.
+            // Opfer-Person ist bekannt (Karte mit „V“); ob sie schon positioniert ist,
+            // zeigt der Brett-Zustand. Klick wählt das Opfer zum Platzieren aus (Issue #57).
             if (s.victimPerson in 1..s.size) {
                 Spacer(Modifier.height(8.dp))
                 SuspectCard(
                     label = personLabel(s.victimPerson, s.victimPerson),
                     name = nameOf(s.victimPerson),
                     isVictim = true,
-                    isSelected = !s.victimPrePlaced && s.victimPerson == s.selectedPerson,
+                    isSelected = s.victimPerson == s.selectedPerson,
                     isPlaced = s.values.contains(s.victimPerson),
                     clueTexts = clueTextsOf(s.victimPerson).ifEmpty {
                         listOf(stringResource(R.string.murdoku_victim_card, personLabel(s.victimPerson, s.victimPerson), nameOf(s.victimPerson)))
                     },
                     onClick = {
-                        if (s.victimPrePlaced) return@SuspectCard
                         vm.selectPerson(s.victimPerson)
                         onToolChange(MurdokuTool.PLACE) // Suspect-Klick -> Platzier-Modus
                     }

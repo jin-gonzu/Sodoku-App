@@ -119,13 +119,11 @@ fun BundledMurdokuLevel.requireValid() {
 fun BundledMurdokuLevel.toState(): MurdokuState {
     requireValid()
     val cells = size * size
-    // Bekannte Opfer-Position (generierte Level): das Opfer liegt ab Start fest am Tatort
-    // (Vorgabe). Nur so spielen Validierung (Issue #28) und Spieler mit demselben Modell.
-    val victimPlaced = bundledVictimCell in 0 until cells && bundledVictimPerson in 1..size
+    // Bewegliches Opfer (Issue #57): Das Opfer wird wie jede normale Person vom
+    // Spieler platziert (Opfer-Karte auswählbar) – keine Vorgabe am Tatort mehr.
+    // Die bekannte Position aus den Leveldaten bleibt Metadaten ([BundledMurdokuLevel.bundledVictimCell]).
     val startGivens = if (bundledGivens.size == cells) bundledGivens.toMutableList() else MutableList(cells) { 0 }
-    if (victimPlaced) startGivens[bundledVictimCell] = bundledVictimPerson
     val startValues = MutableList(cells) { 0 }
-    if (victimPlaced) startValues[bundledVictimCell] = bundledVictimPerson
     return MurdokuState(
     size = size,
     regions = regions,
@@ -137,7 +135,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     givens = startGivens,
     solution = if (bundledSolution.size == size * size) bundledSolution else List(size * size) { 0 },
     values = startValues,
-    victimCell = if (victimPlaced) bundledVictimCell else -1,
+    victimCell = -1,
     victimPerson = bundledVictimPerson,
     clues = if (structuredClues.isNotEmpty()) {
         structuredClues

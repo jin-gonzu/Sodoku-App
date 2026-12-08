@@ -18,7 +18,9 @@ import org.junit.Test
 class MurdokuEndVerificationTest {
 
     private val size = 5
-    private val regions = IntArray(size * size) { 0 }
+    // Gebiet 0 = Zellen 0, 1, 6: Opfer (Person 1) auf Zelle 0 mit genau EINEM
+    // Verdächtigen (Person 2 auf Zelle 6) – Regel „alleine mit dem Mörder“ (Issue #57).
+    private val regions = IntArray(size * size) { if (it == 0 || it == 1 || it == 6) 0 else 1 }
     // Personen 1..5 auf der Diagonalen platziert (konfliktfrei, vollstaendig)
     private val values = IntArray(size * size) { i -> if (i % (size + 1) == 0) i / (size + 1) + 1 else 0 }
 

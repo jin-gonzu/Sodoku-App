@@ -82,9 +82,9 @@ class MurdokuCarpetClueTest {
 
     // --- Endverifikation auf voll platziertem Brett ---
 
-    private fun stateWith(placed: IntArray, clues: List<MurdokuClue>) = MurdokuState(
+    private fun stateWith(placed: IntArray, clues: List<MurdokuClue>, regionsOverride: IntArray? = null) = MurdokuState(
         size = size,
-        regions = regions.toList(),
+        regions = (regionsOverride ?: regions).toList(),
         victimCell = 4,
         victimPerson = 1,
         givens = placed.toList(),
@@ -112,7 +112,10 @@ class MurdokuCarpetClueTest {
     @Test
     fun `Endverifikation - voll platziert, Person steht neben dem Teppich - Fall geloest`() {
         val placed = IntArray(cells) { 0 }.also { it[4] = 1; it[2] = 2; it[5] = 3 }
-        val s = stateWith(placed, listOf(notOnCarpet(2)))
+        // Gebiet 1 = Zellen 2 und 4: Opfer (1) mit genau einem Verdächtigen (2) –
+        // Regel „alleine mit dem Mörder“ (Issue #57).
+        val regionsVictim = IntArray(cells) { if (it == 2 || it == 4) 1 else 0 }
+        val s = stateWith(placed, listOf(notOnCarpet(2)), regionsVictim)
         assertTrue(s.allPlaced)
         assertTrue(s.cluesHold)
         assertTrue(s.finished)
