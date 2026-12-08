@@ -66,7 +66,7 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Serialisiert asynchrone/blockierende Saves des Spielstands (neuester Stand gewinnt). */
-    private val saveQueue = SaveQueue<SavedGame>(saveScope) { game -> repository.saveGame(game) }
+    private val saveQueue = SaveQueue<SavedGame>(saveScope, write = { game -> repository.saveGame(game) })
 
     init {
         viewModelScope.launch {

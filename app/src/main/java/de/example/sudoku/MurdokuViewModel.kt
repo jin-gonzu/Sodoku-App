@@ -88,7 +88,7 @@ class MurdokuViewModel(
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Serialisiert asynchrone/blockierende Saves des Spielstands (neuester Stand gewinnt). */
-    private val saveQueue = SaveQueue<SavedMurdokuGame>(saveScope) { game -> repository.saveMurdokuGame(game) }
+    private val saveQueue = SaveQueue<SavedMurdokuGame>(saveScope, write = { game -> repository.saveMurdokuGame(game) })
 
     init {
         viewModelScope.launch {
