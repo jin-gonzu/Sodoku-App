@@ -402,11 +402,10 @@ internal object MurdokuGenerator {
         // Doppelte Clues: +30 pro Duplikat
         val sigs = clues.map { clueSignature(it) }
         score += sigs.groupingBy { it }.eachCount().values.sumOf { c -> if (c > 1) (c - 1) * 30 else 0 }
-        // Family-Cap: +20 pro Verletzung
-        val suspectCount = clues.map { it.suspect }.distinct().size
-        val cap = MurdokuClueGen.familyCapFor(suspectCount)
-        val famCounts = MurdokuClueGen.familyCounts(clues)
-        for ((_, count) in famCounts) {
+        // Family-Cap (Referenz: feine Familien, line/direction Cap 1, sonst 2):
+        // +20 pro Verletzung
+        for ((fam, count) in MurdokuClueGen.fineFamilyCounts(clues)) {
+            val cap = MurdokuClueGen.familyCapOf(fam)
             if (count > cap) score += (count - cap) * 20
         }
         return score
@@ -661,7 +660,6 @@ internal object MurdokuGenerator {
         } else candidates
         if (pool.isEmpty()) return ConstructOutcome.Failed(AttemptRejectReason.NO_CANDIDATES)
         val suspects = pool.map { it.suspect }.distinct()
-        val cap = MurdokuClueGen.familyCapFor(suspects.size)
         val preferHardClues = isHardTarget(difficulty)
         // Präferenz-Reihenfolge pro Verdächtigem: EASY/MEDIUM behalten absolute/einfache
         // Clues, HARD/VERY_HARD bevorzugen komplexe – Zufall innerhalb gleicher Ränge.
@@ -691,10 +689,14 @@ internal object MurdokuGenerator {
             // max. 1 Verdächtiger mit Line-Clue pro Level
             if (clue.type in ClueFamilies.LINE_TYPES &&
                 current.any { it.suspect != clue.suspect && it.type in ClueFamilies.LINE_TYPES }) return false
-            // Family-Caps (Abwechslung) – bevorzugt, notfalls relaxiert
+            // Family-Caps (Referenz: feine Familien ueber die Blatt-Typen,
+            // line/direction Cap 1, sonst 2) – bevorzugt, notfalls relaxiert
             if (!relaxCaps) {
-                val family = MurdokuClueGen.familyOf(clue.type)
-                if (current.count { !it.isBoardClue && MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
+                val used = MurdokuClueGen.fineFamilyCounts(current)
+                for (t in MurdokuClueGen.leafTypes(clue)) {
+                    val fam = MurdokuClueGen.cappedFamilyOf(t)
+                    if ((used[fam] ?: 0) >= MurdokuClueGen.familyCapOf(fam)) return false
+                }
             }
             return true
         }
@@ -712,8 +714,11 @@ internal object MurdokuGenerator {
             if (cand.type in ClueFamilies.LINE_TYPES &&
                 current.any { it !== cur && it.type in ClueFamilies.LINE_TYPES }) return false
             if (!relaxCaps) {
-                val family = MurdokuClueGen.familyOf(cand.type)
-                if (current.count { it !== cur && !it.isBoardClue && MurdokuClueGen.familyOf(it.type) == family } >= cap) return false
+                val used = MurdokuClueGen.fineFamilyCounts(current.filter { it !== cur && !it.isBoardClue })
+                for (t in MurdokuClueGen.leafTypes(cand)) {
+                    val fam = MurdokuClueGen.cappedFamilyOf(t)
+                    if ((used[fam] ?: 0) >= MurdokuClueGen.familyCapOf(fam)) return false
+                }
             }
             return true
         }
@@ -772,7 +777,7 @@ internal object MurdokuGenerator {
             }
             val clue = if (rng.chance(broadChance)) {
                 // Hard: bevorzugt ein breiter Clue aus den harten Familien (Referenz 2a-hard)
-                val hardPool = if (preferHardClues) addable.filter { ClueFamilies.isHardClue(it.type) } else emptyList()
+                val hardPool = if (preferHardClues) addable.filter { ClueFamilies.isHardClue(it) } else emptyList()
                 broadestOf(hardPool) ?: broadestOf(addable)
                     ?: addable.minByOrNull { domainSizeOf(it) }
             } else {
@@ -857,10 +862,10 @@ internal object MurdokuGenerator {
             for (s in rng.shuffled(suspects)) {
                 if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
                 if (current.count { it.suspect == s } != 1) continue
-                if (current.any { it.suspect == s && ClueFamilies.isHardClue(it.type) }) continue
+                if (current.any { it.suspect == s && ClueFamilies.isHardClue(it) }) continue
                 val cur = current.first { it.suspect == s }
                 val hardIdx = bySuspect[s].orEmpty()
-                    .filter { ClueFamilies.isHardClue(it.type) && swapOk(cur, it, relaxCaps = true) }
+                    .filter { ClueFamilies.isHardClue(it) && swapOk(cur, it, relaxCaps = true) }
                     .sortedByDescending { domainSizeOf(it) }
                     .take(WIDEN_SCAN)
                 for (cand in hardIdx) {
@@ -1042,15 +1047,16 @@ internal object MurdokuGenerator {
         var capGuard = 0
         while (capGuard++ < MAX_CAP_REPAIRS) {
             if (cancelled()) throw CancellationException("Murdoku-Generierung abgebrochen")
-            val over = MurdokuClueGen.familyCounts(current.filter { !it.isBoardClue }).entries.firstOrNull { it.value > cap } ?: break
+            val fineCounts = MurdokuClueGen.fineFamilyCounts(current.filter { !it.isBoardClue })
+            val over = fineCounts.entries.firstOrNull { it.value > MurdokuClueGen.familyCapOf(it.key) } ?: break
             var fixed = false
             for (s in rng.shuffled(suspects)) {
                 val mine = current.withIndex()
-                    .filter { it.value.suspect == s && MurdokuClueGen.familyOf(it.value.type) == over.key }
+                    .filter { it.value.suspect == s && MurdokuClueGen.leafTypes(it.value).any { t -> MurdokuClueGen.cappedFamilyOf(t) == over.key } }
                     .map { it.index to it.value }
                 for ((idx, cur) in rng.shuffled(mine)) {
                     val alt = bySuspect[s].orEmpty().firstOrNull {
-                        MurdokuClueGen.familyOf(it.type) != over.key && swapOk(cur, it, relaxCaps = true)
+                        MurdokuClueGen.leafTypes(it).none { t -> MurdokuClueGen.cappedFamilyOf(t) == over.key } && swapOk(cur, it, relaxCaps = true)
                     } ?: continue
                     current[idx] = alt
                     val h = rate()

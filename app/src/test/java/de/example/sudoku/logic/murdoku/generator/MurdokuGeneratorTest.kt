@@ -178,11 +178,11 @@ class MurdokuGeneratorTest {
             val sigs = level.clues.map { MurdokuGenerator.clueSignature(it) }
             val dupSigs = sigs.groupBy { it }.filterValues { it.size > 1 }.keys
             assertTrue("doppelte Clues im Level: $dupSigs", dupSigs.isEmpty())
-            // Family-Caps hart eingehalten (Cap-Reparatur im Loosen)
-            val suspectCount = level.clues.map { it.suspect }.distinct().size
-            val cap = MurdokuClueGen.familyCapFor(suspectCount)
-            for ((family, count) in MurdokuClueGen.familyCounts(level.clues)) {
-                assertTrue("Familie $family ${count}x überschreitet Cap=$cap", count <= cap)
+            // Feine Family-Caps hart eingehalten (Referenz-Variety: line/direction
+            // Cap 1, sonst 2; UNCAPPED-Typen zaehlen nicht)
+            for ((fam, count) in MurdokuClueGen.fineFamilyCounts(level.clues)) {
+                val cap = MurdokuClueGen.familyCapOf(fam)
+                assertTrue("Familie $fam ${count}x überschreitet Cap=$cap", count <= cap)
             }
             assertUnique(level)
         }

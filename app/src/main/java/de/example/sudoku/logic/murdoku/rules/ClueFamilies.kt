@@ -69,18 +69,36 @@ internal object ClueFamilies {
         MurdokuClueType.ROOM_COMPANION, MurdokuClueType.ALONE_WITH, MurdokuClueType.ROOM_EXISTS
     )
 
-    /** Referenz HARD_CLUE_TYPES: direction, directionFromAttr, besideSameObject, roomExists, roomCompanion, roomAttribute, sameRoom. */
-    val HARD_CLUE_TYPES: Set<MurdokuClueType> =
-        RELATIONAL_HARD_TYPES + COMPLEX_TYPES + TRAIT_TYPES + setOf(
-            MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, MurdokuClueType.SAME_AREA_AS
-        )
+    /**
+     * Referenz HARD_CLUE_TYPES (Generator.ts) – EXAKT diese 8 Familien: breite
+     * relationale/soziale Clues, die der Spieler nur durch Kreuzreferenzieren
+     * ANDERER Personen nutzen kann (direction, directionFromAttr,
+     * besideSameObject, roomExists, roomCompanion, roomAttribute, sameRoom,
+     * insideXor). Exakte Offsets, ANY_OF/NOT_OF/AND_OF und lokale Zusatztypen
+     * sind NICHT hart (wie in der Referenz).
+     */
+    val HARD_CLUE_TYPES: Set<MurdokuClueType> = setOf(
+        MurdokuClueType.NORTH_OF, MurdokuClueType.SOUTH_OF,
+        MurdokuClueType.EAST_OF, MurdokuClueType.WEST_OF,
+        MurdokuClueType.NE_OF, MurdokuClueType.SE_OF,
+        MurdokuClueType.SW_OF, MurdokuClueType.NW_OF,
+        MurdokuClueType.DIRECTION_FROM_ATTR,
+        MurdokuClueType.NEXT_TO_SAME_OBJECT_AS,
+        MurdokuClueType.ROOM_EXISTS,
+        MurdokuClueType.ROOM_COMPANION,
+        MurdokuClueType.ROOM_ATTRIBUTE,
+        MurdokuClueType.SAME_AREA_AS,
+        MurdokuClueType.INSIDE_XOR
+    )
 
-    /** true, wenn der Clue-Typ zur harten Komposition gehört. */
-    fun isHardClue(type: MurdokuClueType): Boolean = type in HARD_CLUE_TYPES
+    /** true, wenn der Clue zur harten Komposition gehört (Referenz: blattbasiert,
+     *  ein NOT_OF/AND_OF mit hartem Blatt zaehlt ebenfalls). */
+    fun isHardClue(clue: MurdokuClue): Boolean =
+        leafTypes(clue).any { it in HARD_CLUE_TYPES }
 
     /** Anzahl der Verdächtigen mit mindestens einem harten Clue. */
     fun hardClueSuspects(clues: List<MurdokuClue>): Int =
-        clues.filter { isHardClue(it.type) }.map { it.suspect }.distinct().size
+        clues.filter { isHardClue(it) }.map { it.suspect }.distinct().size
 
     /** Ordnet einen Clue-Typ seiner Familie zu. */
     fun familyOf(type: MurdokuClueType): ClueFamily = when {
@@ -97,15 +115,59 @@ internal object ClueFamilies {
         clues.groupingBy { familyOf(it.type) }.eachCount()
 
     /**
-     * Maximale Anzahl Clues derselben Familie im finalen Set. Die Referenz kappt
-     * FEINE Familien (1× Zeile/Richtung, 2× je Typ) – unsere Familien sind GROB
-     * (5 statt ~20), deshalb ist der Cap hier auf unsere Granularitaet kalibriert:
-     * max(3, Verdächtigenzahl) wirkt auf unserer Stufe wie 1–2 auf ihrer.
-     * Hart erzwungen ueber die Cap-Reparatur im Generator (Issue #59).
+     * Referenz UNCAPPED_TYPES: jede Instanz liest sich wie ein EIGENER Hinweis
+     * (anderes Objekt, anderer Raum, Fenster vs. Tür) – Wiederholungen sind
+     * nicht monoton, anders als eine Kette aus "nördlich von …".
      */
-    fun familyCapFor(suspectCount: Int): Int = maxOf(3, suspectCount)
+    val UNCAPPED_TYPES: Set<MurdokuClueType> = setOf(
+        MurdokuClueType.ON_OBJECT, MurdokuClueType.ALONE_ON_OBJECT,
+        MurdokuClueType.NEXT_TO_OBJECT_TYPE, MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE,
+        MurdokuClueType.IN_AREA,
+        MurdokuClueType.NEAR_WINDOW, MurdokuClueType.UNIQUE_NEAR_WINDOW,
+        MurdokuClueType.NEAR_DOOR, MurdokuClueType.UNIQUE_NEAR_DOOR
+    )
 
-    /** true, wenn keine Familie öfter als [familyCapFor] vorkommt. */
+    /** Blatt-Typen eines Clues: AND_OF flachklopfen, NOT_OF entpacken (Referenz leafTypes). */
+    fun leafTypes(clue: MurdokuClue): List<MurdokuClueType> = when (clue.type) {
+        MurdokuClueType.AND_OF -> clue.alternatives.flatMap { leafTypes(it) }
+        MurdokuClueType.NOT_OF -> clue.alternatives.flatMap { leafTypes(it) }
+        else -> listOf(clue.type)
+    }
+
+    /**
+     * Referenz cappedFamilies: Zeile/Spalte-Clues fallen auf EINE "line"-Familie,
+     * die beiden Richtungs-Clues (Person ODER Merkmal) auf EINE "direction"-Familie
+     * (zwei Richtungen – auch vom selben Anker – lesen sich repetitiv).
+     */
+    fun cappedFamilyOf(type: MurdokuClueType): String = when {
+        type in LINE_TYPES -> "line"
+        type == MurdokuClueType.NORTH_OF || type == MurdokuClueType.SOUTH_OF ||
+            type == MurdokuClueType.EAST_OF || type == MurdokuClueType.WEST_OF ||
+            type == MurdokuClueType.NE_OF || type == MurdokuClueType.SE_OF ||
+            type == MurdokuClueType.SW_OF || type == MurdokuClueType.NW_OF ||
+            type == MurdokuClueType.DIRECTION_FROM_ATTR -> "direction"
+        else -> type.name
+    }
+
+    /** Referenz familyCap: hoechstens 1 "line" und 1 "direction", sonst 2 je Familie. */
+    fun familyCapOf(family: String): Int =
+        if (family == "line" || family == "direction") 1 else 2
+
+    /** Feine Familien-Zaehlung ueber die Blatt-Typen (Referenz famCounts). */
+    fun fineFamilyCounts(clues: List<MurdokuClue>): Map<String, Int> {
+        val m = HashMap<String, Int>()
+        for (clue in clues) {
+            if (clue.isBoardClue) continue
+            for (t in leafTypes(clue)) {
+                if (t in UNCAPPED_TYPES) continue
+                val fam = cappedFamilyOf(t)
+                m[fam] = (m[fam] ?: 0) + 1
+            }
+        }
+        return m
+    }
+
+    /** Feiner Vielfalts-Cap: true, wenn keine gekappte Familie ihren Cap reisst. */
     fun familyCapOk(clues: List<MurdokuClue>, suspectCount: Int): Boolean =
-        familyCounts(clues).values.all { it <= familyCapFor(suspectCount) }
+        fineFamilyCounts(clues).all { (fam, n) -> n <= familyCapOf(fam) }
 }

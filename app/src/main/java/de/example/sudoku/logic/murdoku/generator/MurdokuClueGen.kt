@@ -528,11 +528,19 @@ internal object MurdokuClueGen {
         )
 
     /**
-     * Maximale Anzahl Clues derselben Familie im finalen Set (weich – wird per Score
-     * bestraft, nicht hart erzwungen). Mindestens 3, damit kleine Level genug Clues
-     * verteilen können; bei vielen Suspects entsprechend höher.
+     * Blatt-Typen eines Clues (Referenz leafTypes): AND_OF flach, NOT_OF entpackt.
      */
-    fun familyCapFor(suspectCount: Int): Int = ClueFamilies.familyCapFor(suspectCount)
+    fun leafTypes(clue: MurdokuClue): List<MurdokuClueType> = ClueFamilies.leafTypes(clue)
+
+    /** Referenz cappedFamilies: "line"/"direction" zusammenfassen, sonst Typname. */
+    fun cappedFamilyOf(type: MurdokuClueType): String = ClueFamilies.cappedFamilyOf(type)
+
+    /** Referenz familyCap: line/direction -> 1, sonst 2. */
+    fun familyCapOf(family: String): Int = ClueFamilies.familyCapOf(family)
+
+    /** Feine Familien-Zaehlung (Referenz famCounts) ueber die Blatt-Typen. */
+    fun fineFamilyCounts(clues: List<MurdokuClue>): Map<String, Int> =
+        ClueFamilies.fineFamilyCounts(clues)
 
     /** Ordnet einen Clue-Typ seiner Familie zu. */
     fun familyOf(type: MurdokuClueType): ClueFamily = ClueFamilies.familyOf(type)
