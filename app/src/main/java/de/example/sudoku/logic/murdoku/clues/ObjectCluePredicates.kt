@@ -18,6 +18,19 @@ internal object ObjectCluePredicates {
 
     private fun suspectCell(clue: MurdokuClue, ctx: EvalContext): Int = ctx.cellOf(clue.suspect)
 
+    /**
+     * Referenz ON_OBJECT_KEY_SUFFIX (unaryClues.ts): „in“ statt „auf“ für
+     * Objekte, in denen man LIEGT. Von den Referenz-Typen (tent, parasol,
+     * carriage, hottub, hammock) existieren lokal Kutsche und Hängematte –
+     * beide „in“. (Parasol „unter“ gibt es im lokalen Sprite-Satz nicht.)
+     */
+    private val ON_OBJECT_IN_TYPES = setOf(MurdokuObject.CARRIAGE, MurdokuObject.HAMMOCK)
+
+    private fun onObjectTemplate(clue: MurdokuClue, onRes: Int, inRes: Int): Int {
+        val obj = MurdokuObject.entries.getOrNull(clue.other - 1) ?: return onRes
+        return if (obj in ON_OBJECT_IN_TYPES) inRes else onRes
+    }
+
     interface ObjectPredicate : CluePredicate {
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {
             val cell = suspectCell(clue, ctx)
@@ -124,7 +137,11 @@ internal object ObjectCluePredicates {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] == clue.other
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] != clue.other
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
-            R.string.murdoku_clue_on_object,
+            onObjectTemplate(
+                clue,
+                R.string.murdoku_clue_on_object,
+                R.string.murdoku_clue_on_object_in
+            ),
             listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
         )
     }
@@ -133,7 +150,11 @@ internal object ObjectCluePredicates {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] != clue.other
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] == clue.other
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
-            R.string.murdoku_clue_not_on_object,
+            onObjectTemplate(
+                clue,
+                R.string.murdoku_clue_not_on_object,
+                R.string.murdoku_clue_not_on_object_in
+            ),
             listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
         )
     }
@@ -148,7 +169,11 @@ internal object ObjectCluePredicates {
                 ClueSemantics.personsOnObjectType(ctx.values, ctx.objects, clue.other)
                     .any { it != clue.suspect }
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
-            R.string.murdoku_clue_alone_on_object,
+            onObjectTemplate(
+                clue,
+                R.string.murdoku_clue_alone_on_object,
+                R.string.murdoku_clue_alone_on_object_in
+            ),
             listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
         )
 

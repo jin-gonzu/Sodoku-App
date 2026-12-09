@@ -45,6 +45,19 @@ class BoardCluePredicatesTest {
     }
 
     @Test
+    fun `PERSONS_ON_OBJECT zaehlt das fixe Opfer mit`() {
+        // Referenz countOnObject zaehlt ALLE Solution-Eintraege inklusive Opfer.
+        // Fix-Modell: Opfer liegt fest auf Zelle 5 (Objekt-Typ 1), kein Verdaechtiger dort.
+        val objects = IntArray(16).also { it[5] = 1; it[0] = 2 }
+        val regions = IntArray(16)
+        val fixCtx = EvalContext(IntArray(16), 4, regions, 5, objects, IntArray(0), null, 0)
+        val clue = MurdokuClue(0, MurdokuClueType.PERSONS_ON_OBJECT, other = 1, value = 1, value2 = 1)
+        assertTrue(BoardCluePredicates.PersonsOnObject.holds(clue, fixCtx))
+        val clue2 = MurdokuClue(0, MurdokuClueType.PERSONS_ON_OBJECT, other = 1, value = 2, value2 = 2)
+        assertFalse(BoardCluePredicates.PersonsOnObject.holds(clue2, fixCtx))
+    }
+
+    @Test
     fun `EMPTY_AREAS haelt bei exakter Leer-Zahl und ist bei zu vielen Belegungen verletzt`() {
         // 4 Gebiete (Zellen-Blöcke à 4), genau 1 soll leer sein.
         val regions = IntArray(16) { it / 4 }

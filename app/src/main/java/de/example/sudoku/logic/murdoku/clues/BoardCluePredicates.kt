@@ -21,23 +21,28 @@ internal object BoardCluePredicates {
      */
     object PersonsOnObject : CluePredicate {
 
-        private fun countOn(objects: IntArray, values: IntArray, type: Int): Int {
+        private fun countOn(ctx: EvalContext, type: Int): Int {
             var n = 0
-            for (cell in values.indices) {
-                if (values[cell] != 0 && objects.getOrElse(cell) { 0 } == type) n++
+            for (cell in ctx.values.indices) {
+                if (ctx.values[cell] != 0 && ctx.objects.getOrElse(cell) { 0 } == type) n++
             }
+            // Fix-Modell: Das Opfer liegt fest auf victimCell und zaehlt mit –
+            // die Referenz zaehlt ALLE Solution-Eintraege inklusive Opfer.
+            if (ctx.victimPerson == 0 && ctx.victimCell in ctx.values.indices &&
+                ctx.objects.getOrElse(ctx.victimCell) { 0 } == type
+            ) n++
             return n
         }
 
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {
             if (!ctx.objectsPresent) return true
-            return countOn(ctx.objects, ctx.values, clue.other) == clue.value
+            return countOn(ctx, clue.other) == clue.value
         }
 
         /** Mengen-Clue: überschritten oder nicht mehr erreichbar ⇒ definitiv verletzt. */
         override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean {
             if (!ctx.objectsPresent) return false
-            val count = countOn(ctx.objects, ctx.values, clue.other)
+            val count = countOn(ctx, clue.other)
             val unplaced = ctx.size - ctx.values.count { it != 0 }
             return count > clue.value || count + unplaced < clue.value
         }
