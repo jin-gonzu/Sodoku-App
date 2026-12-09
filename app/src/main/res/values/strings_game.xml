@@ -175,6 +175,10 @@
     <string name="murdoku_clue_next_to_object_at">%1$s steht direkt neben: %2$s bei Zeile %3$d, Spalte %4$d.</string>
     <string name="murdoku_clue_next_to_every_object">%1$s steht direkt neben jedem: %2$s.</string>
     <string name="murdoku_clue_next_to_same_object">%1$s steht direkt neben demselben: %2$s wie %3$s.</string>
+    <string name="murdoku_clue_next_to_same_object_dir">%1$s steht direkt neben demselben: %2$s. %3$s steht %4$s daneben.</string>
+    <string name="murdoku_mate_any">ein anderer Verdächtiger</string>
+    <string name="murdoku_mate_attr">jemand mit %1$s</string>
+    <string name="murdoku_clue_direction_from_object_at">%1$s steht %2$s von: %3$s bei Zeile %4$d, Spalte %5$d.</string>
     <string name="murdoku_clue_top_row">%1$s steht in der obersten Zeile.</string>
     <string name="murdoku_clue_bottom_row">%1$s steht in der untersten Zeile.</string>
     <string name="murdoku_clue_first_col">%1$s steht in der ersten Spalte.</string>

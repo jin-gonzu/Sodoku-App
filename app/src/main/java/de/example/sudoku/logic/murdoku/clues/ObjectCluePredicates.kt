@@ -242,9 +242,18 @@ internal object ObjectCluePredicates {
      * 2 = anderer Raum – Referenz: room any/same/other).
      */
     object DirectionFromObject : ObjectPredicate {
+        /**
+         * Referenz: directionFromObject – 8 Himmelsrichtungen, Raum-Qualifier,
+         * optionaler Zellanker [MurdokuClue.value3] (Ankerzelle + 1; 0 = keiner –
+         * Referenz: at, nur vom Editor nutzbar, der Generator bietet ihn nie an)
+         * und ∀-Form bei [MurdokuClue.value2] = 1 (nur unankergelagert, Referenz).
+         */
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
             val myRegion = ctx.regions[cell]
-            val instances = (0 until ctx.values.size).filter { ctx.objects[it] == clue.other }
+            val anchor = clue.value3 - 1
+            val instances = (0 until ctx.values.size).filter {
+                ctx.objects[it] == clue.other && (anchor < 0 || it == anchor)
+            }
             if (instances.isEmpty()) return false
             fun ok(i: Int) = inDirection8(clue.value, i, cell, ctx.size) &&
                 roomRelOk(clue.other2, ctx.regions[i] == myRegion)
@@ -255,6 +264,21 @@ internal object ObjectCluePredicates {
             !holdsObject(clue, ctx, cell)
 
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
+            // Anker-Koordinate nur anzeigen, wenn der Typ mehrfach vorkommt
+            // (Referenz: Renderer zeigt atCell nur bei mehreren Instanzen).
+            val anchor = clue.value3 - 1
+            if (anchor >= 0 && ctx.objects.count { it == clue.other } > 1) {
+                return ClueDisplay(
+                    R.string.murdoku_clue_direction_from_object_at,
+                    listOf(
+                        personLabel(clue.suspect, ctx.victimPerson),
+                        ClueResArg(dirNameRes(clue.value)),
+                        ctx.objectNameOf(clue.other),
+                        MurdokuGeometry.rowOf(anchor, ctx.size) + 1,
+                        MurdokuGeometry.colOf(anchor, ctx.size) + 1
+                    )
+                )
+            }
             val args = listOf(
                 personLabel(clue.suspect, ctx.victimPerson),
                 ClueResArg(dirNameRes(clue.value)),

@@ -6,6 +6,7 @@ import de.example.sudoku.logic.murdoku.MurdokuInstances
 import de.example.sudoku.logic.murdoku.rules.ClueFamilies
 import de.example.sudoku.logic.murdoku.rules.ClueFamily
 import de.example.sudoku.model.Difficulty
+import de.example.sudoku.logic.murdoku.clues.ClueSemantics
 import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuObject
@@ -150,18 +151,6 @@ internal object MurdokuClueGen {
             if (regions[cell] == regions[oc] && countInRegion(solution, regions, size, myRegion) == 2) {
                 raw += MurdokuClue(suspect, MurdokuClueType.ALONE_IN_AREA_WITH, other = other)
             }
-            // „neben demselben Objekt“ (Issue #60): für jeden Typ, neben dessen
-            // Instanz BOTH der Verdächtige und die Bezugsperson stehen.
-            if (objects.size == size * size) {
-                val instances = MurdokuInstances.instancesOf(objects, size, regions)
-                val mine = MurdokuInstances.instancesBeside(cell, objects, instances, size, regions)
-                val theirs = MurdokuInstances.instancesBeside(oc, objects, instances, size, regions)
-                for (id in mine) {
-                    if (id !in theirs) continue
-                    val t = objects[MurdokuInstances.cellsOf(instances, id).first()]
-                    raw += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, other = other, value = t)
-                }
-            }
         }
         if (countInRegion(solution, regions, size, myRegion) == 1) {
             raw += MurdokuClue(suspect, MurdokuClueType.ALONE_IN_AREA, other = myRegion)
@@ -285,6 +274,48 @@ internal object MurdokuClueGen {
                             value2 = if (every) 1 else 0, other2 = qual
                         )
                         if (qual != 0 || !collapsesToLine(clue)) raw += clue
+                    }
+                }
+                // „neben demselben Objekt wie …“ (Referenz: besideSameObject) – nur,
+                // wenn der Verdächtige neben dem Typ steht (cellsNearObject: auf dem
+                // Objekt gilt nicht als daneben). Jeder Mate (irgendjemand / namentlich /
+                // Merkmal) ohne UND mit jeder der 8 Richtungen – der Wahrheits-Filter
+                // behält nur die in der Lösung wahren.
+                if (ClueSemantics.besideObjectOfType(cell, t, size, regions, objects)) {
+                    val mateWhos = mutableListOf<MurdokuClue>()
+                    mateWhos += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, other = 0, other2 = 0, value = t)
+                    for (mate in 1..size) {
+                        if (mate == suspect || mate == victimPerson) continue
+                        mateWhos += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, other = mate, value = t)
+                    }
+                    if (attributes.size == size + 1) {
+                        val attrPairs = listOf(
+                            MurdokuTraits.ATTR_GENDER to MurdokuTraits.GENDER_M,
+                            MurdokuTraits.ATTR_GENDER to MurdokuTraits.GENDER_F,
+                            MurdokuTraits.ATTR_BEARD to 1,
+                            MurdokuTraits.ATTR_GLASSES to 1,
+                            MurdokuTraits.ATTR_BALD to 1
+                        )
+                        for ((attr, value) in attrPairs) {
+                            // usableTrait wie die Referenz: Gender immer; andere Merkmale
+                            // nur, wenn ein VERDÄCHTIGER (nicht das Opfer) sie trägt.
+                            val usable = attr == MurdokuTraits.ATTR_GENDER ||
+                                (1..size).any { p ->
+                                    p != victimPerson && MurdokuTraits.matches(attributes[p], attr, value)
+                                }
+                            if (usable) {
+                                mateWhos += MurdokuClue(
+                                    suspect, MurdokuClueType.NEXT_TO_SAME_OBJECT_AS,
+                                    other = 0, other2 = attr, value2 = value, value = t
+                                )
+                            }
+                        }
+                    }
+                    for (mate in mateWhos) {
+                        raw += mate
+                        for (dir in 0..7) {
+                            raw += mate.copy(value3 = dir + 1)
+                        }
                     }
                 }
             }
@@ -449,7 +480,10 @@ internal object MurdokuClueGen {
 
         // Nur Clues behalten, die in der Lösung tatsächlich wahr sind.
         return raw.filter {
-            MurdokuClueEval.holds(it, solution, size, regions, victimCell, objects, attributes = attributes, features = features)
+            MurdokuClueEval.holds(
+                it, solution, size, regions, victimCell, objects,
+                victimPerson = victimPerson, attributes = attributes, features = features
+            )
         }.let { valid ->
             // ANY_OF-Verknüpfung zweier gültiger Clues (für sehr schwere Level)
             if (valid.size >= 2) {

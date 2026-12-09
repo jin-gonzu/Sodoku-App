@@ -2,8 +2,10 @@ package de.example.sudoku.logic.murdoku.clues
 
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
+import de.example.sudoku.logic.murdoku.MurdokuInstances
 import de.example.sudoku.logic.murdoku.clues.ClueSemantics.personsInRegion
 import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuTraits
 import de.example.sudoku.model.personLabel
 
 /**
@@ -286,32 +288,90 @@ internal object RelationalCluePredicates {
 
     /** „neben demselben <Objekt> wie <Person>“ – Instanz-Identität (Issue #60). */
     object NextToSameObjectAs : CluePredicate {
+        /**
+         * Mate-Filter (Referenz: ObjectMate / mates()): „irgendein anderer Verdächtiger“
+         * ([MurdokuClue.other] = 0, [MurdokuClue.other2] = 0), namentliche Person
+         * ([MurdokuClue.other] ≠ 0, überschreibt das Merkmal) oder Merkmal
+         * ([MurdokuClue.other2] = Merkmal-ID, [MurdokuClue.value2] = Wert).
+         * Der Mate ist nie das Opfer (Referenz: mates() filtert puzzle.suspects).
+         * [MurdokuClue.value3]: 0 = ohne Richtung, sonst Himmelsrichtung 0..7 + 1 –
+         * der Mate steht dann in dieser Richtung vom Subjekt (Referenz: dir).
+         */
+        private fun mateOk(clue: MurdokuClue, ctx: EvalContext, p: Int): Boolean = when {
+            clue.other != 0 -> p == clue.other
+            clue.other2 != 0 -> MurdokuTraits.matches(ctx.traitsOf(p), clue.other2, clue.value2)
+            else -> true
+        }
+
+        private fun dirOk(clue: MurdokuClue, ctx: EvalContext, mateCell: Int, cell: Int): Boolean =
+            // Lokale Konvention: inDirection8(dir, from, to) = „to ist in Richtung dir
+            // von from“ – der MATE muss in Richtung des SUBJEKTS stehen (Referenz:
+            // inDirection8(dir, rc(mc), subjRc) = „Mate war nördlich von ihm“).
+            clue.value3 <= 0 || ObjectCluePredicates.inDirection8(clue.value3 - 1, cell, mateCell, ctx.size)
+
+        /** Instanz-IDs des Clue-Typs, neben denen [cell] steht. */
+        private fun instancesBesideOf(cell: Int, clue: MurdokuClue, ctx: EvalContext): Set<Int> {
+            val instances = MurdokuInstances.instancesOf(ctx.objects, ctx.size, ctx.regions)
+            return MurdokuInstances.instancesBeside(cell, ctx.objects, instances, ctx.size, ctx.regions, clue.value)
+        }
+
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {
-            // Referenz: Mate ist nie das Opfer (mates() filtert puzzle.suspects) –
-            // ein Opfer-Mate kann den Clue nie erfüllen.
-            if (clue.other == ctx.victimPerson) return false
+            // Referenz: Mate ist nie das Opfer – ein Opfer-Mate kann den Clue nie erfüllen.
+            if (clue.other != 0 && clue.other == ctx.victimPerson) return false
             val cell = ctx.cellOf(clue.suspect)
-            val o = ctx.cellOf(clue.other)
-            return ctx.objectsPresent && cell >= 0 && o >= 0 &&
-                ClueSemantics.besideSameInstanceOf(cell, o, clue.value, ctx.size, ctx.regions, ctx.objects)
+            if (!ctx.objectsPresent || cell < 0) return false
+            val mine = instancesBesideOf(cell, clue, ctx)
+            if (mine.isEmpty()) return false
+            val mates = (1..ctx.size).filter { p ->
+                p != clue.suspect && p != ctx.victimPerson &&
+                    ctx.cellOf(p) >= 0 && mateOk(clue, ctx, p)
+            }
+            return mates.any { p ->
+                val mc = ctx.cellOf(p)
+                instancesBesideOf(mc, clue, ctx).any { it in mine } && dirOk(clue, ctx, mc, cell)
+            }
         }
 
         override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean {
-            if (clue.other == ctx.victimPerson) return false
+            if (clue.other != 0 && clue.other == ctx.victimPerson) return false
             val cell = ctx.cellOf(clue.suspect)
-            val o = ctx.cellOf(clue.other)
-            // Beide platziert, aber keine gemeinsame Instanz des Typs → definitiv verletzt.
-            return ctx.objectsPresent && cell >= 0 && o >= 0 &&
-                !ClueSemantics.besideSameInstanceOf(cell, o, clue.value, ctx.size, ctx.regions, ctx.objects)
+            if (!ctx.objectsPresent || cell < 0) return false
+            val mine = instancesBesideOf(cell, clue, ctx)
+            if (mine.isEmpty()) return true
+            // Namentlicher Mate platziert, aber keine gemeinsame Instanz (in Richtung):
+            if (clue.other != 0 && ctx.cellOf(clue.other) >= 0) {
+                val mc = ctx.cellOf(clue.other)
+                return !instancesBesideOf(mc, clue, ctx).any { it in mine } || !dirOk(clue, ctx, mc, cell)
+            }
+            // „jemand/merkmal“: erst verletzt, wenn JEDE mögliche Mate-Person platziert
+            // ist und keine passt (Referenz: kein violatedBy – Soundness wie AloneWith).
+            val candidates = (1..ctx.size).filter { p ->
+                p != clue.suspect && p != ctx.victimPerson && mateOk(clue, ctx, p)
+            }
+            if (candidates.isEmpty()) return clue.other2 != 0 // Merkmal trägt niemand
+            return candidates.all { p -> ctx.cellOf(p) >= 0 } &&
+                candidates.none { p ->
+                    val mc = ctx.cellOf(p)
+                    instancesBesideOf(mc, clue, ctx).any { it in mine } && dirOk(clue, ctx, mc, cell)
+                }
         }
 
-        override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
-            R.string.murdoku_clue_next_to_same_object,
-            listOf(
-                personLabel(clue.suspect, ctx.victimPerson),
-                ctx.objectNameOf(clue.value),
-                personLabel(clue.other, ctx.victimPerson)
-            )
-        )
+        override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
+            val s = personLabel(clue.suspect, ctx.victimPerson)
+            val objName = ctx.objectNameOf(clue.value)
+            val mateLabel: Any = when {
+                clue.other != 0 -> personLabel(clue.other, ctx.victimPerson)
+                clue.other2 != 0 -> ClueResArg(R.string.murdoku_mate_attr, listOf(ClueResArg(MurdokuTraits.dativPhraseRes(clue.other2, clue.value2))))
+                else -> ClueResArg(R.string.murdoku_mate_any)
+            }
+            return if (clue.value3 > 0) {
+                ClueDisplay(
+                    R.string.murdoku_clue_next_to_same_object_dir,
+                    listOf(s, objName, mateLabel, ClueResArg(ObjectCluePredicates.dirNameRes(clue.value3 - 1)))
+                )
+            } else {
+                ClueDisplay(R.string.murdoku_clue_next_to_same_object, listOf(s, objName, mateLabel))
+            }
+        }
     }
 }
