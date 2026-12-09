@@ -7,6 +7,7 @@ import de.example.sudoku.logic.murdoku.difficulty.DifficultyAnalyzer
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
 import de.example.sudoku.logic.murdoku.rules.CandidateSets
 import de.example.sudoku.logic.murdoku.rules.ClueFamilies
+import de.example.sudoku.logic.murdoku.solver.DeductionEngine
 import de.example.sudoku.logic.murdoku.solver.DeductionKind
 import de.example.sudoku.logic.murdoku.solver.HumanSolveOutcome
 import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
@@ -610,7 +611,11 @@ internal object MurdokuGenerator {
         // (Multi-Eliminationsregel), damit die Loosen-/Tighten-Loops nicht ausufern
         stepLimit = 250,
         attributes = attributes,
-        features = features
+        features = features,
+        // Generator-Annahme (Referenz noCaseSplit): ohne CaseSplit, Forcing
+        // nur mit ~2 offensichtlichen Schritten – ein Level, das eine echte
+        // Fallunterscheidung braucht, ist nicht als menschlich lösbar akzeptiert.
+        engine = DeductionEngine(DeductionEngine.generatorRules())
     )
 
     /**

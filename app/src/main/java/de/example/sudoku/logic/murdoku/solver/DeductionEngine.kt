@@ -1,6 +1,7 @@
 package de.example.sudoku.logic.murdoku.solver
 
 import de.example.sudoku.logic.murdoku.rules.CandidateSets
+import de.example.sudoku.logic.murdoku.solver.rules.CaseSplitRule
 import de.example.sudoku.logic.murdoku.solver.rules.ClueEliminationRule
 import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
 import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
@@ -9,6 +10,7 @@ import de.example.sudoku.logic.murdoku.solver.rules.GroupUnitRule
 import de.example.sudoku.logic.murdoku.solver.rules.CompanionPairingRule
 import de.example.sudoku.logic.murdoku.solver.rules.CompanionRoomFitRule
 import de.example.sudoku.logic.murdoku.solver.rules.CrossCenterRule
+import de.example.sudoku.logic.murdoku.solver.rules.EmptyRoomForcingRule
 import de.example.sudoku.logic.murdoku.solver.rules.GroupRoomRule
 import de.example.sudoku.logic.murdoku.solver.rules.ObjectPigeonholeRule
 import de.example.sudoku.logic.murdoku.solver.rules.RoomBijectionRule
@@ -27,6 +29,7 @@ import de.example.sudoku.logic.murdoku.solver.rules.UniqueConstraintRule
 import de.example.sudoku.logic.murdoku.solver.rules.NakedPairRule
 import de.example.sudoku.logic.murdoku.solver.rules.PointingRule
 import de.example.sudoku.logic.murdoku.solver.rules.RoomCountRule
+import de.example.sudoku.logic.murdoku.solver.rules.stripLineOf
 import de.example.sudoku.logic.murdoku.solver.rules.RoomReasoningRule
 import de.example.sudoku.logic.murdoku.solver.rules.SingleCandidateRule
 import de.example.sudoku.logic.murdoku.solver.rules.SubsetRule
@@ -100,9 +103,9 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
                 val cell = step.remainingCells.first()
                 next.values[cell] = step.affectedPerson
                 next.candidates[step.affectedPerson] = mutableSetOf(cell)
-                for (q in 1..state.size) {
-                    if (q != step.affectedPerson) next.candidates[q].remove(cell)
-                }
+                // Referenz SolveContext.place: die Zelle samt Zeile und Spalte
+                // faellt fuer jede andere Person (eigene Zeile UND Spalte je Person).
+                stripLineOf(state.size, next.candidates, step.affectedPerson, cell)
             }
             DeductionKind.CULPRIT_IDENTIFIED -> {
                 return next.copy(culpritIdentified = step.affectedPerson)
@@ -115,8 +118,12 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
     }
 
     companion object {
-        /** Standard-Regelsatz: Widerspruch, Platzierung, direkte Ausschlüsse, Hidden Singles, fortgeschrittene Regeln, Täter. */
-        fun defaultRules(): List<DeductionRule> = listOf(
+        /**
+         * Basis-Regelsatz (Referenz createForwardTechniques 'base'): alle
+         * Forward-Techniken ohne Hypothesen – auch die inneren Regelmengen der
+         * Hypothesen-Techniken.
+         */
+        fun baseRules(): List<DeductionRule> = listOf(
             ContradictionRule,
             SingleCandidateRule,
             ClueEliminationRule,
@@ -144,8 +151,37 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             CompanionPairingRule,
             MurderRule,
             ObjectPigeonholeRule,
-            RoomAssignmentRule,
-            CulpritIdentifiedRule
+            RoomAssignmentRule
         )
+
+        /**
+         * Standard-/Spieler-Regelsatz: Basis + emptyRoomForcing(8) +
+         * konvergenter CaseSplit + tighter CaseSplit + Täter. Die tiefen
+         * Widerspruchs-Varianten und Forcing sind in der Referenz
+         * Diagnose-only und bleiben außen vor.
+         */
+        fun defaultRules(): List<DeductionRule> {
+            val base = baseRules()
+            return base + listOf(
+                EmptyRoomForcingRule(base, 8),
+                CaseSplitRule(base, convergentOnly = true),
+                CaseSplitRule(base, convergentOnly = false, tight = true),
+                CulpritIdentifiedRule
+            )
+        }
+
+        /**
+         * Generator-Annahme-Pipeline (Referenz noCaseSplit): Basis +
+         * emptyRoomForcing mit NUR ~2 offensichtlichen Schritten Tiefe –
+         * KEIN CaseSplit (ein Level, das eine Fallunterscheidung braucht, ist
+         * vom Generator nicht als menschlich lösbar akzeptiert).
+         */
+        fun generatorRules(): List<DeductionRule> {
+            val base = baseRules()
+            return base + listOf(
+                EmptyRoomForcingRule(base, 2),
+                CulpritIdentifiedRule
+            )
+        }
     }
 }
