@@ -77,9 +77,9 @@ internal object MurdokuClueGen {
         for (region in regions.distinct()) {
             if (region != myRegion) raw += MurdokuClue(suspect, MurdokuClueType.NOT_IN_AREA, other = region)
         }
-        if (MurdokuGeometry.isCorner(cell, size)) raw += MurdokuClue(suspect, MurdokuClueType.CORNER)
+        if (MurdokuGeometry.isCorner(cell, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.CORNER)
         else raw += MurdokuClue(suspect, MurdokuClueType.NOT_CORNER)
-        if (MurdokuGeometry.isEdge(cell, size)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
+        if (MurdokuGeometry.isAtWall(cell, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
         // Opfer-relative Clues (NEXT_TO_VICTIM/NOT_NEXT_TO_VICTIM/NOT_AREA_OF_VICTIM)
         // werden NICHT mehr angeboten – die Referenz kennt keine (das Opfer ist dort
         // eine sichtbare feste Groesse, keine Clue-Referenz). Die Praedikate bleiben
@@ -118,7 +118,7 @@ internal object MurdokuClueGen {
             // „neben demselben Objekt“ (Issue #60): für jeden Typ, neben dessen
             // Instanz BOTH der Verdächtige und die Bezugsperson stehen.
             if (objects.size == size * size) {
-                val instances = MurdokuInstances.instancesOf(objects, size)
+                val instances = MurdokuInstances.instancesOf(objects, size, regions)
                 val mine = MurdokuInstances.instancesBeside(cell, objects, instances, size, regions)
                 val theirs = MurdokuInstances.instancesBeside(oc, objects, instances, size, regions)
                 for (id in mine) {
@@ -387,8 +387,8 @@ internal object MurdokuClueGen {
                 val places = mutableListOf<Pair<Int, Int>>() // (Relation, Objekttyp)
                 if (onType != 0 && MurdokuObject.entries[onType - 1].walkable) places.add(0 to onType)
                 for (t in nearTypes2) places.add(1 to t)
-                if (MurdokuGeometry.isCorner(oc2, size)) places.add(2 to 0)
-                if (MurdokuGeometry.isEdge(oc2, size)) places.add(3 to 0)
+                if (MurdokuGeometry.isCorner(oc2, size, regions)) places.add(2 to 0)
+                if (MurdokuGeometry.isAtWall(oc2, size, regions)) places.add(3 to 0)
                 if (places.isEmpty()) continue
                 val attrOf = attributes[other]
                 val whos = mutableListOf<Triple<Int, Int, Int>>() // (Person, Merkmal, Wert)

@@ -51,7 +51,9 @@ internal object TraitCluePredicates {
 
         override fun holdsTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
             val matchers = matchers(clue, ctx)
-            if (matchers.isEmpty()) return false
+            // Referenz: 'all' über leere Matcher-Menge ist vacuous true
+            // (every()), 'some' (some()) ist false.
+            if (matchers.isEmpty()) return clue.other2 == 1
             val inDir = { p: Int ->
                 val pc = ctx.cellOf(p)
                 pc >= 0 && ObjectCluePredicates.inDirection8(clue.value2, pc, cell, ctx.size)
@@ -61,7 +63,9 @@ internal object TraitCluePredicates {
 
         override fun violatedTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
             val matchers = matchers(clue, ctx)
-            if (matchers.isEmpty()) return true
+            // Referenz: ohne Matcher nie definitiv verletzt ('all' ist erfüllt,
+            // 'some' nur unerfüllbar – violatedBy verlangt matchers.length > 0).
+            if (matchers.isEmpty()) return false
             val placed = matchers.map { it to ctx.cellOf(it) }.filter { it.second >= 0 }
             val inDir = { pc: Int -> ObjectCluePredicates.inDirection8(clue.value2, pc, cell, ctx.size) }
             return if (clue.other2 == 1) {
@@ -242,14 +246,25 @@ internal object TraitCluePredicates {
      * Das Opfer steht nie in seinem Raum (Referenz-Voraussetzung).
      */
     object AloneWith : TraitPredicate {
-        override fun holdsTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
+        /** Zelle einer möglichen Begleitperson; Pseudo-Person 0 = fix platziertes Opfer (Fix-Modell). */
+        private fun mateCellOf(p: Int, ctx: EvalContext): Int = if (p == 0) ctx.vc else ctx.cellOf(p)
+
+        /**
+         * Alle Personen im Raum außer dem Subjekt – Verdächtige UND Opfer
+         * (Referenz: puzzle.allIds()). Das Opfer zählt als möglicher „extra“;
+         * im Fix-Modell (victimPerson = 0) als Pseudo-Person 0 auf [EvalContext.vc].
+         */
+        private fun mates(clue: MurdokuClue, ctx: EvalContext, cell: Int): List<Int> {
             val region = ctx.regions[cell]
-            // Referenz-Voraussetzung: Das Opfer steht nie in seinem Raum – es zählt
-            // hier nie mit (allein mit VERDÄCHTIGEN).
             val others = (1..ctx.size).filter { p ->
-                p != clue.suspect && p != ctx.victimPerson &&
-                    ctx.cellOf(p).let { it >= 0 && ctx.regions[it] == region }
-            }
+                p != clue.suspect && mateCellOf(p, ctx).let { it >= 0 && ctx.regions[it] == region }
+            }.toMutableList()
+            if (ctx.victimPerson == 0 && ctx.victimKnown && ctx.regions[ctx.vc] == region) others.add(0)
+            return others
+        }
+
+        override fun holdsTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
+            val others = mates(clue, ctx, cell)
             if (others.size != clue.value2 + 1) return false
             if (clue.other !in others) return false
             val extras = others - clue.other
@@ -257,7 +272,7 @@ internal object TraitCluePredicates {
             if (clue.value3 > 0) {
                 val dir = clue.value3 - 1
                 val anyDir = extras.any { p ->
-                    val pc = ctx.cellOf(p)
+                    val pc = mateCellOf(p, ctx)
                     pc >= 0 && ObjectCluePredicates.inDirection8(dir, cell, pc, ctx.size)
                 }
                 if (!anyDir) return false
@@ -266,17 +281,17 @@ internal object TraitCluePredicates {
         }
 
         override fun violatedTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
-            val region = ctx.regions[cell]
-            var others = 0
-            for (p in 1..ctx.size) {
-                if (p == clue.suspect || p == ctx.victimPerson) continue
-                val pc = ctx.cellOf(p)
-                if (pc < 0 || ctx.regions[pc] != region) continue
-                others++
-                if (p != clue.other && !MurdokuTraits.matches(ctx.traitsOf(p), clue.other2, clue.value)) return true
-                if (others > clue.value2 + 1) return true
+            // Namentliche Person platziert, aber in einem anderen Raum:
+            // definitiv verletzt (Referenz violatedBy).
+            if (clue.other != 0) {
+                val oc = mateCellOf(clue.other, ctx)
+                if (oc >= 0 && ctx.regions[oc] != ctx.regions[cell]) return true
             }
-            return false
+            val others = mates(clue, ctx, cell)
+            if (others.size > clue.value2 + 1) return true
+            // Eine platzierte Begleitperson ohne passendes Merkmal macht den
+            // Clue definitiv verletzt (Referenz violatedBy).
+            return others.any { it != clue.other && !MurdokuTraits.matches(ctx.traitsOf(it), clue.other2, clue.value) }
         }
 
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
@@ -316,8 +331,10 @@ internal object TraitCluePredicates {
         }
 
         private fun matchesWho(clue: MurdokuClue, ctx: EvalContext, p: Int): Boolean =
-            (clue.other == 0 || p == clue.other) &&
-                (clue.other2 == 0 || MurdokuTraits.matches(ctx.traitsOf(p), clue.other2, clue.value))
+            // Referenz: eine namentliche Person ÜBERSCHREIBT das Merkmal
+            // („person set → must be that suspect; else attribute; else anyone“).
+            if (clue.other != 0) p == clue.other
+            else clue.other2 == 0 || MurdokuTraits.matches(ctx.traitsOf(p), clue.other2, clue.value)
 
         /** [pc] = Zelle der geprueften Person. */
         private fun relationOk(clue: MurdokuClue, ctx: EvalContext, pc: Int): Boolean {
@@ -325,8 +342,8 @@ internal object TraitCluePredicates {
             return when (clue.value2) {
                 0 -> ctx.objects[pc] == clue.value3
                 1 -> ClueSemantics.besideObjectOfType(pc, clue.value3, ctx.size, ctx.regions, ctx.objects)
-                2 -> MurdokuGeometry.isCorner(pc, ctx.size)
-                else -> MurdokuGeometry.isEdge(pc, ctx.size)
+                2 -> MurdokuGeometry.isCorner(pc, ctx.size, ctx.regions)
+                else -> MurdokuGeometry.isAtWall(pc, ctx.size, ctx.regions)
             }
         }
 

@@ -110,24 +110,24 @@ internal object AbsoluteCluePredicates {
     }
 
     object Corner : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.size)
-        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.size)
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
+        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_corner, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
     }
 
     object Edge : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isEdge(cell, ctx.size)
-        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isEdge(cell, ctx.size)
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isAtWall(cell, ctx.size, ctx.regions)
+        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isAtWall(cell, ctx.size, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_edge, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
     }
 
     object NotCorner : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.size)
-        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.size)
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
+        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_not_corner, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )

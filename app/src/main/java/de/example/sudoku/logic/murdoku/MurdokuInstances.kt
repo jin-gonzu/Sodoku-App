@@ -25,12 +25,21 @@ internal object MurdokuInstances {
         type in 1..MurdokuObject.entries.size && MurdokuObject.entries[type - 1] in MERGE_INSTANCE_TYPES
 
     /**
+     * Merge-Schlüssel eines Typs (ordinal+1): BED_TOP ist die untere Sprite-Hälfte
+     * eines vertikalen Betts und verschmilzt wie in der Referenz (dort ein Typ
+     * „bed“) mit BED zu einer Instanz.
+     */
+    fun mergeKeyOf(type: Int): Int =
+        if (type == MurdokuObject.BED_TOP.ordinal + 1) MurdokuObject.BED.ordinal + 1 else type
+
+    /**
      * Instanz-ID pro Zelle (0 = kein Objekt, sonst 1..n): Zellen desselben
      * Mehrzellen-Typs, die orthogonal zusammenhängen, bekommen dieselbe ID;
-     * einzellige Objekte bekommen jeweils eine eigene. Zusammenhang folgt
-     * ausschließlich dem Zelltyp – Gebietsgrenzen trennen keine Instanz.
+     * einzellige Objekte bekommen jeweils eine eigene. Eine Instanz endet
+     * an Gebietsgrenzen (Referenz: „an instance NEVER crosses a room border –
+     * two adjacent table tiles in different rooms are TWO tables“).
      */
-    fun instancesOf(objects: IntArray, size: Int): IntArray {
+    fun instancesOf(objects: IntArray, size: Int, regions: IntArray): IntArray {
         val n = objects.size
         val instances = IntArray(n)
         var nextId = 1
@@ -41,14 +50,17 @@ internal object MurdokuInstances {
                 instances[start] = nextId++
                 continue
             }
-            // Breitensuche über gleichartige Nachbarzellen
+            // Breitensuche über zusammenhängende Zellen desselben Merge-Typs
+            // im selben Gebiet wie die Startzelle.
             val queue = ArrayDeque<Int>()
             queue.add(start)
             instances[start] = nextId
             while (queue.isNotEmpty()) {
                 val cell = queue.removeFirst()
                 for (nb in MurdokuGeometry.neighbors(cell, size)) {
-                    if (nb in 0 until n && objects[nb] == type && instances[nb] == 0) {
+                    if (nb in 0 until n && instances[nb] == 0 &&
+                        mergeKeyOf(objects[nb]) == mergeKeyOf(type) && regions[nb] == regions[start]
+                    ) {
                         instances[nb] = nextId
                         queue.add(nb)
                     }
@@ -66,9 +78,12 @@ internal object MurdokuInstances {
     /**
      * true, wenn [cell] neben der Instanz [id] liegt: orthogonale Nachbarschaft
      * zu einer ihrer Zellen UND dasselbe Gebiet („neben“ wie überall im Murdoku).
+     * Steht [cell] selbst AUF der Instanz, ist es nicht „neben“ ihr
+     * (Referenz: besideCells schließt die Instanz-Zellen aus).
      */
     fun besideInstanceOf(cell: Int, id: Int, instances: IntArray, size: Int, regions: IntArray): Boolean =
-        cellsOf(instances, id).any { MurdokuGeometry.beside(cell, it, size, regions) }
+        instances[cell] != id &&
+            cellsOf(instances, id).any { MurdokuGeometry.beside(cell, it, size, regions) }
 
     /**
      * Instanz-IDs, neben denen [cell] steht – nur Instanzen eines bestimmten Typs
@@ -84,7 +99,7 @@ internal object MurdokuInstances {
     ): Set<Int> {
         val out = mutableSetOf<Int>()
         for (id in 1..instances.maxOrNull()!!) {
-            if (type != 0 && objects[cellsOf(instances, id).first()] != type) continue
+            if (type != 0 && mergeKeyOf(objects[cellsOf(instances, id).first()]) != mergeKeyOf(type)) continue
             if (besideInstanceOf(cell, id, instances, size, regions)) out.add(id)
         }
         return out

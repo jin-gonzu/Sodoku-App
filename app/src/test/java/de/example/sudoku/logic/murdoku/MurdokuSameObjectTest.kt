@@ -40,7 +40,7 @@ class MurdokuSameObjectTest {
     fun `2-Zellen-Bett ist EINE Instanz`() {
         // Bett auf Zellen 1 und 2 (horizontal)
         val objects = IntArray(cells).also { it[1] = bed; it[2] = bed }
-        val instances = MurdokuInstances.instancesOf(objects, size)
+        val instances = MurdokuInstances.instancesOf(objects, size, regions)
         assertEquals("beide Bett-Zellen gehören zur selben Instanz", instances[1], instances[2])
         assertTrue(instances[1] != 0)
     }
@@ -48,7 +48,7 @@ class MurdokuSameObjectTest {
     @Test
     fun `zwei Stuehle nebeneinander sind ZWEI Instanzen`() {
         val objects = IntArray(cells).also { it[1] = chair; it[2] = chair }
-        val instances = MurdokuInstances.instancesOf(objects, size)
+        val instances = MurdokuInstances.instancesOf(objects, size, regions)
         assertNotEquals("Stühle bleiben getrennte Instanzen", instances[1], instances[2])
     }
 
@@ -61,7 +61,7 @@ class MurdokuSameObjectTest {
             it[4] = table; it[5] = table; it[8] = table; it[9] = table
             it[13] = bed; it[14] = bed
         }
-        val instances = MurdokuInstances.instancesOf(objects, size)
+        val instances = MurdokuInstances.instancesOf(objects, size, regions)
         assertEquals("2x2-Tisch ist eine Instanz", instances[4], instances[9])
         assertEquals(instances[4], instances[5])
         assertEquals(instances[4], instances[8])

@@ -287,6 +287,9 @@ internal object RelationalCluePredicates {
     /** „neben demselben <Objekt> wie <Person>“ – Instanz-Identität (Issue #60). */
     object NextToSameObjectAs : CluePredicate {
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {
+            // Referenz: Mate ist nie das Opfer (mates() filtert puzzle.suspects) –
+            // ein Opfer-Mate kann den Clue nie erfüllen.
+            if (clue.other == ctx.victimPerson) return false
             val cell = ctx.cellOf(clue.suspect)
             val o = ctx.cellOf(clue.other)
             return ctx.objectsPresent && cell >= 0 && o >= 0 &&
@@ -294,6 +297,7 @@ internal object RelationalCluePredicates {
         }
 
         override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean {
+            if (clue.other == ctx.victimPerson) return false
             val cell = ctx.cellOf(clue.suspect)
             val o = ctx.cellOf(clue.other)
             // Beide platziert, aber keine gemeinsame Instanz des Typs → definitiv verletzt.

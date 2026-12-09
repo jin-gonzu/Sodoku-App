@@ -24,13 +24,15 @@ object MurdokuTraits {
     const val GENDER_M = 1
     const val GENDER_F = 2
 
-    /** Werte für ATTR_HAIR (0 = keine). */
+    /** Werte für ATTR_HAIR (0 = keine). Referenz HAIR_COLORS: blond, brown, black, red, grey, white. */
     const val HAIR_BLOND = 1
     const val HAIR_BROWN = 2
     const val HAIR_BLACK = 3
     const val HAIR_RED = 4
+    const val HAIR_GREY = 5
+    const val HAIR_WHITE = 6
 
-    const val HAIR_COUNT = 4
+    const val HAIR_COUNT = 6
 
     /** Verdächtige Palette für die Generierung (Referenz attrDirPairs/attrPairs). */
     val ATTR_ALL = listOf(ATTR_GENDER, ATTR_BEARD, ATTR_GLASSES, ATTR_BALD, ATTR_HAIR)
@@ -68,6 +70,8 @@ object MurdokuTraits {
             HAIR_BROWN -> add(R.string.murdoku_trait_hair_2)
             HAIR_BLACK -> add(R.string.murdoku_trait_hair_3)
             HAIR_RED -> add(R.string.murdoku_trait_hair_4)
+            HAIR_GREY -> add(R.string.murdoku_trait_hair_5)
+            HAIR_WHITE -> add(R.string.murdoku_trait_hair_6)
         }
     }
 
@@ -81,7 +85,9 @@ object MurdokuTraits {
             HAIR_BLOND -> R.string.murdoku_trait_hair_dat_1
             HAIR_BROWN -> R.string.murdoku_trait_hair_dat_2
             HAIR_BLACK -> R.string.murdoku_trait_hair_dat_3
-            else -> R.string.murdoku_trait_hair_dat_4
+            HAIR_RED -> R.string.murdoku_trait_hair_dat_4
+            HAIR_GREY -> R.string.murdoku_trait_hair_dat_5
+            else -> R.string.murdoku_trait_hair_dat_6
         }
     }
 
@@ -95,7 +101,9 @@ object MurdokuTraits {
             HAIR_BLOND -> R.string.murdoku_trait_hair_acc_1
             HAIR_BROWN -> R.string.murdoku_trait_hair_acc_2
             HAIR_BLACK -> R.string.murdoku_trait_hair_acc_3
-            else -> R.string.murdoku_trait_hair_acc_4
+            HAIR_RED -> R.string.murdoku_trait_hair_acc_4
+            HAIR_GREY -> R.string.murdoku_trait_hair_acc_5
+            else -> R.string.murdoku_trait_hair_acc_6
         }
     }
 

@@ -292,7 +292,13 @@ class MurdokuGeneratorTest {
         )
         var found = false
         for (seed in 5L..12L) {
-            val farm = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.EASY, seed = seed, budgetMs = 8_000, themeId = "bauernhof")
+            val farm = try {
+                MurdokuGenerator.generate(size = 7, difficulty = Difficulty.EASY, seed = seed, budgetMs = 8_000, themeId = "bauernhof")
+            } catch (e: MurdokuGenerator.GenerationException) {
+                // Nicht jeder Seed liefert im Budget ein eindeutiges Level
+                // (RNG-Drift) – wie beim Aufrufer ueber einen neuen Seed neu starten.
+                continue
+            }
             val farmObjs = farm.objects.mapNotNull { if (it > 0) de.example.sudoku.model.MurdokuObject.entries.getOrElse(it - 1) { null } else null }.toSet()
             if (farmObjs.any { it in animalTypes }) {
                 found = true

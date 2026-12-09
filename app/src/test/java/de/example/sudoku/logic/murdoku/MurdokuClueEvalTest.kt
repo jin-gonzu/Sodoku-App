@@ -65,12 +65,18 @@ class MurdokuClueEvalTest {
     }
 
     @Test
-    fun `Ecke und Rand`() {
-        assertTrue(holds(MurdokuClue(1, MurdokuClueType.CORNER)))   // (0,0)
+    fun `Ecke und Wand (raumbasiert wie in der Referenz)`() {
+        assertTrue(holds(MurdokuClue(1, MurdokuClueType.CORNER)))   // (0,0): Brettecke
         assertTrue(holds(MurdokuClue(1, MurdokuClueType.EDGE)))
-        assertFalse(holds(MurdokuClue(2, MurdokuClueType.CORNER)))  // (1,2)
+        assertFalse(holds(MurdokuClue(2, MurdokuClueType.CORNER)))  // (1,2): innen, keine Wand
         assertFalse(holds(MurdokuClue(2, MurdokuClueType.EDGE)))
-        assertTrue(holds(MurdokuClue(3, MurdokuClueType.EDGE)))     // (2,4) Rand, keine Ecke
+        assertTrue(holds(MurdokuClue(3, MurdokuClueType.EDGE)))    // (2,4): Brettrand = Wand, keine Ecke
+        assertFalse(holds(MurdokuClue(3, MurdokuClueType.CORNER)))
+        // p4 (3,1) bildet ein Ein-Zellen-Gebiet (nur Zelle 16 und das nicht
+        // angrenzende Opfer-Feld 23): alle vier Seiten sind Waende ->
+        // innere Ecke UND Wand (Referenz: Board.isCorner/isAtWall).
+        assertTrue(holds(MurdokuClue(4, MurdokuClueType.CORNER)))
+        assertTrue(holds(MurdokuClue(4, MurdokuClueType.EDGE)))
     }
 
     @Test

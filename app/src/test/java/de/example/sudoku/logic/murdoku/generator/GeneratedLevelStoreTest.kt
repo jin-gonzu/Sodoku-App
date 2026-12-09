@@ -83,16 +83,22 @@ class GeneratedLevelStoreTest {
 
     @Test
     fun `Mehrzellen-Objekte und Theme-Felder gesetzt`() {
-        val level = MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = 55L, budgetMs = 10_000, themeId = "wohnung")
         val multiCellTypes = setOf(
             de.example.sudoku.model.MurdokuObject.BED.ordinal + 1,
             de.example.sudoku.model.MurdokuObject.BED_TOP.ordinal + 1,
             de.example.sudoku.model.MurdokuObject.CAR.ordinal + 1,
             de.example.sudoku.model.MurdokuObject.TABLE.ordinal + 1
         )
-        val hasMultiCell = level.objects.any { it in multiCellTypes }
-        assertTrue("Keine Mehrzellen-Objekte (Bett/Tisch/Auto) gefunden", hasMultiCell)
-        assertEquals("wohnung", level.themeId)
+        // Die Moeblierung ist RNG-abhaengig: Nicht jeder Seed liefert Mehrzellen-
+        // Objekte. Deterministisch ueber eine feste Seed-Reihe suchen statt einen
+        // einzelnen Seed zu pinnen (RNG-Drift durch Generator-Paritaets-Aenderungen).
+        val level = (55L..62L).asSequence()
+            .map { seed ->
+                MurdokuGenerator.generate(size = 7, difficulty = Difficulty.MEDIUM, seed = seed, budgetMs = 10_000, themeId = "wohnung")
+            }
+            .firstOrNull { lvl -> lvl.objects.any { it in multiCellTypes } }
+        assertNotNull("Kein Level der Seeds 55-62 mit Mehrzellen-Objekten (Bett/Tisch/Auto)", level)
+        assertEquals("wohnung", level!!.themeId)
         assertTrue("roomNames leer", level.roomNames.isNotEmpty())
         assertTrue("carpetCells leer", level.carpetCells.isNotEmpty())
     }

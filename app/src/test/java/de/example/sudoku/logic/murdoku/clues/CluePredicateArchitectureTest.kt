@@ -98,6 +98,9 @@ class CluePredicateArchitectureTest {
         val solution = level.solution.toIntArray()
         val victimCell = solution.indexOf(level.victimPerson)
         for (clue in level.clues) {
+            // Brett-Clues (PERSONS_ON_OBJECT, EMPTY_AREAS) haben keinen Subjekt-
+            // Kandidatensatz – die Invariante gilt nur fuer personenbezogene Clues.
+            if (clue.suspect == 0) continue
             val candidates = MurdokuClueEval.candidateCells(
                 clue, solution, size, regions, victimCell, objects,
                 personCell = null, victimPerson = level.victimPerson

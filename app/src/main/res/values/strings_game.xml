@@ -162,13 +162,13 @@
     <string name="murdoku_clue_next_to">%1$s steht direkt neben %2$s.</string>
     <string name="murdoku_clue_not_in_row_victim">%1$s steht nicht in der Zeile des Opfers.</string>
     <string name="murdoku_clue_not_in_col_victim">%1$s steht nicht in der Spalte des Opfers.</string>
-    <string name="murdoku_clue_corner">%1$s steht in einer Ecke des Tatorts.</string>
-    <string name="murdoku_clue_not_corner">%1$s steht nicht in einer Ecke des Tatorts.</string>
+    <string name="murdoku_clue_corner">%1$s steht in einer Ecke.</string>
+    <string name="murdoku_clue_not_corner">%1$s steht nicht in einer Ecke.</string>
     <string name="murdoku_clue_not_next_to_object_type">%1$s steht nicht direkt neben: %2$s oder %3$s.</string>
     <string name="murdoku_clue_not_next_to_object_type_one">%1$s steht nicht direkt neben einem Objekt vom Typ: %2$s.</string>
     <string name="murdoku_clue_next_to_object_type_list">%1$s steht direkt neben einem dieser Objekte: %2$s.</string>
     <string name="murdoku_clue_not_next_to_object_type_list">%1$s steht nicht direkt neben einem dieser Objekte: %2$s.</string>
-    <string name="murdoku_clue_edge">%1$s steht am Rand des Tatorts.</string>
+    <string name="murdoku_clue_edge">%1$s steht an einer Wand.</string>
     <string name="murdoku_clue_next_to_object">%1$s steht direkt neben: %2$s.</string>
     <string name="murdoku_clue_next_to_object_type">%1$s steht direkt neben: %2$s oder %3$s.</string>
     <string name="murdoku_clue_next_to_object_type_one">%1$s steht direkt neben einem Objekt vom Typ: %2$s.</string>
@@ -234,6 +234,8 @@
     <string name="murdoku_trait_hair_2">braunes Haar</string>
     <string name="murdoku_trait_hair_3">schwarzes Haar</string>
     <string name="murdoku_trait_hair_4">rotes Haar</string>
+    <string name="murdoku_trait_hair_5">graues Haar</string>
+    <string name="murdoku_trait_hair_6">weißes Haar</string>
     <string name="murdoku_gender_dat_sg_m">einem Mann</string>
     <string name="murdoku_gender_dat_sg_f">einer Frau</string>
     <string name="murdoku_gender_dat_all_m">jedem Mann</string>
@@ -250,12 +252,16 @@
     <string name="murdoku_trait_hair_dat_2">braunen Haaren</string>
     <string name="murdoku_trait_hair_dat_3">schwarzen Haaren</string>
     <string name="murdoku_trait_hair_dat_4">roten Haaren</string>
+    <string name="murdoku_trait_hair_dat_5">grauen Haaren</string>
+    <string name="murdoku_trait_hair_dat_6">weißen Haaren</string>
     <string name="murdoku_trait_glasses_acc">eine Brille</string>
     <string name="murdoku_trait_bald_acc">eine Glatze</string>
     <string name="murdoku_trait_hair_acc_1">blondes Haar</string>
     <string name="murdoku_trait_hair_acc_2">braunes Haar</string>
     <string name="murdoku_trait_hair_acc_3">schwarzes Haar</string>
     <string name="murdoku_trait_hair_acc_4">rotes Haar</string>
+    <string name="murdoku_trait_hair_acc_5">graues Haar</string>
+    <string name="murdoku_trait_hair_acc_6">weißes Haar</string>
     <!-- directionFromAttr -->
     <string name="murdoku_clue_dir_attr_some">%1$s steht %2$s von mindestens einer Person mit %3$s.</string>
     <string name="murdoku_clue_dir_attr_all">%1$s steht %2$s von jeder Person mit %3$s.</string>

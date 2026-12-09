@@ -32,13 +32,16 @@ internal object ClueSemantics {
             (clue.value != 0 && besideObjectOfType(cell, clue.value, size, regions, objects))
 
     /**
-     * „Neben einem Objekt des Typs [type]“: Neben der Zelle [cell] liegt (orthogonal,
-     * dasselbe Gebiet) ein Objekt des Typs – jedes gleichartige Objekt zählt.
+     * „Neben einem Objekt des Typs [type]“ (Referenz: Board.cellsNearObject):
+     * orthogonale Nachbarschaft zu einer gleichartigen Objektzelle im selben
+     * Gebiet – die Person darf dabei NICHT selbst auf einem gleichartigen
+     * Objekt stehen („on the object ⇒ not beside it“).
      */
     fun besideObjectOfType(cell: Int, type: Int, size: Int, regions: IntArray, objects: IntArray): Boolean =
-        MurdokuGeometry.neighbors(cell, size).any { nb ->
-            objects[nb] != 0 && objects[nb] == type && regions[nb] == regions[cell]
-        }
+        objects[cell] != type &&
+            MurdokuGeometry.neighbors(cell, size).any { nb ->
+                objects[nb] != 0 && objects[nb] == type && regions[nb] == regions[cell]
+            }
 
     /** Alle platzierten Personen, deren Zelle neben einem Objekt des Clue-Typs liegt. */
     fun personsNextToObjectType(
@@ -73,7 +76,7 @@ internal object ClueSemantics {
         regions: IntArray,
         objects: IntArray
     ): Boolean {
-        val instances = MurdokuInstances.instancesOf(objects, size)
+        val instances = MurdokuInstances.instancesOf(objects, size, regions)
         val besideA = MurdokuInstances.instancesBeside(cellA, objects, instances, size, regions, type)
         if (besideA.isEmpty()) return false
         val besideB = MurdokuInstances.instancesBeside(cellB, objects, instances, size, regions, type)
