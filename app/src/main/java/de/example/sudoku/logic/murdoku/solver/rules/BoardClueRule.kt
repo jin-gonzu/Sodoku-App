@@ -90,6 +90,35 @@ internal object BoardClueRule : DeductionRule {
                     }
                 }
             }
+
+            // 3. LINE COVER (Referenz): Die erreichbaren Objektzellen verteilen sich
+            //    auf genau `need` Zeilen (bzw. Spalten) – die fehlenden Objekt-Personen
+            //    füllen genau diese Linien, jede auf einer Objektzelle: jede
+            //    NICHT-Objekt-Zelle dieser Linien ist leer.
+            val reachable = sortedSetOf<Int>()
+            for (p in unplaced) {
+                for (c in state.candidates[p]) if (c in cells) reachable.add(c)
+            }
+            for (isRow in listOf(true, false)) {
+                val lines = reachable.mapTo(HashSet()) { c ->
+                    if (isRow) c / state.size else c % state.size
+                }
+                if (lines.size != need) continue
+                for (q in unplaced) {
+                    val hit = state.candidates[q].filter { c ->
+                        val line = if (isRow) c / state.size else c % state.size
+                        line in lines && c !in cells
+                    }.toSortedSet()
+                    if (hit.isNotEmpty()) {
+                        return step(
+                            state, stepIndex, q, hit,
+                            clueIndex(state, clue),
+                            "Die Objekt-Zellen liegen in genau ${lines.size} ${if (isRow) "Zeilen" else "Spalten"} – " +
+                                "dort stehen die fehlenden Objekt-Personen, Person $q scheidet auf den übrigen Zellen aus."
+                        )
+                    }
+                }
+            }
         }
         return null
     }
@@ -160,6 +189,44 @@ internal object BoardClueRule : DeductionRule {
                             clueIndex(state, clue),
                             "Nur Person $p kann Gebiet $area noch belegen – es darf nicht leer bleiben, also steht sie sicher dort."
                         )
+                    }
+                }
+            }
+
+            // C. LINE PROJECTION (Referenz): Jedes lebende Gebiet braucht einen
+            //    Verdächtigen. Liegen seine erreichbaren Zellen alle in EINER
+            //    Zeile/Spalte, ist der Gebiets-Beleger der Linien-Beleger – jede
+            //    Zelle der Linie außerhalb des Gebiets ist leer (Opfer inklusive).
+            for (area in areas) {
+                if (area !in live) continue
+                val placedHere = (1..state.size).any { p ->
+                    p != victimPerson && state.values.indexOf(p).let { it >= 0 && state.regions[it] == area }
+                }
+                if (placedHere) continue
+                val inRoom = sortedSetOf<Int>()
+                for (p in 1..state.size) {
+                    if (p == victimPerson || state.isPlaced(p)) continue
+                    for (c in state.candidates[p]) if (state.regions[c] == area) inRoom.add(c)
+                }
+                if (inRoom.isEmpty()) continue
+                for (isRow in listOf(true, false)) {
+                    val lineSet = inRoom.mapTo(HashSet()) { c -> if (isRow) c / state.size else c % state.size }
+                    if (lineSet.size != 1) continue
+                    val line = lineSet.first()
+                    val unplacedAll = (1..state.size).filter { !state.isPlaced(it) }
+                    for (q in unplacedAll) {
+                        val hit = state.candidates[q].filter { c ->
+                            val l = if (isRow) c / state.size else c % state.size
+                            l == line && state.regions[c] != area
+                        }.toSortedSet()
+                        if (hit.isNotEmpty()) {
+                            return step(
+                                state, stepIndex, q, hit,
+                                clueIndex(state, clue),
+                                "Gebiet $area wird sicher in ${if (isRow) "Zeile" else "Spalte"} ${line + 1} belegt – " +
+                                    "deren Beleger steht im Gebiet, Person $q scheidet außerhalb aus."
+                            )
+                        }
                     }
                 }
             }

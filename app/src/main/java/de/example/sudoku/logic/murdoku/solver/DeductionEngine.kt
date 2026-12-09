@@ -6,7 +6,10 @@ import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
 import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
 import de.example.sudoku.logic.murdoku.solver.rules.BoardClueRule
 import de.example.sudoku.logic.murdoku.solver.rules.GroupUnitRule
+import de.example.sudoku.logic.murdoku.solver.rules.CrossCenterRule
 import de.example.sudoku.logic.murdoku.solver.rules.ForcedCellRule
+import de.example.sudoku.logic.murdoku.solver.rules.InsideXorRule
+import de.example.sudoku.logic.murdoku.solver.rules.RectangleRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenSingleColRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenSingleRowRule
 import de.example.sudoku.logic.murdoku.solver.rules.RelationalRule
@@ -115,6 +118,9 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             RelationalRule,
             SameObjectRule,
             GroupUnitRule,
+            CrossCenterRule,
+            RectangleRule,
+            InsideXorRule,
             PointingRule,
             NakedPairRule,
             SubsetRule,

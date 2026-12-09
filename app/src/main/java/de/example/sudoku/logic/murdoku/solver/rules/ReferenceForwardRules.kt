@@ -24,10 +24,10 @@ import de.example.sudoku.model.MurdokuTraits
  */
 
 /** Achse einer Zeile/Spalte. */
-private const val AXIS_ROW = 0
-private const val AXIS_COL = 1
+internal const val AXIS_ROW = 0
+internal const val AXIS_COL = 1
 
-private fun axisOf(cell: Int, axis: Int, size: Int): Int =
+internal fun axisOf(cell: Int, axis: Int, size: Int): Int =
     if (axis == AXIS_ROW) MurdokuGeometry.rowOf(cell, size) else MurdokuGeometry.colOf(cell, size)
 
 /** Effektive (clue-gefilterte) Domäne einer Person, gecachet pro Regelaufruf. */
@@ -85,7 +85,7 @@ internal class DomainCache(private val state: DeductionState) {
 }
 
 /** Entfernt [cells] aus den strukturellen Kandidaten von [p] – null, wenn nichts entfernt wird. */
-private fun eliminationStep(
+internal fun eliminationStep(
     state: DeductionState, ruleId: String, weight: Int, p: Int, cells: Collection<Int>,
     refClues: List<Int>, explanation: String, stepIndex: Int
 ): DeductionStep? {
