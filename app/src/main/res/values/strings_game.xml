@@ -182,6 +182,15 @@
     <string name="murdoku_clue_in_area">%1$s steht in: %2$s.</string>
     <string name="murdoku_clue_not_in_area">%1$s steht nicht in: %2$s.</string>
     <string name="murdoku_clue_alone_in_area">%1$s ist allein in ihrem/seinem Gebiet.</string>
+    <string name="murdoku_clue_inside">%1$s ist drinnen.</string>
+    <string name="murdoku_clue_outside">%1$s ist draußen.</string>
+    <string name="murdoku_clue_unique_inside">%1$s ist die einzige Person drinnen.</string>
+    <string name="murdoku_clue_unique_outside">%1$s ist die einzige Person draußen.</string>
+    <string name="murdoku_clue_near_window">%1$s steht neben einem Fenster.</string>
+    <string name="murdoku_clue_near_door">%1$s steht neben einer Tür.</string>
+    <string name="murdoku_clue_unique_near_window">%1$s ist die einzige Person an einem Fenster.</string>
+    <string name="murdoku_clue_unique_near_door">%1$s ist die einzige Person an einer Tür.</string>
+    <string name="murdoku_clue_inside_xor">%1$s und %2$s waren weder beide drinnen noch beide draußen.</string>
     <string name="murdoku_clue_alone_in_area_with">%1$s und %2$s sind allein in ihrem Gebiet.</string>
     <string name="murdoku_clue_north_of">%1$s steht nördlich von %2$s.</string>
     <string name="murdoku_clue_south_of">%1$s steht südlich von %2$s.</string>

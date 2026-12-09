@@ -177,7 +177,53 @@ enum class MurdokuClueType {
      * (0 = auf Objekt, 1 = neben Objekt, 2 = Ecke, 3 = Rand),
      * [MurdokuClue.value3] = Objekttyp (bei Relation 0/1). Hinten angefügt.
      */
-    ROOM_EXISTS
+    ROOM_EXISTS,
+    /**
+     * Referenz: inside – der Verdächtige hält sich INNEN auf (kein Außen-Gebiet,
+     * Referenz Room.outside). Hinten angefügt (Ordinal-Stabilität).
+     */
+    INSIDE,
+    /**
+     * Referenz: outside – der Verdächtige hält sich IM FREIEN auf
+     * (Gebiet mit outside-Flag). Hinten angefügt (Ordinal-Stabilität).
+     */
+    OUTSIDE,
+    /**
+     * Referenz: uniqueInside – der Verdächtige ist die EINZIGE Person innen
+     * (Opfer eingerechnet). Hinten angefügt (Ordinal-Stabilität).
+     */
+    UNIQUE_INSIDE,
+    /**
+     * Referenz: uniqueOutside – der Verdächtige ist die EINZIGE Person im Freien
+     * (Opfer eingerechnet). Hinten angefügt (Ordinal-Stabilität).
+     */
+    UNIQUE_OUTSIDE,
+    /**
+     * Referenz: insideXor – der Verdächtige und die Bezugsperson
+     * [MurdokuClue.other] stehen auf VERSCHIEDENEN Seiten (einer innen, einer
+     * draußen). Hinten angefügt (Ordinal-Stabilität).
+     */
+    INSIDE_XOR,
+    /**
+     * Referenz: nearWindow – der Verdächtige steht neben einem Fenster
+     * ([MurdokuBoardFeatures]). Hinten angefügt (Ordinal-Stabilität).
+     */
+    NEAR_WINDOW,
+    /**
+     * Referenz: nearDoor – der Verdächtige steht neben einer Tür
+     * ([MurdokuBoardFeatures], Türen zählen zweiseitig). Hinten angefügt.
+     */
+    NEAR_DOOR,
+    /**
+     * Referenz: uniqueNearWindow – der Verdächtige ist die EINZIGE Person neben
+     * einem Fenster. Hinten angefügt (Ordinal-Stabilität).
+     */
+    UNIQUE_NEAR_WINDOW,
+    /**
+     * Referenz: uniqueNearDoor – der Verdächtige ist die EINZIGE Person neben
+     * einer Tür. Hinten angefügt (Ordinal-Stabilität).
+     */
+    UNIQUE_NEAR_DOOR
 }
 
 @Serializable

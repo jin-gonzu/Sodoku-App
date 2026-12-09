@@ -51,6 +51,13 @@ data class BundledMurdokuLevel(
     val bundledVictimCell: Int = -1,
     /** true = selbst generiertes Level (JSON im App-Speicher), false = mitgeliefertes Asset-Level. */
     val generated: Boolean = false,
+    /* --- Brett-Features (Referenz: Fenster/Türen-Kanten, Room.outside) --- */
+    /** Pro Zelle: Person auf dieser Zelle steht neben einem Fenster. Leer = keine Fenster. */
+    val windows: List<Boolean> = emptyList(),
+    /** Pro Zelle: Person auf dieser Zelle steht neben einer Tür (zweiseitig). Leer = keine Türen. */
+    val doors: List<Boolean> = emptyList(),
+    /** Pro Gebiet: Außenbereich (Referenz Room.outside). Leer = alle Gebiete innen. */
+    val outsideRegions: List<Boolean> = emptyList(),
     /** Seed des generierten Levels (nur wenn [generated]), sonst -1 – Dateischlüssel fürs Löschen. */
     val generatedSeed: Long = -1,
     /* --- Visuelle Angaben (optional, z. B. aus JSON-Level-Import) --- */
@@ -165,6 +172,9 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     objectColors = objectColors,
     personNames = personNames,
     roomNames = roomNames,
-    roomLabelPositions = roomLabelPositions
+    roomLabelPositions = roomLabelPositions,
+    windows = windows,
+    doors = doors,
+    outsideRegions = outsideRegions
 )
 }

@@ -37,6 +37,10 @@ data class GeneratedMurdokuLevel(
     val themeId: String = "",
     /** Index des Farbkonzepts in [MurdokuColorSchemes.ALL]. */
     val colorSchemeIndex: Int = 0,
+    /** Pro Zelle: Person auf dieser Zelle steht neben einem Fenster (Referenz: placeWindows). Leer = keine. */
+    val windows: List<Boolean> = emptyList(),
+    /** Pro Gebiet: Außenbereich (Referenz: Room.outside). Leer = alle innen. */
+    val outsideRegions: List<Boolean> = emptyList(),
     /** Generator-Version, die das Level erzeugt hat (Konzept §11.1 Reproduzierbarkeit). */
     val generatorVersion: Int = GENERATOR_VERSION,
     /** Regel-Version der verwendeten Logik (Konzept §11.1). */
@@ -90,7 +94,9 @@ data class GeneratedMurdokuLevel(
         regionFillColors = scheme.fillsFor(regionCount),
         regionEdgeColors = scheme.edgesFor(regionCount),
         regionTextureColors = scheme.texturesFor(regionCount),
-        objectColors = scheme.objectColors
+        objectColors = scheme.objectColors,
+        windows = windows,
+        outsideRegions = outsideRegions
         )
     }
 

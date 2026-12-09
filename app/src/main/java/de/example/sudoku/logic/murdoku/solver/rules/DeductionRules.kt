@@ -90,7 +90,7 @@ internal object ClueEliminationRule : DeductionRule {
                     state.clues.withIndex()
                         .sortedBy { if (it.value.suspect == p) 0 else 1 }
                         .firstOrNull {
-                            MurdokuClueEval.violated(it.value, trial, state.size, state.regions, state.victimCell, obj, personCell, state.victimPerson)
+                            MurdokuClueEval.violated(it.value, trial, state.size, state.regions, state.victimCell, obj, personCell, state.victimPerson, attributes = state.attributes, features = state.features)
                         }
                 } finally {
                     trial[cell] = 0

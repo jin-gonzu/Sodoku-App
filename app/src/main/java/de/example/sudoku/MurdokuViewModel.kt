@@ -458,6 +458,7 @@ class MurdokuViewModel(
             marks = s.marks,
             victimPerson = s.victimPerson,
             attributes = s.traitsArray,
+            features = s.boardFeatures,
             stage = stage
         )
         // Issue #42: hints nur pro NEUEM logischem Schritt erhöhen (Identität über

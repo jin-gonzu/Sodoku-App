@@ -93,8 +93,23 @@ data class MurdokuState(
     /** Textur-Musterfarbe pro Raum (room_texture_color, 0xRRGGBB), -1 = keine; leer = Standard. */
     val regionTextureColors: List<Long> = emptyList(),
     /** Objekt-Farben: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
-    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap()
+    val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
+    /* --- Brett-Features (Referenz: Fenster/Türen-Kanten, Room.outside) --- */
+    /** Pro Zelle: Person auf dieser Zelle steht neben einem Fenster. Leer = keine Fenster. */
+    val windows: List<Boolean> = emptyList(),
+    /** Pro Zelle: Person auf dieser Zelle steht neben einer Tür (zweiseitig). Leer = keine Türen. */
+    val doors: List<Boolean> = emptyList(),
+    /** Pro Gebiet: Außenbereich (Referenz Room.outside). Leer = alle Gebiete innen. */
+    val outsideRegions: List<Boolean> = emptyList()
 ) {
+
+    /** Brett-Features für die Clue-Auswertung (Referenz: Board windows/doors, Room.outside). */
+    val boardFeatures: MurdokuBoardFeatures
+        get() = MurdokuBoardFeatures(
+            windows = windows.toBooleanArray(),
+            doors = doors.toBooleanArray(),
+            outsideRegions = outsideRegions.toBooleanArray()
+        )
 
     val cellCount: Int get() = size * size
 
@@ -147,7 +162,8 @@ data class MurdokuState(
         clues.all {
             MurdokuClueEval.holds(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
-                objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray
+                objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray,
+                features = boardFeatures
             )
         }
     }
@@ -161,7 +177,8 @@ data class MurdokuState(
         clues.firstOrNull {
             MurdokuClueEval.violated(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
-                objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray
+                objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray,
+                features = boardFeatures
             )
         }
 
@@ -171,7 +188,7 @@ data class MurdokuState(
             val v = values.toIntArray()
             val r = regions.toIntArray()
             val o = objects.toIntArray()
-            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson)) {
+            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson, features = boardFeatures)) {
                 clue to MurdokuClueEval.offender(clue, v, size, r, o)
             } else null
         }

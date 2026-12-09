@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku.validation
 
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.MurdokuSolver
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.walkableCellsOf
 
@@ -66,7 +67,8 @@ internal object LevelValidator {
         clues: List<MurdokuClue>,
         nodeLimit: Long = nodeLimitFor(size),
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): ValidationResult {
         val givens = IntArray(size * size)
         val solver = MurdokuSolver(
@@ -78,7 +80,8 @@ internal object LevelValidator {
             objects = objects,
             walkable = walkableCellsOf(objects.toList()).toSet(),
             victimPerson = victimPerson,
-            attributes = attributes
+            attributes = attributes,
+            features = features
         )
         solver.nodeLimit = nodeLimit
         val solutions = solver.findSolutions(2)

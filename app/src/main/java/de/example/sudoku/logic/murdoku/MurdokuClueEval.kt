@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku
 
 import de.example.sudoku.logic.murdoku.clues.CluePredicates
 import de.example.sudoku.logic.murdoku.clues.EvalContext
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 
 /**
@@ -26,9 +27,10 @@ internal object MurdokuClueEval {
         objects: IntArray = IntArray(0),
         personCell: IntArray? = null,
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): Boolean = CluePredicates.of(clue.type).holds(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson)
+        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
     )
 
     /**
@@ -46,9 +48,10 @@ internal object MurdokuClueEval {
         objects: IntArray = IntArray(0),
         personCell: IntArray? = null,
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): Boolean = CluePredicates.of(clue.type).violated(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson)
+        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
     )
 
     /**
@@ -65,9 +68,10 @@ internal object MurdokuClueEval {
         objects: IntArray = IntArray(0),
         personCell: IntArray? = null,
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): Set<Int> = CluePredicates.of(clue.type).candidateCells(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson)
+        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
     )
 
     /**

@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku.clues
 
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 
@@ -37,9 +38,15 @@ internal class EvalContext(
     val attributes: IntArray = IntArray(0),
     val personCell: IntArray?,
     /** Bewegliches Opfer (Issue #57): > 0 wertet opfer-relative Clues gegen die aktuelle Opferzelle aus. */
-    val victimPerson: Int
+    val victimPerson: Int,
+    /** Brett-Features (Fenster/Türen/Außen-Gebiete, Referenz: Board windows/doors + Room.outside). */
+    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
 ) {
     fun cellOf(person: Int): Int = personCell?.get(person) ?: values.indexOf(person)
+
+    /** Liegt die Zelle in einem Außen-Gebiet (Referenz: Board.isOutside)? */
+    fun isOutside(cell: Int): Boolean =
+        cell in regions.indices && features.isOutsideRegion(regions[cell])
 
     /** Effektive Opferzelle: aktuelle Platzierung (bewegliches Opfer) oder fixe Zelle. */
     val vc: Int get() = if (victimPerson in 1..size) cellOf(victimPerson) else victimCell
@@ -122,7 +129,7 @@ internal interface CluePredicate {
             val oldCell = personCell[suspect]
             trial[cell] = suspect
             personCell[suspect] = cell
-            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson))) {
+            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson, ctx.features))) {
                 out.add(cell)
             }
             trial[cell] = previous
@@ -201,5 +208,14 @@ internal object CluePredicates {
         MurdokuClueType.ROOM_EXISTS -> TraitCluePredicates.RoomExists
         MurdokuClueType.PERSONS_ON_OBJECT -> BoardCluePredicates.PersonsOnObject
         MurdokuClueType.EMPTY_AREAS -> BoardCluePredicates.EmptyAreas
+        MurdokuClueType.INSIDE -> BoardFeatureCluePredicates.Inside
+        MurdokuClueType.OUTSIDE -> BoardFeatureCluePredicates.Outside
+        MurdokuClueType.UNIQUE_INSIDE -> BoardFeatureCluePredicates.UniqueInside
+        MurdokuClueType.UNIQUE_OUTSIDE -> BoardFeatureCluePredicates.UniqueOutside
+        MurdokuClueType.INSIDE_XOR -> BoardFeatureCluePredicates.InsideXor
+        MurdokuClueType.NEAR_WINDOW -> BoardFeatureCluePredicates.NearWindow
+        MurdokuClueType.NEAR_DOOR -> BoardFeatureCluePredicates.NearDoor
+        MurdokuClueType.UNIQUE_NEAR_WINDOW -> BoardFeatureCluePredicates.UniqueNearWindow
+        MurdokuClueType.UNIQUE_NEAR_DOOR -> BoardFeatureCluePredicates.UniqueNearDoor
     }
 }

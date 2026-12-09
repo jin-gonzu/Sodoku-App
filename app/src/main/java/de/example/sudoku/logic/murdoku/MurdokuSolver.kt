@@ -1,5 +1,6 @@
 package de.example.sudoku.logic.murdoku
 
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 /**
@@ -29,7 +30,9 @@ internal class MurdokuSolver(
      */
     val victimPerson: Int = 0,
     /** Merkmale pro Person (Index = Person), leer = keine (Trait-Clues dann ohne Wirkung). */
-    val attributes: IntArray = IntArray(0)
+    val attributes: IntArray = IntArray(0),
+    /** Brett-Features (Fenster/Türen/Außen-Gebiete, Referenz: Board/Room.outside). */
+    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
 ) {
     var nodeLimit: Long = 1_000_000L
     var aborted: Boolean = false
@@ -91,7 +94,7 @@ internal class MurdokuSolver(
         var allowed = cells.toIntArray()
         for (clue in myClues) {
             val candidates = MurdokuClueEval.candidateCells(
-                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes
+                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features
             )
             allowed = allowed.filter { it in candidates }.toIntArray()
         }
@@ -133,7 +136,7 @@ internal class MurdokuSolver(
             // alle Personen platziert: alle Clues vollständig prüfen; beim beweglichen
             // Opfer zusätzlich die Kern-Bedingung „genau ein Verdächtiger im Opfer-Raum“
             if (clues.all {
-                    MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes)
+                    MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)
                 } && (victimPerson !in 1..size ||
                     MurdokuRules.culprit(values, size, regions, personCell[victimPerson], victimPerson) >= 0)) {
                 out.add(values.copyOf())
@@ -146,7 +149,7 @@ internal class MurdokuSolver(
             values[cell] = bestPerson
             personCell[bestPerson] = cell
             val ok = clues.none {
-                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes)
+                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)
             }
             values[cell] = 0
             personCell[bestPerson] = -1

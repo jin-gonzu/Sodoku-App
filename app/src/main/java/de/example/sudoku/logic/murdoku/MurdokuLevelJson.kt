@@ -39,6 +39,16 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object MurdokuLevelJson {
 
+    /**
+     * Raumnamen-Schlüsselwörter für Außenbereiche (Referenz: Room.outside –
+     * „pasture/yard/garden“; die Quelle hat kein Flag, daher Namensheuristik
+     * wie die Referenz-Wasserheuristik in rooms.ts).
+     */
+    private val OUTDOOR_NAME_WORDS = listOf(
+        "garden", "yard", "terrace", "patio", "balcony", "porch", "pool",
+        "roof", "pasture", "courtyard", "driveway", "deck", "beach", "outdoor"
+    )
+
     /** Lenient: murdoku.com-JSONs enthalten teils Trailing Commas. */
     private val jsonParser = Json {
         ignoreUnknownKeys = true
@@ -310,6 +320,33 @@ object MurdokuLevelJson {
             grid.stringOrNull("room_name_$i")?.takeIf { it.isNotBlank() } ?: ""
         }
 
+        // Brett-Features (Referenz: Board windows/doors, Room.outside). Im
+        // murdoku.com-Format ist ein Fenster ein blockierendes Objekt IN der Wand –
+        // eine Person steht „neben dem Fenster“, wenn ihre Zelle orthogonal an die
+        // Fenster-Zelle grenzt und im selben Gebiet liegt (Referenz: Fenster gehören
+        // der deklarierenden Zelle; hier ist das die Wand-Zelle selbst). Türen gibt es
+        // im Quellformat nicht (leer). Außenbereiche: ohne Flag in der Quelle, daher
+        // über den Raumnamen (wie die Referenz-Wasserheuristik in rooms.ts).
+        val windowCells = BooleanArray(size * size)
+        for (i in objects.indices) {
+            if (objects[i] == MurdokuObject.WINDOW.ordinal + 1) {
+                val r = i / size
+                val c = i % size
+                for ((dr, dc) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
+                    val nr = r + dr
+                    val nc = c + dc
+                    if (nr in 0 until size && nc in 0 until size) {
+                        val nb = nr * size + nc
+                        if (regions[nb] == regions[i]) windowCells[nb] = true
+                    }
+                }
+            }
+        }
+        val outsideRegions = (0..maxRegion).map { i ->
+            val n = roomNames.getOrElse(i) { "" }.lowercase()
+            OUTDOOR_NAME_WORDS.any { n.contains(it) }
+        }
+
         // Label-Positionen der Raumnamen: Original-Koordinaten (room_name_xpos/ypos) relativ zum
         // Grid (grid_rx/grid_ry, grid_w*cellsize x grid_h*cellsize) auf 0..1 normiert.
         val cellsize = props.floatOrNull("cellsize") ?: 0f
@@ -382,7 +419,9 @@ object MurdokuLevelJson {
             regionFillColors = List(maxRegion + 1) { fillColors[it] ?: -1L },
             regionEdgeColors = List(maxRegion + 1) { edgeColors[it] ?: -1L },
             regionTextureColors = List(maxRegion + 1) { textureColors[it] ?: -1L },
-            objectColors = objectColors.toMap()
+            objectColors = objectColors.toMap(),
+            windows = windowCells.toList(),
+            outsideRegions = outsideRegions
         )
     }
 

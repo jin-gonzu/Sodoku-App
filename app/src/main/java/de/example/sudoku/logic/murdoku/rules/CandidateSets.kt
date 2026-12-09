@@ -3,6 +3,7 @@ package de.example.sudoku.logic.murdoku.rules
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
 import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 
 /**
@@ -64,7 +65,8 @@ internal object CandidateSets {
         clues: List<MurdokuClue>,
         objects: IntArray,
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): Boolean {
         val trial = values.copyOf()
         val personCell = IntArray(size + 1) { -1 }
@@ -73,7 +75,7 @@ internal object CandidateSets {
         personCell[person] = cell
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         return clues.none {
-            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes)
+            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes, features)
         }
     }
 
@@ -110,7 +112,8 @@ internal object CandidateSets {
         blocked: BooleanArray,
         marks: List<Int>,
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): List<Int> {
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         val personCell = IntArray(size + 1) { -1 }
@@ -120,7 +123,7 @@ internal object CandidateSets {
             personCell[person] = cell
             val ok = try {
                 clues.none {
-                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes)
+                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes, features)
                 }
             } finally {
                 values[cell] = 0

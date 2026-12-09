@@ -6,6 +6,7 @@ import de.example.sudoku.logic.murdoku.MurdokuInstances
 import de.example.sudoku.logic.murdoku.rules.ClueFamilies
 import de.example.sudoku.logic.murdoku.rules.ClueFamily
 import de.example.sudoku.model.Difficulty
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuTraits
@@ -56,7 +57,8 @@ internal object MurdokuClueGen {
         victimPerson: Int,
         objects: IntArray,
         rng: MurdokuRng,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): List<MurdokuClue> {
         val cell = solution.indexOf(suspect)
         val victimCell = solution.indexOf(victimPerson)
@@ -80,6 +82,31 @@ internal object MurdokuClueGen {
         if (MurdokuGeometry.isCorner(cell, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.CORNER)
         else raw += MurdokuClue(suspect, MurdokuClueType.NOT_CORNER)
         if (MurdokuGeometry.isAtWall(cell, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
+        // Fenster/Türen (Referenz: nearWindow/uniqueNearWindow, nearDoor/uniqueNearDoor)
+        if (features.hasWindow(cell)) {
+            raw += MurdokuClue(suspect, MurdokuClueType.NEAR_WINDOW)
+            raw += MurdokuClue(suspect, MurdokuClueType.UNIQUE_NEAR_WINDOW)
+        }
+        if (features.hasDoor(cell)) {
+            raw += MurdokuClue(suspect, MurdokuClueType.NEAR_DOOR)
+            raw += MurdokuClue(suspect, MurdokuClueType.UNIQUE_NEAR_DOOR)
+        }
+        // inside/outside nur, wenn das Brett Innen- UND Außen-Gebiete mischt (Referenz)
+        val anyOutside = (0 until size * size).any { features.isOutsideRegion(regions[it]) }
+        val anyInside = (0 until size * size).any { !features.isOutsideRegion(regions[it]) }
+        if (anyOutside && anyInside) {
+            val outside = features.isOutsideRegion(myRegion)
+            raw += MurdokuClue(suspect, if (outside) MurdokuClueType.OUTSIDE else MurdokuClueType.INSIDE)
+            raw += MurdokuClue(suspect, if (outside) MurdokuClueType.UNIQUE_OUTSIDE else MurdokuClueType.UNIQUE_INSIDE)
+            for (other in 1..size) {
+                if (other == suspect || other == victimPerson) continue
+                val oc = solution.indexOf(other)
+                if (oc < 0) continue
+                if (features.isOutsideRegion(regions[oc]) != outside) {
+                    raw += MurdokuClue(suspect, MurdokuClueType.INSIDE_XOR, other = other)
+                }
+            }
+        }
         // Opfer-relative Clues (NEXT_TO_VICTIM/NOT_NEXT_TO_VICTIM/NOT_AREA_OF_VICTIM)
         // werden NICHT mehr angeboten – die Referenz kennt keine (das Opfer ist dort
         // eine sichtbare feste Groesse, keine Clue-Referenz). Die Praedikate bleiben
@@ -414,7 +441,7 @@ internal object MurdokuClueGen {
 
         // Nur Clues behalten, die in der Lösung tatsächlich wahr sind.
         return raw.filter {
-            MurdokuClueEval.holds(it, solution, size, regions, victimCell, objects, attributes = attributes)
+            MurdokuClueEval.holds(it, solution, size, regions, victimCell, objects, attributes = attributes, features = features)
         }.let { valid ->
             // ANY_OF-Verknüpfung zweier gültiger Clues (für sehr schwere Level)
             if (valid.size >= 2) {
@@ -439,10 +466,8 @@ internal object MurdokuClueGen {
      * für sich allein verständliche Clue-Typen – keine Richtungs-Offsets, keine
      * Diagonalen, keine Gebiets-Zählungen, keine ANY_OF-Verknüpfungen.
      * Objektseitig wie die Referenz: onObject, uniqueOnObject, nearObject und
-     * deren Negationen. Die Referenz hat zusaetzlich uniqueNearWindow/
-     * uniqueNearDoor/inside/outside im Easy-Satz – diese Brett-Features fehlen in
-     * unserem Modell, ALONE_NEXT_TO_OBJECT_TYPE (uniqueNearObject) kompensiert
-     * sie in der Easy-Palette.
+     * deren Negationen, plus die Brett-Feature-Clues der Referenz (nearWindow,
+     * uniqueNearWindow, nearDoor, inside, outside).
      */
     val EASY_ALLOWED_TYPES: Set<MurdokuClueType> =
         (ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES - MurdokuClueType.NEXT_TO_SAME_OBJECT_AS) + setOf(
@@ -450,7 +475,10 @@ internal object MurdokuClueGen {
             MurdokuClueType.NOT_ON_OBJECT,
             MurdokuClueType.NEXT_TO_OBJECT_TYPE,
             MurdokuClueType.ALONE_NEXT_TO_OBJECT_TYPE,
-            MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE
+            MurdokuClueType.NOT_NEXT_TO_OBJECT_TYPE,
+            // Referenz-Easy-Satz: Fenster/Türen/innen-außen (sofern vom Brett angeboten)
+            MurdokuClueType.NEAR_WINDOW, MurdokuClueType.UNIQUE_NEAR_WINDOW,
+            MurdokuClueType.NEAR_DOOR, MurdokuClueType.INSIDE, MurdokuClueType.OUTSIDE
         )
 
     /**

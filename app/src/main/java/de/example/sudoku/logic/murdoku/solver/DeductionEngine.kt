@@ -14,6 +14,7 @@ import de.example.sudoku.logic.murdoku.solver.rules.RoomCountRule
 import de.example.sudoku.logic.murdoku.solver.rules.RoomReasoningRule
 import de.example.sudoku.logic.murdoku.solver.rules.SingleCandidateRule
 import de.example.sudoku.logic.murdoku.solver.rules.SubsetRule
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 
 /**
@@ -40,7 +41,8 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
         values: IntArray = IntArray(size * size),
         marks: List<Int> = emptyList(),
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): DeductionState {
         val cellCount = size * size
         val obj = if (objects.size == cellCount) objects else IntArray(cellCount)
@@ -58,6 +60,7 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             objects = obj,
             walkable = walkable,
             attributes = attributes,
+            features = features,
             values = vals,
             candidates = CandidateSets.initialCandidates(
                 size, regions, victimCell, giv, clues, obj, walkable, vals, marks

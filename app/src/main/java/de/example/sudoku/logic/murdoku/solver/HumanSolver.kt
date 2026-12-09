@@ -3,6 +3,7 @@ package de.example.sudoku.logic.murdoku.solver
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.difficulty.DifficultyMetrics
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 
 /** Ergebnis des Human Solvers (Konzept §4.2). */
@@ -62,9 +63,10 @@ internal object HumanSolver {
         stepLimit: Int = DEFAULT_STEP_LIMIT,
         engine: DeductionEngine = DeductionEngine(),
         victimPerson: Int = 0,
-        attributes: IntArray = IntArray(0)
+        attributes: IntArray = IntArray(0),
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
     ): HumanSolveOutcome {
-        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson, attributes)
+        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson, attributes, features)
         val steps = mutableListOf<DeductionStep>()
         while (steps.size < stepLimit) {
             val step = engine.nextStep(state, steps.size) ?: break
@@ -87,7 +89,7 @@ internal object HumanSolver {
                 state.clues.all {
                     MurdokuClueEval.holds(
                         it, state.values, size, state.regions, state.victimCell, state.objects,
-                        victimPerson = state.victimPerson
+                        victimPerson = state.victimPerson, features = state.features
                     )
                 } &&
                 MurdokuRules.culprit(state.values, size, state.regions, effectiveVictimCell, state.victimPerson) >= 0 ->

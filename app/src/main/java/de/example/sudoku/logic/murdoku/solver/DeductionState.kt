@@ -1,6 +1,7 @@
 package de.example.sudoku.logic.murdoku.solver
 
 import de.example.sudoku.logic.murdoku.rules.CandidateSets
+import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 
 /**
@@ -24,6 +25,8 @@ internal data class DeductionState(
     val walkable: Set<Int>,
     /** Merkmale pro Person (Index = Person, gepackt via MurdokuTraits), leer = keine. */
     val attributes: IntArray = IntArray(0),
+    /** Brett-Features (Fenster/Türen/Außen-Gebiete, Referenz: Board/Room.outside). */
+    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
     /** Platzierte Personen: values[cell] = person (0 = leer). */
     val values: IntArray,
     /** candidates[person] = strukturelle Kandidatenmenge (Index 0..size). */
@@ -45,7 +48,8 @@ internal data class DeductionState(
         return CandidateSets.effectiveCandidates(
             person, values, size, regions, victimCell, givens, clues, objects, blocked, marks,
             victimPerson = victimPerson,
-            attributes = attributes
+            attributes = attributes,
+            features = features
         )
     }
 
@@ -63,6 +67,7 @@ internal data class DeductionState(
         objects = objects,
         walkable = walkable,
         attributes = attributes.copyOf(),
+        features = features,
         values = values.copyOf(),
         candidates = Array(candidates.size) { i -> candidates[i].toMutableSet() },
         marks = marks,
