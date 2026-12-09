@@ -231,7 +231,7 @@ class MurdokuViewModel(
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
-        if (!s.canMark(i)) {
+        if (!s.canNote(i)) {
             _state.update { it.copy(selectedCell = i, activeHint = null) }
             return
         }
@@ -265,7 +265,12 @@ class MurdokuViewModel(
         placeAt(i, s.selectedPerson)
     }
 
-    /** Tippen auf ein Feld im Markiermodus: ✕-Markierung der ausgewählten Person umschalten. */
+    /**
+     * Tippen auf ein Feld im Markiermodus: zellbasiertes ✕ umschalten (Referenz
+     * manualCrosses) – die Zelle ist fuer JEDE Person ausgeschlossen. Beim Setzen
+     * entfallen alle Notizen des Felds; automatisch (durch Platzierung) gezogene
+     * Kreuze verschwinden wieder, sobald die Figur entfernt wird.
+     */
     fun onCellTapMark(index: Int) {
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
@@ -275,19 +280,19 @@ class MurdokuViewModel(
             return
         }
         pushUndo(s)
-        val wasMarked = s.isMarked(i, s.selectedPerson)
-        val marks = MurdokuRules.toggleMark(s.marks, i, s.selectedPerson, s.cellCount)
-        // X-Markierung gesetzt: Notiz derselben Person auf diesem Feld entfernen.
-        val notes = if (wasMarked) s.notes
-            else MurdokuRules.clearNote(s.notes, i, s.selectedPerson, s.cellCount)
+        val wasCrossed = MurdokuRules.isCrossedCell(s.marks, i, s.size)
+        val marks = MurdokuRules.toggleCross(s.marks, i, s.size, s.cellCount)
+        // Kreuz gesetzt: ALLE Notizen des Felds entfernen (Referenz: Notizen
+        // verschwinden beim Kreuzen).
+        val notes = if (wasCrossed) s.notes
+            else s.notes.toMutableList().also { it[i] = 0 }
         _state.value = s.copy(
             marks = marks,
             notes = notes,
             selectedCell = i,
             undoDepth = undoStack.size,
             activeHint = null,
-            message = if (wasMarked) MurdokuMessage.Unmarked(s.selectedPerson)
-            else MurdokuMessage.Marked(s.selectedPerson)
+            message = if (wasCrossed) MurdokuMessage.Uncrossed else MurdokuMessage.Crossed
         )
         save()
     }
@@ -335,7 +340,12 @@ class MurdokuViewModel(
         val wasPlacedElsewhere = oldCell >= 0
         // Verschieben: die Person verschwindet von ihrer alten Zelle (keine Dopplung).
         val newValues = MurdokuRules.applyPlacement(s.values, i, person)
-        val newNotes = MurdokuRules.removeNotesForPerson(s.notes, person, s.cellCount)
+        // Referenz place: die Platzierung kreuzt automatisch Zeile+Spalte und
+        // loescht dort ALLE Notizen; zusaetzlich entfallen die Notizen der Person.
+        val newNotes = MurdokuRules.notesClearedAround(
+            MurdokuRules.removeNotesForPerson(s.notes, person, s.cellCount),
+            i, s.size, s.cellCount
+        )
         val placed = s.copy(
             values = newValues,
             notes = newNotes,

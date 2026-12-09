@@ -59,6 +59,40 @@ internal object MurdokuRules {
         return m
     }
 
+    /**
+     * Volle Zell-Maske (Referenz crosses): zellbasiertes ✕ – die Zelle ist fuer
+     * ALLE Personen ausgeschlossen. Gespeichert als volle Bitmaske in [marks],
+     * damit Kandidatenberechnung und Spielstand unveraendert bleiben.
+     */
+    fun crossMask(size: Int): Int = if (size >= 31) Int.MAX_VALUE else (1 shl size) - 1
+
+    /** Schaltet das zellbasierte ✕ auf [cell] um (Referenz manualCrosses-Toggle). */
+    fun toggleCross(marks: List<Int>, cell: Int, size: Int, cellCount: Int): List<Int> {
+        val m = marks.toMutableList()
+        while (m.size < cellCount) m.add(0)
+        m[cell] = if (m[cell] == crossMask(size)) 0 else crossMask(size)
+        return m
+    }
+
+    /** Manuelles zellbasiertes ✕ auf [cell]? */
+    fun isCrossedCell(marks: List<Int>, cell: Int, size: Int): Boolean =
+        marks.getOrElse(cell) { 0 } == crossMask(size)
+
+    /**
+     * Referenz place: Eine Platzierung kreuzt automatisch die ganze Zeile und
+     * Spalte und loescht dort ALLE Notizen (inkl. der gesetzten Zelle).
+     */
+    fun notesClearedAround(notes: List<Int>, cell: Int, size: Int, cellCount: Int): List<Int> {
+        val m = notes.toMutableList()
+        while (m.size < cellCount) m.add(0)
+        val r = cell / size
+        val c = cell % size
+        for (i in m.indices) {
+            if (i / size == r || i % size == c) m[i] = 0
+        }
+        return m
+    }
+
     /** Schaltet die ✕-Markierung von [person] auf [cell] um (Bit p-1 der Maske). */
     fun toggleMark(marks: List<Int>, cell: Int, person: Int, cellCount: Int): List<Int> {
         val m = marks.toMutableList()

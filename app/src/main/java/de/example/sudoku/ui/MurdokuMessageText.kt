@@ -23,6 +23,8 @@ fun MurdokuMessage.asString(
     MurdokuMessage.Removed -> stringResource(R.string.murdoku_msg_removed)
     is MurdokuMessage.Marked -> stringResource(R.string.murdoku_msg_marked, personName(person))
     is MurdokuMessage.Unmarked -> stringResource(R.string.murdoku_msg_unmarked, personName(person))
+    MurdokuMessage.Crossed -> stringResource(R.string.murdoku_msg_crossed)
+    MurdokuMessage.Uncrossed -> stringResource(R.string.murdoku_msg_uncrossed)
     is MurdokuMessage.NoteSet -> stringResource(R.string.murdoku_msg_note_set, personName(person))
     is MurdokuMessage.NoteRemoved -> stringResource(R.string.murdoku_msg_note_removed, personName(person))
     MurdokuMessage.CheckOk -> stringResource(R.string.murdoku_msg_check_ok)

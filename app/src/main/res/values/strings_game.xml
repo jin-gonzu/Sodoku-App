@@ -139,6 +139,8 @@
     <string name="murdoku_msg_removed">Person entfernt.</string>
     <string name="murdoku_msg_marked">Feld für %1$s als ✕ ausgeschlossen.</string>
     <string name="murdoku_msg_unmarked">✕-Markierung für %1$s entfernt.</string>
+    <string name="murdoku_msg_crossed">Feld ✕ – hier kann niemand stehen.</string>
+    <string name="murdoku_msg_uncrossed">✕ vom Feld entfernt.</string>
     <string name="murdoku_msg_note_set">Notiz gesetzt: %1$s (kleiner Buchstabe auf dem Feld).</string>
     <string name="murdoku_msg_note_removed">Notiz für %1$s entfernt.</string>
     <string name="murdoku_msg_check_ok">Alles konsistent – keine Regelverstöße gefunden.</string>

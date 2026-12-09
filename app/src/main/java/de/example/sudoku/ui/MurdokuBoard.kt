@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
 import kotlinx.coroutines.Dispatchers
@@ -156,9 +157,10 @@ fun MurdokuBoard(
     val selRow = if (state.selectedCell >= 0) state.selectedCell / n else -1
     val selCol = if (state.selectedCell >= 0) state.selectedCell % n else -1
     val regionLabelBounds = remember(state.regions, n) { regionBoundsOf(state.regions, n) }
-    // X-Markierungen: Zellen in derselben Zeile oder Spalte wie eine platzierte Person
-    // (Person dort ausgeschlossen) – wie im Original groß schwarz, NICHT im selben Gebiet.
-    val xMarkedCells = remember(state.values, n) {
+    // X-Markierungen (Referenz crosses): automatisch gezogen – Zellen in derselben
+    // Zeile oder Spalte wie eine platzierte Person – plus die manuell per ✕
+    // ausgeschlossenen Zellen. Wie im Original groß schwarz, NICHT im selben Gebiet.
+    val xMarkedCells = remember(state.values, state.marks, n) {
         val marked = HashSet<Int>()
         for (i in state.values.indices) {
             if (state.values[i] == 0) continue
@@ -166,6 +168,10 @@ fun MurdokuBoard(
             for (j in state.values.indices) {
                 if (j != i && (j / n == r || j % n == c)) marked.add(j)
             }
+        }
+        val fullMask = MurdokuRules.crossMask(n)
+        for (i in state.marks.indices) {
+            if (state.marks[i] == fullMask) marked.add(i)
         }
         marked
     }

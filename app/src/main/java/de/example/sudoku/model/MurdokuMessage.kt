@@ -15,6 +15,9 @@ sealed interface MurdokuMessage {
     data object Removed : MurdokuMessage
     data class Marked(val person: Int) : MurdokuMessage
     data class Unmarked(val person: Int) : MurdokuMessage
+    /** Zellbasiertes ✕ (Referenz crosses): das Feld ist für JEDERMAN ausgeschlossen. */
+    data object Crossed : MurdokuMessage
+    data object Uncrossed : MurdokuMessage
     /** Notiz: kleiner Buchstabe der Person auf einem Feld (kurzer Tap). */
     data class NoteSet(val person: Int) : MurdokuMessage
     data class NoteRemoved(val person: Int) : MurdokuMessage

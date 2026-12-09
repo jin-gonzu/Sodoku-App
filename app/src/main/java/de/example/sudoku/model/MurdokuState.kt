@@ -213,6 +213,28 @@ data class MurdokuState(
         !isLoading && !finished && index in 0 until cellCount &&
             givens.getOrElse(index) { 0 } == 0 && !isBlocked(index) &&
             values.getOrElse(index) { 0 } == 0
+
+    /**
+     * Automatisch gekreuzt (Referenz auto-cross): die Zelle teilt Zeile oder
+     * Spalte mit einer platzierten Person – beim Entfernen der Figur verschwindet
+     * das Kreuz wieder (nur die ANZEIGE folgt der Belegung, nichts gespeichert).
+     */
+    fun isAutoCrossed(index: Int): Boolean {
+        if (size <= 0 || index !in 0 until cellCount) return false
+        val r = index / size
+        val c = index % size
+        for (i in values.indices) {
+            if (values[i] != 0 && (i / size == r || i % size == c)) return true
+        }
+        return false
+    }
+
+    /** Zellbasiertes ✕ (Referenz crosses): manuell gesetzt oder automatisch. */
+    fun isCrossed(index: Int): Boolean =
+        MurdokuRules.isCrossedCell(marks, index, size) || isAutoCrossed(index)
+
+    /** Notizen sind auf gekreuzten Zellen verboten (Referenz: gekreuzte ausgeschlossen). */
+    fun canNote(index: Int): Boolean = canMark(index) && !isCrossed(index)
 }
 
 /** Zellen mit begehbarem Objekt (Bett, Stuhl, Teppich, Auto, Ölspur) – dort darf eine Person stehen. */
