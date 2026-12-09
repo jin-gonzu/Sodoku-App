@@ -8,34 +8,36 @@ import de.example.sudoku.model.Difficulty
  * Ehrliche Stufen wie im Referenzprojekt – ein Level wird nach der
  * anspruchsvollsten Technik benannt, die sein Lösungsweg zwingend braucht.
  *
- * Die Leiter folgt der Referenz-Rangliste (TECHNIQUE_RANK), auf unsere Engine
- * übertragen: Direktdeduktion (Rang 1) und versteckte Single/Pointing (Rang 2)
- * sind easy-typisch, das Kreuzreferenzieren mehrerer Personen (Rang 3 –
- * Naked Pair/Subset/Group) macht ein Level medium, der Gebiets-/Brett-Schluss
- * (Rang 4 – Raum-Zählung, Brett-Clues, Alone-Reservierung) hard, und die
- * Mord-Regel (Täter per Gebiets-Schluss BEFORE allen Platzierungen) ist die
- * very-hard-Spitze (Referenz: murderRule Rang 5 = Beginn von hard).
+ * Die Leiter folgt EXAKT der Referenz (DeductionStep.ts difficultyOf):
+ *   maxRank <= 1 -> easy (reine Direktdeduktion)
+ *   maxRank <= 4 -> medium (auch Raum-/Gebiets-Schluss ist noch medium –
+ *                   reine Forward-Logik ohne Trial-Plazierung)
+ *   maxRank <= 6 -> hard (Mord-Ketten, Konvergenz-Fallanalyse, Widerspruch)
+ *   sonst       -> expert (SAT-Suche – im Spieler-Weg unerreichbar)
+ * Generator-Ziel-Ränge (Referenz Generator.ts TARGET_RANK):
+ *   easy 1 / medium 4 / hard 5. Die lokale Klasse VERY_HARD ("expert") ist ein
+ *   UI-Zusatz ohne Referenz-Generierungsziel und zielt auf den härtesten
+ *   erreichbaren Rang (5) plus Hart-Komposition.
  */
 internal object DifficultyAnalyzer {
 
     /** Ziel-Rang pro Schwierigkeitsklasse (Referenz: TARGET_RANK easy 1 / medium 4 / hard 5). */
     fun targetRankOf(difficulty: Difficulty): Int = when (difficulty) {
         Difficulty.EASY -> 1
-        Difficulty.MEDIUM -> 3
-        Difficulty.HARD -> 4
-        Difficulty.VERY_HARD -> 4
+        Difficulty.MEDIUM -> 4
+        Difficulty.HARD -> 5
+        Difficulty.VERY_HARD -> 5
     }
 
-    /** Ehrlicher Rang eines Lösungswegs (1–4, siehe [DifficultyMetrics]). */
-    fun techniqueRank(m: DifficultyMetrics): Int =
-        if (m.murderRuleEarly) 4 else m.maxTechniqueRank
+    /** Ehrlicher Rang eines Lösungswegs (Referenz: maxRank über alle Schritte). */
+    fun techniqueRank(m: DifficultyMetrics): Int = m.maxTechniqueRank
 
-    /** Ordnet die Metriken einer Schwierigkeitsklasse zu (ehrlich, rang-basiert). */
+    /** Referenz difficultyOf: ≤1 easy, ≤4 medium, ≤6 hard, sonst expert. */
     fun classify(m: DifficultyMetrics): Difficulty = when {
-        m.murderRuleEarly -> Difficulty.VERY_HARD
-        techniqueRank(m) >= 4 -> Difficulty.HARD
-        techniqueRank(m) == 3 -> Difficulty.MEDIUM
-        else -> Difficulty.EASY
+        techniqueRank(m) <= 1 -> Difficulty.EASY
+        techniqueRank(m) <= 4 -> Difficulty.MEDIUM
+        techniqueRank(m) <= 6 -> Difficulty.HARD
+        else -> Difficulty.VERY_HARD
     }
 
     /**

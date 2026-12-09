@@ -10,15 +10,17 @@ import de.example.sudoku.logic.murdoku.solver.DeductionStep
  * Werden vom Human Solver aus seinen protokollierten [DeductionStep]s abgeleitet –
  * nicht aus der Anzahl der Clues.
  *
- * Technik-Rang (analog TECHNIQUE_RANK im Referenzprojekt): Jeder Lösungsweg braucht
- * einen Rang 1–4, der die anspruchsvollste Technik benennt, ohne die es NICHT weitergeht:
- *  - Rang 1: direkte Deduktion (einzige Kandidatenzelle, Clue-Ausschluss)
- *  - Rang 2: versteckte Single / Pointing (Zeilen-/Spalten-Querverweis)
- *  - Rang 3: Ketten-Techniken (Naked Pair / Naked Subset / Group Unit – mehrere
- *    Personen kreuzreferenzieren; im Referenzprojekt Rang 3)
- *  - Rang 4: Gebiets-/Brett-Schluss (Raum-Zählung, Brett-Clues, Alone-Reservierung;
- *    im Referenzprojekt Rang 4) – sowie die Mord-Regel, wenn der Täter vor der
- *    letzten Platzierung identifiziert werden muss (Referenz: murderRule Rang 5).
+ * Technik-Rang (Referenz TECHNIQUE_RANK in DeductionStep.ts): Jeder Lösungsweg
+ * braucht einen Rang, der die anspruchsvollste Technik benennt, ohne die es
+ * NICHT weitergeht. Die Ränge folgen exakt der Referenz:
+ *  - Rang 1: nakedSingle, forcedCell, uniqueConstraint, victim (Täter-Identifikation)
+ *  - Rang 2: hiddenSingleRow/Col
+ *  - Rang 3: relational, sameObject, nakedGroup, crossCenter, rectangle, insideXor
+ *  - Rang 4: boardCount, emptyRooms, roomAssignment, roomReasoning, roomCoverage,
+ *    roomCapacity, roomBijection, companionFit
+ *  - Rang 5: murderRule, objectPigeonhole, groupRoom, companionPairing,
+ *    emptyRoomForcing, caseSplit (ab hier "hard" in der Referenz)
+ *  - Rang 6/7: nur Diagnose-Techniken (caseSplitDeep/forcing/satForcing)
  */
 internal data class DifficultyMetrics(
     /** Anzahl aller Deduction Steps. */
@@ -41,11 +43,11 @@ internal data class DifficultyMetrics(
     val maxRuleWeight: Int,
     /** Index des Schritts, an dem der Täter eindeutig identifiziert wurde (-1 = nie). */
     val culpritStepIndex: Int,
-    /** Anspruchsvollster Technik-Rang, den der Lösungsweg zwingend braucht (1–4). */
+    /** Anspruchsvollster Technik-Rang, den der Lösungsweg zwingend braucht (1–7). */
     val maxTechniqueRank: Int,
     /** Schritte mit Ketten-Techniken (Naked Pair/Subset) – Querverweis-Bonus für Hard. */
     val chainSteps: Int,
-    /** Mord-Regel nötig: Täter identifiziert, bevor alle Verdächtigen platziert waren. */
+    /** Mord-Logik im Weg: murderRule-Ausschluesse waren nötig (Referenz-Rang 5). */
     val murderRuleEarly: Boolean
 ) {
     companion object {
@@ -54,12 +56,12 @@ internal data class DifficultyMetrics(
         private val CHAIN_RULES = setOf("naked_pair", "subset")
 
         /**
-         * Rang einer Regel für den Schwierigkeits-Rang: CULPRIT_IDENTIFIED ist die
-         * Mord-Regel (Rang 4, nur zählend wenn sie vor der letzten Platzierung
-         * greift – am Ende ist sie trivial), CONTRADICTION ist kein Fortschritt.
+         * Rang eines Schritts (Referenz TECHNIQUE_RANK): Die Täter-Identifikation
+         * ist die "victim"-Technik mit Rang 1 – die eigentliche Mord-Logik steckt
+         * in den murderRule-Ausschlüssen (Rang 5). CONTRADICTION ist kein Fortschritt.
          */
         private fun rankOf(step: DeductionStep): Int = when {
-            step.kind == DeductionKind.CULPRIT_IDENTIFIED -> 4
+            step.kind == DeductionKind.CULPRIT_IDENTIFIED -> 1
             step.kind == DeductionKind.CONTRADICTION -> 0
             else -> step.difficultyWeight
         }
@@ -77,12 +79,9 @@ internal data class DifficultyMetrics(
             val lastPlaceIndex = steps.indexOfLast { it.kind == DeductionKind.PLACE }
             val culpritStepIndex = steps.indexOfFirst { it.kind == DeductionKind.CULPRIT_IDENTIFIED }
             val murderRuleEarly = culpritStepIndex in 0 until lastPlaceIndex
-            // Rang nur über Fortschritts-Regeln (kein Widerspruch, kein CULPRIT am Ende):
-            // die Mord-Regel wird über [murderRuleEarly] als Rang 4 eingebracht.
-            val maxTechniqueRank = steps.maxOfOrNull { s ->
-                if (s.kind == DeductionKind.CONTRADICTION || s.kind == DeductionKind.CULPRIT_IDENTIFIED) 0
-                else s.difficultyWeight
-            } ?: 0
+            // Referenz: maxRank über ALLE Schritte (victim = Rang 1, murderRule-
+            // Ausschluesse tragen ihr difficultyWeight 5). CONTRADICTION zaehlt nie.
+            val maxTechniqueRank = steps.maxOfOrNull { rankOf(it) } ?: 0
             return DifficultyMetrics(
                 totalSteps = steps.size,
                 directEliminations = steps.count { it.kind == DeductionKind.ELIMINATE && it.difficultyWeight <= 1 },

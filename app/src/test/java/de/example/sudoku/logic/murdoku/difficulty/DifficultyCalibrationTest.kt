@@ -50,7 +50,7 @@ class DifficultyCalibrationTest {
                 val cls = DifficultyAnalyzer.classify(m)
                 rows += "size=$size ziel=$difficulty steps=${m.totalSteps} chains=${m.chainSteps} " +
                     "rank=$rank clues=${level.clues.size} tag=${level.difficulty} -> $cls"
-                assertTrue("Rang muss in 1..4 liegen", rank in 1..4)
+                assertTrue("Rang muss in 1..5 liegen (Referenz-Leiter)", rank in 1..5)
             }
         }
         println("CALIBRATION")
