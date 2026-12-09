@@ -9,7 +9,11 @@ import de.example.sudoku.logic.murdoku.solver.rules.GroupUnitRule
 import de.example.sudoku.logic.murdoku.solver.rules.CrossCenterRule
 import de.example.sudoku.logic.murdoku.solver.rules.ForcedCellRule
 import de.example.sudoku.logic.murdoku.solver.rules.InsideXorRule
+import de.example.sudoku.logic.murdoku.solver.rules.MurderRule
 import de.example.sudoku.logic.murdoku.solver.rules.RectangleRule
+import de.example.sudoku.logic.murdoku.solver.rules.RoomAssignmentRule
+import de.example.sudoku.logic.murdoku.solver.rules.RoomCapacityRule
+import de.example.sudoku.logic.murdoku.solver.rules.RoomCoverageRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenSingleColRule
 import de.example.sudoku.logic.murdoku.solver.rules.HiddenSingleRowRule
 import de.example.sudoku.logic.murdoku.solver.rules.RelationalRule
@@ -127,6 +131,10 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             RoomCountRule,
             BoardClueRule,
             RoomReasoningRule,
+            RoomCoverageRule,
+            RoomCapacityRule,
+            MurderRule,
+            RoomAssignmentRule,
             CulpritIdentifiedRule
         )
     }

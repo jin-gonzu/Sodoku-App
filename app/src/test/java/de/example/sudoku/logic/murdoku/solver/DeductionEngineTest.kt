@@ -112,16 +112,19 @@ class DeductionEngineTest {
         // für p2 trotzdem – unsound, weil sie Gebiete wie Zeilen/Spalten behandelte
         // (genau eine Person pro Einheit). Gebiete dürfen mehrere Personen enthalten.
         val regions = IntArray(25) { 0 }.also { it[16] = 1; it[17] = 1; it[23] = 1 }
+        // p1 erhaelt Zelle 15 (Gebiet 0) als Kandidat, damit die Mord-Regel
+        // (Referenz MurderTechnique) hier nicht greift: waere p1 sicher im
+        // Gebiet des Opfers, waere er der Taeter und p2 muesste 23 aufgeben.
         val marks = List(25) { 0 }.toMutableList()
         for (cell in 0 until 25) {
-            if (cell != 16 && cell != 17) marks[cell] = marks[cell] or 0b0001 // p1 nur auf 16/17
+            if (cell != 15 && cell != 16 && cell != 17) marks[cell] = marks[cell] or 0b0001 // p1 auf 15/16/17
             if (cell != 23 && cell != 5) marks[cell] = marks[cell] or 0b0010 // p2 nur auf 23/5
         }
         val s = engine.initialState(
             size, regions, victimCell, IntArray(25), emptyList(),
             IntArray(25), emptySet(), IntArray(25), marks
         )
-        assertEquals(setOf(16, 17), s.candidates[1].toSet())
+        assertEquals(setOf(15, 16, 17), s.candidates[1].toSet())
         assertEquals(setOf(23, 5), s.candidates[2].toSet())
         // keine verbleibende Regel darf p2 auf Zelle 23 eliminieren
         for (rule in engine.rules) {
