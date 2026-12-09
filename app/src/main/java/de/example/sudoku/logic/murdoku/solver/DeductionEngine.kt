@@ -6,8 +6,12 @@ import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
 import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
 import de.example.sudoku.logic.murdoku.solver.rules.BoardClueRule
 import de.example.sudoku.logic.murdoku.solver.rules.GroupUnitRule
-import de.example.sudoku.logic.murdoku.solver.rules.HiddenColRule
-import de.example.sudoku.logic.murdoku.solver.rules.HiddenRowRule
+import de.example.sudoku.logic.murdoku.solver.rules.ForcedCellRule
+import de.example.sudoku.logic.murdoku.solver.rules.HiddenSingleColRule
+import de.example.sudoku.logic.murdoku.solver.rules.HiddenSingleRowRule
+import de.example.sudoku.logic.murdoku.solver.rules.RelationalRule
+import de.example.sudoku.logic.murdoku.solver.rules.SameObjectRule
+import de.example.sudoku.logic.murdoku.solver.rules.UniqueConstraintRule
 import de.example.sudoku.logic.murdoku.solver.rules.NakedPairRule
 import de.example.sudoku.logic.murdoku.solver.rules.PointingRule
 import de.example.sudoku.logic.murdoku.solver.rules.RoomCountRule
@@ -104,12 +108,16 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             ContradictionRule,
             SingleCandidateRule,
             ClueEliminationRule,
-            HiddenRowRule,
-            HiddenColRule,
+            UniqueConstraintRule,
+            HiddenSingleRowRule,
+            HiddenSingleColRule,
+            ForcedCellRule,
+            RelationalRule,
+            SameObjectRule,
+            GroupUnitRule,
             PointingRule,
             NakedPairRule,
             SubsetRule,
-            GroupUnitRule,
             RoomCountRule,
             BoardClueRule,
             RoomReasoningRule,

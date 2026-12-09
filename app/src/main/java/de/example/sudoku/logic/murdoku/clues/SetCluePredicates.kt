@@ -1,6 +1,7 @@
 package de.example.sudoku.logic.murdoku.clues
 
 import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.clues.ClueSemantics.besideObjectOfType
 import de.example.sudoku.logic.murdoku.clues.ClueSemantics.personsInRegion
 import de.example.sudoku.logic.murdoku.clues.ClueSemantics.personsNextToObjectType
 import de.example.sudoku.logic.murdoku.clues.ClueSemantics.nextToObjectType
@@ -167,6 +168,22 @@ internal object SetCluePredicates {
                     .any { it != clue.suspect }) return emptySet()
             return ClueSemantics.openCells(clue, ctx).filterTo(HashSet()) { cell ->
                 nextToObjectType(cell, clue, ctx.size, ctx.regions, ctx.objects)
+            }
+        }
+
+        /** Referenz: uniqueNearObject.forbiddenForOthers – Zellen neben dem Typ (mehrfach-Typen vereinigt). */
+        override fun forbiddenForOthers(clue: MurdokuClue, ctx: EvalContext): Set<Int>? {
+            if (!ctx.objectsPresent) return null
+            val types = buildSet {
+                if (clue.other != 0) add(clue.other)
+                if (clue.value != 0) add(clue.value)
+                addAll(clue.types)
+            }
+            if (types.isEmpty()) return null
+            return (0 until ctx.cellCount).filterTo(HashSet()) { cell ->
+                ctx.objects[cell] == 0 || MurdokuObject.entries[ctx.objects[cell] - 1].walkable
+            }.filterTo(HashSet()) { cell ->
+                types.any { t -> besideObjectOfType(cell, t, ctx.size, ctx.regions, ctx.objects) }
             }
         }
 

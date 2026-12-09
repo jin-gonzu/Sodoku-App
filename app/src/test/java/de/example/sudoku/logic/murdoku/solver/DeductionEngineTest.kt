@@ -84,7 +84,7 @@ class DeductionEngineTest {
     }
 
     @Test
-    fun `Hidden Row - alle Kandidaten einer Person in einer Zeile schließt andere aus`() {
+    fun `Hidden Single - nur eine Person erreicht eine Zeile und gehört ihr`() {
         // p1 per Markierung auf die Zellen 0 und 2 (beide Zeile 0) eingeschränkt
         val marks = List(25) { 0 }.toMutableList().also {
             it[5] = 1 // p1 auf Zelle 5 markiert
@@ -92,12 +92,14 @@ class DeductionEngineTest {
         }
         val values = IntArray(25).also { it[14] = 3; it[16] = 4; it[23] = 5 }
         val s = state(values, listOf(MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0)), marks)
-        // p1: Basis {0,2}, beide in Zeile 0 -> kein Clue-Verstoß, kein Single -> hidden_row feuert für p2
+        // p2 ist die einzige Person, die Zeile 1 noch erreichen kann
+        // (p1 ist per Clue+Markierungen auf Zeile 0 festgelegt) ->
+        // Referenz HiddenSingleTechnique: p2 gehört Zeile 1, Rest entfällt.
         val step = engine.nextStep(s, 0)!!
-        assertEquals("hidden_row", step.ruleId)
+        assertEquals("hidden_single_row", step.ruleId)
         assertEquals(DeductionKind.ELIMINATE, step.kind)
         assertEquals(2, step.affectedPerson)
-        assertEquals(setOf(0), step.eliminatedCells)
+        assertEquals(setOf(0, 2), step.eliminatedCells)
         assertEquals(2, step.difficultyWeight)
     }
 

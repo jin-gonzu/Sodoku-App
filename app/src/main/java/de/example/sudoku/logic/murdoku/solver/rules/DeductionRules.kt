@@ -117,61 +117,6 @@ internal object ClueEliminationRule : DeductionRule {
     }
 }
 
-/** Gemeinsame Basisklasse für „Hidden Single“-Regeln in Zeile/Spalte. */
-internal abstract class HiddenUnitRule(
-    override val difficultyWeight: Int
-) : DeductionRule {
-
-    /** Die zugehörige Einheit (Zeile/Spalte/Gebiet) eines Kandidaten. */
-    abstract fun unitOf(cell: Int, state: DeductionState): Int
-    abstract fun unitName(unit: Int): String
-
-    override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
-        for (p in 1..state.size) {
-            if (state.isPlaced(p)) continue
-            // Basiskandidaten genügen: Sind ALLE strukturellen Kandidaten von p in
-            // derselben Einheit, gilt das erst recht für die clue-gefilterten.
-            val base = state.candidates[p]
-            if (base.size < 2) continue
-            val units = base.map { unitOf(it, state) }.toSet()
-            if (units.size != 1) continue
-            val unit = units.first()
-            // Alle Kandidaten von p liegen in derselben Einheit ⇒ kein anderer darf dort stehen.
-            for (q in 1..state.size) {
-                if (q == p || state.isPlaced(q)) continue
-                val cell = state.candidates[q].firstOrNull { unitOf(it, state) == unit }
-                if (cell != null) {
-                    return DeductionStep(
-                        ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = q,
-                        eliminatedCells = setOf(cell),
-                        remainingCells = (state.effectiveCandidatesOf(q) - cell).toSet(),
-                        referencedClues = state.clueIndicesOf(p),
-                        explanation = "Person $p steht sicher in ${unitName(unit)} – deshalb kann Person $q nicht auf Zelle $cell stehen.",
-                        difficultyWeight = difficultyWeight, stepIndex = stepIndex
-                    )
-                }
-            }
-        }
-        return null
-    }
-}
-
-/** Hidden Single in einer Zeile. */
-internal object HiddenRowRule : HiddenUnitRule(difficultyWeight = 2) {
-    override val id = "hidden_row"
-    override val description = "Alle Kandidaten einer Person liegen in derselben Zeile."
-    override fun unitOf(cell: Int, state: DeductionState) = MurdokuGeometry.rowOf(cell, state.size)
-    override fun unitName(unit: Int) = "Zeile $unit"
-}
-
-/** Hidden Single in einer Spalte. */
-internal object HiddenColRule : HiddenUnitRule(difficultyWeight = 2) {
-    override val id = "hidden_col"
-    override val description = "Alle Kandidaten einer Person liegen in derselben Spalte."
-    override fun unitOf(cell: Int, state: DeductionState) = MurdokuGeometry.colOf(cell, state.size)
-    override fun unitName(unit: Int) = "Spalte $unit"
-}
-
 /**
  * Täteridentifikation: Genau eine Person (außer dem Opfer) kann im Opfer-Gebiet
  * stehen ⇒ Täter eindeutig bestimmt. Das Opfer wird über seine Identität

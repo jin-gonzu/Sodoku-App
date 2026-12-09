@@ -90,7 +90,7 @@ class PortedDeductionRulesTest {
                 setOf(0, 1, 4, 5),   // Person 1: Zeilen 0-1
                 setOf(2, 3, 6, 7),   // Person 2: Zeilen 0-1
                 setOf(0, 8, 9),      // Person 3: Zelle 0 (Zeile 0) + Zeile 2
-                setOf(4, 5)          // Person 4: Zeile 1
+                setOf(4, 5, 8)       // Person 4: Zeilen 1-2 (kein k=1-Spezialfall)
             )
         )
         val step = GroupUnitRule.findStep(s, 0)

@@ -7,71 +7,62 @@ import de.example.sudoku.logic.murdoku.solver.DeductionState
 import de.example.sudoku.logic.murdoku.solver.DeductionStep
 
 /**
- * Naked Group über Zeilen/Spalten (Gewichtung 3) – Port von nakedGroupRows/Cols aus
- * dem Referenzprojekt: Sind k unplatzierte Personen gemeinsam auf k Zeilen (bzw.
- * Spalten) beschränkt (die Vereinigung ihrer Kandidaten liegt in genau k Zeilen),
- * belegen diese k Personen genau diese k Zeilen – jede andere unplatzierte Person
- * scheidet dort aus („E und F nehmen Zeile 2+3 ⇒ niemand sonst dort“).
- *
- * [de.example.sudoku.logic.murdoku.solver.rules.HiddenRowRule]/[HiddenColRule]
- * sind der Spezialfall k = 1. Sound per Schubfachprinzip: jede der k Personen
- * MUSS in einer der k Zeilen stehen (alle ihre Kandidaten liegen dort), also
- * belegen sie alle k Zeilen.
- *
- * Damit deckt diese Regel auch objectPigeonhole des Referenzprojekts auf
- * Einheiten-Ebene ab: Personen, die per ON_OBJECT-Clue auf die Zellen eines
- * Objekttyps confined sind, bilden hier die nicht-angreifende Gruppe (die
- * feinere Zellen-Ebene braucht das Merkmals-Vokabular der Referenz nicht).
+ * Referenz: NakedGroupTechnique (difficulty 3) – k unplatzierte Personen, die
+ * gemeinsam nur k Zeilen (bzw. Spalten) belegen können, füllen genau diese –
+ * jede andere unplatzierte Person scheidet dort aus. Exhaustive Suche über
+ * alle Teilmengen wie in der Referenz (k = 1..min(4, n-1), „naked quads sind
+ * die praktische Obergrenze"); k = 1 ist der alte Hidden-Single-Spezialfall.
  */
 internal object GroupUnitRule : DeductionRule {
     override val id = "group_unit"
     override val description = "k Personen sind gemeinsam auf k Zeilen/Spalten beschränkt – niemand sonst passt dort."
     override val difficultyWeight = 3
 
-    /** Obergrenze für k (Paare und Tripel sind die praktisch relevanten Fälle). */
-    private const val MAX_PERSONS = 3
+    /** Referenz: combinations.ts – alle k-Teilmengen in stabiler Reihenfolge. */
+    private fun combinations(items: List<Int>, k: Int): List<List<Int>> {
+        if (k == 0) return listOf(emptyList())
+        if (items.size < k) return emptyList()
+        val out = mutableListOf<List<Int>>()
+        for (i in 0..items.size - k) {
+            for (rest in combinations(items.drop(i + 1), k - 1)) {
+                out.add(listOf(items[i]) + rest)
+            }
+        }
+        return out
+    }
 
     override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
-        val unplaced = (1..state.size).filter { !state.isPlaced(it) && state.candidates[it].isNotEmpty() }
-        if (unplaced.size < 2) return null
+        val cache = DomainCache(state)
+        val unplaced = cache.unplaced().filter { cache.domain(it).isNotEmpty() }
+        val n = unplaced.size
+        if (n < 2) return null
+        val maxK = minOf(4, n - 1)
 
         for (isRow in listOf(true, false)) {
             fun unitOf(cell: Int): Int =
                 if (isRow) MurdokuGeometry.rowOf(cell, state.size) else MurdokuGeometry.colOf(cell, state.size)
 
-            // Greedy-Gruppierung: Anfangen bei jeder Person, weitere Personen aufnehmen,
-            // solange die Vereinigung der Einheiten klein genug bleibt. Sobald die
-            // Gruppe passt (k Personen auf k Einheiten), nicht weiter aufblähen.
-            for (start in unplaced) {
-                val persons = mutableListOf(start)
-                val units = mutableSetOf<Int>()
-                units.addAll(state.candidates[start].map(::unitOf))
-                if (units.size > MAX_PERSONS) continue
-                for (q in unplaced) {
-                    if (q == start) continue
-                    if (persons.size >= MAX_PERSONS) break
-                    if (persons.size >= 2 && units.size == persons.size) break
-                    val qUnits = state.candidates[q].map(::unitOf).toSet()
-                    if (units.union(qUnits).size <= MAX_PERSONS) {
-                        persons.add(q)
-                        units.addAll(qUnits)
-                    }
-                }
-                if (persons.size < 2 || units.size != persons.size) continue
-                // k Personen füllen genau k Einheiten -> alle anderen dort ausschließen
-                for (r in unplaced) {
-                    if (r in persons) continue
-                    val hit = state.candidates[r].filter { unitOf(it) in units }.toSortedSet()
-                    if (hit.isNotEmpty()) {
-                        return DeductionStep(
-                            ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = r,
-                            eliminatedCells = hit,
-                            remainingCells = (state.effectiveCandidatesOf(r) - hit).toSet(),
-                            referencedClues = persons.flatMap { state.clueIndicesOf(it) }.distinct().sorted(),
-                            explanation = "Personen ${persons.joinToString(", ")} sind gemeinsam auf " +
-                                "${if (isRow) "Zeilen" else "Spalten"} ${units.sorted().joinToString(", ")} beschränkt und füllen sie – Person $r scheidet dort aus.",
-                            difficultyWeight = difficultyWeight, stepIndex = stepIndex
-                        )
+            val linesByPerson = unplaced.associateWith { p -> cache.domain(p).mapTo(HashSet()) { unitOf(it) } }
+
+            for (k in 1..maxK) {
+                for (subset in combinations(unplaced, k)) {
+                    val union = mutableSetOf<Int>()
+                    for (p in subset) union.addAll(linesByPerson.getValue(p))
+                    if (union.size != k) continue
+                    for (r in unplaced) {
+                        if (r in subset) continue
+                        val hit = state.candidates[r].filter { unitOf(it) in union }.toSortedSet()
+                        if (hit.isNotEmpty()) {
+                            return DeductionStep(
+                                ruleId = id, kind = DeductionKind.ELIMINATE, affectedPerson = r,
+                                eliminatedCells = hit,
+                                remainingCells = (state.effectiveCandidatesOf(r) - hit).toSet(),
+                                referencedClues = subset.flatMap { state.clueIndicesOf(it) }.distinct().sorted(),
+                                explanation = "Personen ${subset.joinToString(", ")} sind gemeinsam auf " +
+                                    "${if (isRow) "Zeilen" else "Spalten"} ${union.sorted().joinToString(", ")} beschränkt und füllen sie – Person $r scheidet dort aus.",
+                                difficultyWeight = difficultyWeight, stepIndex = stepIndex
+                            )
+                        }
                     }
                 }
             }

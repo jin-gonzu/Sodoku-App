@@ -130,6 +130,13 @@ internal interface CluePredicate {
      */
     fun fixedCandidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int>? = null
 
+    /**
+     * Referenz: Clue.forbiddenForOthers – Zellen, die das Subjekt exklusiv
+     * monopolisiert („einzige Person“-Clues); null, wenn der Clue das nicht
+     * leistet. UniqueConstraintTechnique hält damit alle anderen heraus.
+     */
+    fun forbiddenForOthers(clue: MurdokuClue, ctx: EvalContext): Set<Int>? = null
+
     fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> {
         val out = HashSet<Int>()
         val trial = ctx.values.copyOf()

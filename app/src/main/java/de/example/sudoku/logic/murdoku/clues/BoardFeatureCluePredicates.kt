@@ -43,6 +43,9 @@ internal object BoardFeatureCluePredicates {
         // candidateCells: Standard-Implementierung (Trial-Belegung) deckt die
         // Mengen-Semantik ab – Trial in der Menge ist unproblematisch, solange
         // keine andere Person darin steht, Trial außerhalb ist verletzt.
+
+        /** Referenz: UniqueInCellsClue.forbiddenForOthers = die Zellmenge selbst. */
+        override fun forbiddenForOthers(clue: MurdokuClue, ctx: EvalContext): Set<Int>? = cells(ctx)
     }
 
     abstract class UnaryFeaturePredicate : CluePredicate {

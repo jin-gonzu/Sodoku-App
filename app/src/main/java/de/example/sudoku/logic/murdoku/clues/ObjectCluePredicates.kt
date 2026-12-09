@@ -6,6 +6,7 @@ import de.example.sudoku.logic.murdoku.clues.ClueSemantics.besideEveryObjectOfTy
 import de.example.sudoku.logic.murdoku.clues.ClueSemantics.besideObjectOfType
 import de.example.sudoku.logic.murdoku.clues.ClueSemantics.nextToObjectType
 import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.personLabel
 
 /**
@@ -150,6 +151,13 @@ internal object ObjectCluePredicates {
             R.string.murdoku_clue_alone_on_object,
             listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(clue.other))
         )
+
+        /** Referenz: uniqueOnObject.forbiddenForOthers – begehbare Zellen des Typs. */
+        override fun forbiddenForOthers(clue: MurdokuClue, ctx: EvalContext): Set<Int>? =
+            if (!ctx.objectsPresent) null
+            else (0 until ctx.cellCount).filterTo(HashSet()) {
+                ctx.objects[it] == clue.other && MurdokuObject.entries[ctx.objects[it] - 1].walkable
+            }
     }
 
     object NotNextToObjectType : ObjectPredicate {

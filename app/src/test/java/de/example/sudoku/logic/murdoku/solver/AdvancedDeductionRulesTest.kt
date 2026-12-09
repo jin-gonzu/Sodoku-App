@@ -121,11 +121,11 @@ class AdvancedDeductionRulesTest {
 
     @Test
     fun `Engine integriert fortgeschrittene Regeln nach den Hidden Singles`() {
-        // Paar {0,6} (verteilt auf Zeile/Spalte/Gebiet, damit keine Hidden-/Pointing-Regel feuert),
-        // p3 enthält Paar-Zelle 0 -> Naked Pair streicht Zelle 0 bei p3
+        // p3 als einzige Person in Zeile 3: Referenz HiddenSingle feuert VOR
+        // NakedPair (Pipeline-Reihenfolge) und streicht ebenfalls Zelle 0 bei p3.
         val s = stateWith(mapOf(1 to setOf(0, 6), 2 to setOf(0, 6), 3 to setOf(0, 16), 4 to setOf(20, 6)))
         val step = engine.nextStep(s, 0)!!
-        assertEquals("naked_pair", step.ruleId)
+        assertEquals("hidden_single_row", step.ruleId)
         assertEquals(3, step.affectedPerson)
         assertEquals(setOf(0), step.eliminatedCells)
         // Anwendung entfernt Zelle 0 aus p3
