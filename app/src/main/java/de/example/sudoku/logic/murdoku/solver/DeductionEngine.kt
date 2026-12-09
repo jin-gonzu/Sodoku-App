@@ -6,7 +6,12 @@ import de.example.sudoku.logic.murdoku.solver.rules.ContradictionRule
 import de.example.sudoku.logic.murdoku.solver.rules.CulpritIdentifiedRule
 import de.example.sudoku.logic.murdoku.solver.rules.BoardClueRule
 import de.example.sudoku.logic.murdoku.solver.rules.GroupUnitRule
+import de.example.sudoku.logic.murdoku.solver.rules.CompanionPairingRule
+import de.example.sudoku.logic.murdoku.solver.rules.CompanionRoomFitRule
 import de.example.sudoku.logic.murdoku.solver.rules.CrossCenterRule
+import de.example.sudoku.logic.murdoku.solver.rules.GroupRoomRule
+import de.example.sudoku.logic.murdoku.solver.rules.ObjectPigeonholeRule
+import de.example.sudoku.logic.murdoku.solver.rules.RoomBijectionRule
 import de.example.sudoku.logic.murdoku.solver.rules.ForcedCellRule
 import de.example.sudoku.logic.murdoku.solver.rules.InsideXorRule
 import de.example.sudoku.logic.murdoku.solver.rules.MurderRule
@@ -133,7 +138,12 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             RoomReasoningRule,
             RoomCoverageRule,
             RoomCapacityRule,
+            RoomBijectionRule,
+            GroupRoomRule,
+            CompanionRoomFitRule,
+            CompanionPairingRule,
             MurderRule,
+            ObjectPigeonholeRule,
             RoomAssignmentRule,
             CulpritIdentifiedRule
         )
