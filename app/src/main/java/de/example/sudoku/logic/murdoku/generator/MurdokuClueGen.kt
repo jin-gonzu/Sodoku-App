@@ -455,6 +455,9 @@ internal object MurdokuClueGen {
                 for (t in nearTypes2) places.add(1 to t)
                 if (MurdokuGeometry.isCorner(oc2, size, regions)) places.add(2 to 0)
                 if (MurdokuGeometry.isAtWall(oc2, size, regions)) places.add(3 to 0)
+                // Referenz-Generator: posList enthaelt auch Fenster/Tuer-Positionen
+                if (features.hasWindow(oc2)) places.add(4 to 0)
+                if (features.hasDoor(oc2)) places.add(5 to 0)
                 if (places.isEmpty()) continue
                 val attrOf = attributes[other]
                 val whos = mutableListOf<Triple<Int, Int, Int>>() // (Person, Merkmal, Wert)

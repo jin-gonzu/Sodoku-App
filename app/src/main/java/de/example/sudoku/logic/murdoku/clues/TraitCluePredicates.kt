@@ -3,6 +3,7 @@ package de.example.sudoku.logic.murdoku.clues
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
 import de.example.sudoku.model.MurdokuClue
+import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuTraits
 import de.example.sudoku.model.MurdokuTraits.ATTR_GENDER
 import de.example.sudoku.model.MurdokuTraits.GENDER_F
@@ -351,8 +352,33 @@ internal object TraitCluePredicates {
                 0 -> ctx.objects[pc] == clue.value3
                 1 -> ClueSemantics.besideObjectOfType(pc, clue.value3, ctx.size, ctx.regions, ctx.objects)
                 2 -> MurdokuGeometry.isCorner(pc, ctx.size, ctx.regions)
-                else -> MurdokuGeometry.isAtWall(pc, ctx.size, ctx.regions)
+                3 -> MurdokuGeometry.isAtWall(pc, ctx.size, ctx.regions)
+                // Referenz: RoomExistsClue.positionCells – Fenster/Tuer (Board-Features)
+                4 -> ctx.features.hasWindow(pc)
+                5 -> ctx.features.hasDoor(pc)
+                else -> false
             }
+        }
+
+        /**
+         * Referenz: RoomExistsClue.candidateCells – der Verdächtige kommt nur
+         * in Gebieten infrage, die mindestens einen qualifizierenden Platz
+         * bieten (auf/neben dem Objekt bzw. Ecke/Wand/Fenster/Tür).
+         */
+        override fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> {
+            if (!ctx.objectsPresent) return super.candidateCells(clue, ctx)
+            fun occupiable(c: Int) =
+                ctx.objects[c] == 0 || MurdokuObject.entries[ctx.objects[c] - 1].walkable
+            val spots: List<Int> = when (clue.value2) {
+                0 -> ctx.objects.indices.filter { ctx.objects[it] == clue.value3 && occupiable(it) }
+                1 -> ctx.objects.indices.filter {
+                    occupiable(it) &&
+                        ClueSemantics.besideObjectOfType(it, clue.value3, ctx.size, ctx.regions, ctx.objects)
+                }
+                else -> ctx.objects.indices.filter { occupiable(it) && relationOk(clue, ctx, it) }
+            }
+            val rooms = spots.mapTo(HashSet()) { ctx.regions[it] }
+            return ctx.objects.indices.filterTo(HashSet()) { occupiable(it) && ctx.regions[it] in rooms }
         }
 
         override fun holdsTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
@@ -382,18 +408,21 @@ internal object TraitCluePredicates {
             val templates = when {
                 clue.other != 0 -> listOf(
                     R.string.murdoku_clue_re_on_person, R.string.murdoku_clue_re_near_person,
-                    R.string.murdoku_clue_re_corner_person, R.string.murdoku_clue_re_wall_person
+                    R.string.murdoku_clue_re_corner_person, R.string.murdoku_clue_re_wall_person,
+                    R.string.murdoku_clue_re_window_person, R.string.murdoku_clue_re_door_person
                 )
                 clue.other2 != 0 -> listOf(
                     R.string.murdoku_clue_re_on_attr, R.string.murdoku_clue_re_near_attr,
-                    R.string.murdoku_clue_re_corner_attr, R.string.murdoku_clue_re_wall_attr
+                    R.string.murdoku_clue_re_corner_attr, R.string.murdoku_clue_re_wall_attr,
+                    R.string.murdoku_clue_re_window_attr, R.string.murdoku_clue_re_door_attr
                 )
                 else -> listOf(
                     R.string.murdoku_clue_re_on, R.string.murdoku_clue_re_near,
-                    R.string.murdoku_clue_re_corner, R.string.murdoku_clue_re_wall
+                    R.string.murdoku_clue_re_corner, R.string.murdoku_clue_re_wall,
+                    R.string.murdoku_clue_re_window, R.string.murdoku_clue_re_door
                 )
             }
-            val template = templates[clue.value2.coerceIn(0, 3)]
+            val template = templates[clue.value2.coerceIn(0, 5)]
             return when {
                 clue.other != 0 -> ClueDisplay(template, listOf(s, 0, personLabel(clue.other, ctx.victimPerson), objectName))
                 clue.other2 != 0 -> ClueDisplay(
