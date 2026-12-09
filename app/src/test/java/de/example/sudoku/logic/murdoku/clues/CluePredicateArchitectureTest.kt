@@ -71,6 +71,14 @@ class CluePredicateArchitectureTest {
         MurdokuClueType.INSIDE_XOR -> MurdokuClue(1, type, other = 2)
         MurdokuClueType.NOT_ALONE -> MurdokuClue(1, type)
         MurdokuClueType.EVERY_AREA_COUNT -> MurdokuClue(0, type, value = 1)
+        MurdokuClueType.NOT_OF -> MurdokuClue(
+            1, type,
+            alternatives = listOf(MurdokuClue(1, MurdokuClueType.CORNER))
+        )
+        MurdokuClueType.AND_OF -> MurdokuClue(
+            1, type,
+            alternatives = listOf(MurdokuClue(1, MurdokuClueType.CORNER), MurdokuClue(1, MurdokuClueType.EDGE))
+        )
     }
 
     private val textCtx = object : ClueTextContext {

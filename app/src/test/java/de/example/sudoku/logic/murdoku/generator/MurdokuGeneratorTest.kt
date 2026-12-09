@@ -29,16 +29,23 @@ class MurdokuGeneratorTest {
     private fun assertUnique(level: GeneratedMurdokuLevel) {
         val size = level.size
         val regions = level.regions.toIntArray()
-        // wie im LevelValidator (Issue #28): Opfer auf victimCell fixieren
-        val givens = IntArray(size * size).also { it[level.victimCell] = level.victimPerson }
+        // Wie die Eindeutigkeits-Verifikation im Generator: bewegliches Opfer,
+        // Merkmale und Brett-Features muessen mitgegeben werden, sonst sind
+        // Trait-/Fenster-/Auen-Clues im Solver unbewertbar.
         val solver = MurdokuSolver(
             size = size,
             regions = regions,
             victimCell = level.victimCell,
-            givens = givens,
+            givens = IntArray(size * size),
             clues = level.clues,
             objects = level.objects.toIntArray(),
-            walkable = walkableCellsOf(level.objects).toSet()
+            walkable = walkableCellsOf(level.objects).toSet(),
+            victimPerson = level.victimPerson,
+            attributes = level.attributes.toIntArray(),
+            features = de.example.sudoku.model.MurdokuBoardFeatures(
+                windows = level.windows.toBooleanArray(),
+                outsideRegions = level.outsideRegions.toBooleanArray()
+            )
         )
         val solutions = solver.findSolutions(2)
         assertTrue("Solver abgebrochen", !solver.aborted)

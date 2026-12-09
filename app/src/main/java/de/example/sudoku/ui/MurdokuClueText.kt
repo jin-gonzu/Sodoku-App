@@ -50,7 +50,14 @@ private fun resolve(display: ClueDisplay): String {
     if (display.alternatives.isNotEmpty()) {
         val parts = ArrayList<String>(display.alternatives.size)
         for (alt in display.alternatives) parts.add(resolve(alt))
-        return parts.joinToString(" oder ")
+        val joiner =
+            if (display.alternativesJoinerRes != 0) stringResource(display.alternativesJoinerRes) else " oder "
+        val joined = parts.joinToString(joiner)
+        if (display.alternativesPrefixRes != 0) {
+            val leading = display.args.map { resolveArg(it) }
+            return stringResource(display.alternativesPrefixRes, *leading.plus(joined).toTypedArray())
+        }
+        return joined
     }
     val args = display.args.map { resolveArg(it) }
     return stringResource(display.templateRes, *args.toTypedArray())

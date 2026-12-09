@@ -234,7 +234,17 @@ enum class MurdokuClueType {
      * [MurdokuClue.value] Personen (Opfer eingerechnet). Brett-Clue, suspect = 0.
      * Hinten angefügt (Ordinal-Stabilität).
      */
-    EVERY_AREA_COUNT
+    EVERY_AREA_COUNT,
+    /**
+     * Referenz: not - generische Negation ueber JEDEN Clue. [MurdokuClue.alternatives]
+     * traegt genau den inneren Clue. Hinten angefuegt (Ordinal-Stabilitaet).
+     */
+    NOT_OF,
+    /**
+     * Referenz: and - Konjunktion: ALLE Clues in [MurdokuClue.alternatives] muessen
+     * erfuellt sein. Hinten angefuegt (Ordinal-Stabilitaet).
+     */
+    AND_OF
 }
 
 @Serializable
@@ -250,7 +260,7 @@ data class MurdokuClue(
     val value3: Int = 0,
     /** Typ-Liste (Referenz: nearObjectAny – neben einem der Typen, volle Menge). */
     val types: List<Int> = emptyList(),
-    /** Alternativen bei [MurdokuClueType.ANY_OF] (sonst leer). */
+    /** Alternativen: bei [MurdokuClueType.ANY_OF]/[MurdokuClueType.AND_OF] die Kinder, bei [MurdokuClueType.NOT_OF] der innere Clue (sonst leer). */
     val alternatives: List<MurdokuClue> = emptyList()
 ) {
     /**

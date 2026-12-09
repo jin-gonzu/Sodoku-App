@@ -381,6 +381,9 @@ internal object TraitCluePredicates {
             return ctx.objects.indices.filterTo(HashSet()) { occupiable(it) && ctx.regions[it] in rooms }
         }
 
+        override fun fixedCandidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int>? =
+            if (ctx.objectsPresent) candidateCells(clue, ctx) else null
+
         override fun holdsTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
             if (clue.value2 <= 1 && clue.value3 <= 0) return false
             return othersInRoom(clue, ctx, cell).any { p ->

@@ -94,7 +94,11 @@ internal class ClueDisplay(
     val templateRes: Int = 0,
     val args: List<Any> = emptyList(),
     val raw: String? = null,
-    val alternatives: List<ClueDisplay> = emptyList()
+    val alternatives: List<ClueDisplay> = emptyList(),
+    /** Verbinder der Alternativen (0 = Standard fuer ANY_OF). */
+    val alternativesJoinerRes: Int = 0,
+    /** Praefix-Template ueber dem Alternativen-Text (0 = keins; Referenz: clue.not). */
+    val alternativesPrefixRes: Int = 0
 )
 
 /**
@@ -117,6 +121,15 @@ internal interface CluePredicate {
      * filtern damit statisch, relationale bleiben so lange offen, bis die
      * Bezugsperson steht. Kann pro Typeffizient überschrieben werden.
      */
+    /**
+     * Referenz: Clue.candidateCells - strukturell berechenbare Kandidatenmenge,
+     * unabhaengig von der Belegung, oder null, wenn der Clue kein solches Pruning
+     * erlaubt (Referenz-Default bei relationalen/sozialen/Uniqueness-Clues).
+     * Absolute Clues (Referenz: UnaryClue) liefern immer eine Menge;
+     * Composite-Clues (not/and/or) rechnen rekursiv ueber ihre Kinder.
+     */
+    fun fixedCandidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int>? = null
+
     fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> {
         val out = HashSet<Int>()
         val trial = ctx.values.copyOf()
@@ -219,5 +232,7 @@ internal object CluePredicates {
         MurdokuClueType.UNIQUE_NEAR_DOOR -> BoardFeatureCluePredicates.UniqueNearDoor
         MurdokuClueType.NOT_ALONE -> SetCluePredicates.NotAlone
         MurdokuClueType.EVERY_AREA_COUNT -> BoardCluePredicates.EveryAreaCount
+        MurdokuClueType.NOT_OF -> SetCluePredicates.NotOf
+        MurdokuClueType.AND_OF -> SetCluePredicates.AndOf
     }
 }

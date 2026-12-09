@@ -44,7 +44,8 @@ internal object ClueFamilies {
     )
 
     val COMPLEX_TYPES: Set<MurdokuClueType> = setOf(
-        MurdokuClueType.COUNT_IN_AREA, MurdokuClueType.ANY_OF
+        MurdokuClueType.COUNT_IN_AREA, MurdokuClueType.ANY_OF,
+        MurdokuClueType.NOT_OF, MurdokuClueType.AND_OF
     )
 
     /** Clue-Typen, die eine Achse exakt festlegen (Zeile oder Spalte) – „Line-Clues“. */

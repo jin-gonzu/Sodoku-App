@@ -27,6 +27,10 @@ internal object AbsoluteCluePredicates {
             return violatedAt(clue, ctx, cell)
         }
 
+        /** Referenz: UnaryClue.definiteCells = candidateCells (statisch berechenbar). */
+        override fun fixedCandidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int>? =
+            candidateCells(clue, ctx)
+
         /** Semantik am konkreten (platzierten) Ort des Verdächtigen. */
         fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean
         fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean

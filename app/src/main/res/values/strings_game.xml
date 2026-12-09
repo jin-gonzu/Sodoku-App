@@ -305,6 +305,8 @@
     <string name="murdoku_alone_dir_suffix"></string>
     <string name="murdoku_alone_dir"> – eine davon %1$s</string>
     <!-- roomExists -->
+    <string name="murdoku_clue_not_of">%1$s: trifft NICHT zu: (%2$s)</string>
+    <string name="murdoku_clue_and_joiner">" und "</string>
     <string name="murdoku_clue_re_on">%1$s: In seinem Raum steht jemand auf einem Objekt: %3$s.</string>
     <string name="murdoku_clue_re_near">%1$s: In seinem Raum steht jemand direkt neben einem Objekt: %3$s.</string>
     <string name="murdoku_clue_re_corner">%1$s: In seinem Raum steht jemand in einer Ecke.</string>
