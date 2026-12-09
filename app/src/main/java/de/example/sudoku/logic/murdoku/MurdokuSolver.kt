@@ -19,7 +19,7 @@ internal class MurdokuSolver(
     val givens: IntArray,
     val clues: List<MurdokuClue>,
     objects: IntArray = IntArray(0),
-    walkable: Set<Int> = emptySet(),
+    val walkable: Set<Int> = emptySet(),
     /**
      * Bewegliches Opfer (Issue #57): victimPerson > 0 behandelt das Opfer wie eine
      * normale Person – opfer-relative Clues werden gegen die aktuelle Opferzelle
@@ -37,7 +37,10 @@ internal class MurdokuSolver(
     var nodeLimit: Long = 1_000_000L
     var aborted: Boolean = false
         private set
-    private var nodes = 0L
+
+    /** Suchknoten des letzten Laufs (Referenz SearchSolver.nodes, Diagnose). */
+    var nodes: Long = 0
+        private set
 
     private val objects: IntArray = if (objects.size == size * size) objects else IntArray(size * size)
     private val blocked: BooleanArray = BooleanArray(size * size) { i ->
@@ -106,6 +109,47 @@ internal class MurdokuSolver(
         val out = mutableListOf<IntArray>()
         backtrack(limit, out)
         return out
+    }
+
+    /** Referenz SearchSolver.isUnique: genau eine Lösung (bis Limit 2 gesucht). */
+    fun isUnique(): Boolean = findSolutions(2).size == 1 && !aborted
+
+    /** Referenz SearchSolver.countSolutions: Anzahl Lösungen bis [limit]. */
+    fun countSolutions(limit: Int = 2): Int = findSolutions(limit).size
+
+    /** Referenz SearchSolver.firstSolution: erste vollständige Lösung oder null. */
+    fun firstSolution(): IntArray? = findSolutions(1).firstOrNull()
+
+    /** Referenz SearchSolver.allSolutions: alle Lösungen bis [limit]. */
+    fun allSolutions(limit: Int = 100): List<IntArray> = findSolutions(limit)
+
+    /**
+     * Referenz SearchSolver.hasSolutionWith: Existiert mindestens eine vollständige
+     * Lösung, in der die gegebenen Personen fest auf ihren Zellen stehen? Personen
+     * werden wie Vorgaben gepinnt (Zeile/Spalte belegt); Konflikte oder Zellen
+     * außerhalb der Basisdomäne bedeuten sofort „keine Lösung“.
+     */
+    fun hasSolutionWith(forced: Map<Int, Int>): Boolean {
+        val probe = MurdokuSolver(
+            size, regions, victimCell, givens, clues, objects, walkable,
+            victimPerson, attributes, features
+        )
+        probe.nodeLimit = nodeLimit
+        for ((p, cell) in forced) {
+            if (p !in 1..size || cell !in values.indices) return false
+            if (cell !in probe.baseDomain[p]) return false
+            val occupant = probe.values[cell]
+            if (occupant != 0 && occupant != p) return false
+            if (probe.personCell[p] >= 0 && probe.personCell[p] != cell) return false
+            if (occupant == 0) {
+                if (probe.rowUsed[cell / size] || probe.colUsed[cell % size]) return false
+                probe.values[cell] = p
+                probe.personCell[p] = cell
+                probe.rowUsed[cell / size] = true
+                probe.colUsed[cell % size] = true
+            }
+        }
+        return probe.findSolutions(1).isNotEmpty()
     }
 
     private fun backtrack(limit: Int, out: MutableList<IntArray>) {
