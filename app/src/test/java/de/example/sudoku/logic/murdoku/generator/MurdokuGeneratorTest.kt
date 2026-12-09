@@ -190,7 +190,11 @@ class MurdokuGeneratorTest {
             size = level.size, regions = level.regions.toIntArray(), victimCell = -1,
             victimPerson = level.victimPerson, givens = IntArray(level.size * level.size),
             clues = level.clues, objects = level.objects.toIntArray(),
-            walkable = walkableCellsOf(level.objects).toSet(), stepLimit = 250
+            walkable = walkableCellsOf(level.objects).toSet(), stepLimit = 250,
+            features = de.example.sudoku.model.MurdokuBoardFeatures(
+                windows = level.windows.toBooleanArray(),
+                outsideRegions = level.outsideRegions.toBooleanArray()
+            )
         )
         assertEquals(HumanSolveResult.FULLY_SOLVABLE, outcome.result)
         assertTrue(
@@ -219,7 +223,11 @@ class MurdokuGeneratorTest {
                 size = level.size, regions = level.regions.toIntArray(), victimCell = -1,
                 victimPerson = level.victimPerson, givens = IntArray(level.size * level.size),
                 clues = level.clues, objects = level.objects.toIntArray(),
-                walkable = walkableCellsOf(level.objects).toSet(), stepLimit = 250
+                walkable = walkableCellsOf(level.objects).toSet(), stepLimit = 250,
+                features = de.example.sudoku.model.MurdokuBoardFeatures(
+                    windows = level.windows.toBooleanArray(),
+                    outsideRegions = level.outsideRegions.toBooleanArray()
+                )
             )
             val honest = MurdokuGenerator.honestTierOf(difficulty, outcome.metrics, level.clues)
             assertEquals(

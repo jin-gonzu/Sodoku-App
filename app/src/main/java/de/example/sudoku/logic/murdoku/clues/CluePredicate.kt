@@ -217,5 +217,7 @@ internal object CluePredicates {
         MurdokuClueType.NEAR_DOOR -> BoardFeatureCluePredicates.NearDoor
         MurdokuClueType.UNIQUE_NEAR_WINDOW -> BoardFeatureCluePredicates.UniqueNearWindow
         MurdokuClueType.UNIQUE_NEAR_DOOR -> BoardFeatureCluePredicates.UniqueNearDoor
+        MurdokuClueType.NOT_ALONE -> SetCluePredicates.NotAlone
+        MurdokuClueType.EVERY_AREA_COUNT -> BoardCluePredicates.EveryAreaCount
     }
 }

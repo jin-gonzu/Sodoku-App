@@ -27,7 +27,11 @@ class DifficultyCalibrationTest {
             clues = level.clues,
             objects = level.objects.toIntArray(),
             walkable = walkableCellsOf(level.objects).toSet(),
-            stepLimit = 250
+            stepLimit = 250,
+            features = de.example.sudoku.model.MurdokuBoardFeatures(
+                windows = level.windows.toBooleanArray(),
+                outsideRegions = level.outsideRegions.toBooleanArray()
+            )
         )
 
     @Test

@@ -223,7 +223,18 @@ enum class MurdokuClueType {
      * Referenz: uniqueNearDoor – der Verdächtige ist die EINZIGE Person neben
      * einer Tür. Hinten angefügt (Ordinal-Stabilität).
      */
-    UNIQUE_NEAR_DOOR
+    UNIQUE_NEAR_DOOR,
+    /**
+     * Referenz: notAlone – mindestens eine weitere Person (Opfer eingerechnet)
+     * teilt das Gebiet des Verdächtigen. Hinten angefügt (Ordinal-Stabilität).
+     */
+    NOT_ALONE,
+    /**
+     * Globaler Brett-Clue (Referenz: everyRoomCount): In JEDEM Gebiet stehen genau
+     * [MurdokuClue.value] Personen (Opfer eingerechnet). Brett-Clue, suspect = 0.
+     * Hinten angefügt (Ordinal-Stabilität).
+     */
+    EVERY_AREA_COUNT
 }
 
 @Serializable
@@ -248,5 +259,5 @@ data class MurdokuClue(
      * Brett-Clues; Solver, Validator und Deduction werten sie wie jeden Clue aus.
      */
     val isBoardClue: Boolean
-        get() = suspect == 0 && (type == MurdokuClueType.PERSONS_ON_OBJECT || type == MurdokuClueType.EMPTY_AREAS)
+        get() = suspect == 0 && (type == MurdokuClueType.PERSONS_ON_OBJECT || type == MurdokuClueType.EMPTY_AREAS || type == MurdokuClueType.EVERY_AREA_COUNT)
 }

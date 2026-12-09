@@ -2,6 +2,7 @@ package de.example.sudoku.logic.murdoku.clues
 
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
+import de.example.sudoku.logic.murdoku.clues.ClueSemantics.personsInRegion
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.personLabel
 
@@ -92,12 +93,32 @@ internal object AbsoluteCluePredicates {
     }
 
     object InArea : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.regions[cell] == clue.other
+        /**
+         * Occupancy (Referenz: InRoomClue.occupancy): [MurdokuClue.value2] = 0 allein /
+         * 1 nicht allein im Gebiet (Opfer zählt mit, Referenz allIds), -1 = ohne.
+         * Die Occupancy schränkt die Kandidaten nicht ein (Referenz: candidateCells
+         * bleiben die Gebiets-Zellen), sie wirkt nur in holds.
+         */
+        private fun occupancyOk(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
+            if (clue.value2 < 0) return true
+            val others = ClueSemantics.personsInRegion(ctx.values, ctx.regions, ctx.regions[cell])
+                .count { it != clue.suspect }
+            return if (clue.value2 == 0) others == 0 else others >= 1
+        }
+
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
+            ctx.regions[cell] == clue.other && occupancyOk(clue, ctx, cell)
+
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.regions[cell] != clue.other
-        override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
-            R.string.murdoku_clue_in_area,
-            listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.areaNameOf(clue.other))
-        )
+
+        override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
+            val args = listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.areaNameOf(clue.other))
+            return when (clue.value2) {
+                0 -> ClueDisplay(R.string.murdoku_clue_in_area_alone, args)
+                1 -> ClueDisplay(R.string.murdoku_clue_in_area_not_alone, args)
+                else -> ClueDisplay(R.string.murdoku_clue_in_area, args)
+            }
+        }
     }
 
     object NotInArea : AbsolutePredicate {

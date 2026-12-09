@@ -25,7 +25,13 @@ class MurdokuGeneratorQualityTest {
             givens = IntArray(level.size * level.size),
             clues = level.clues,
             objects = level.objects.toIntArray(),
-            walkable = walkableCellsOf(level.objects).toSet()
+            walkable = walkableCellsOf(level.objects).toSet(),
+            // Brett-Features des Levels mitgeben (Fenster/Außen) – sonst wären
+            // NEAR_WINDOW/INSIDE-Clues in der Neu-Lösung ueberall verletzt.
+            features = de.example.sudoku.model.MurdokuBoardFeatures(
+                windows = level.windows.toBooleanArray(),
+                outsideRegions = level.outsideRegions.toBooleanArray()
+            )
         ).result
 
     @Test

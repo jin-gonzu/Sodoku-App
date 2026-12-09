@@ -180,6 +180,13 @@
     <string name="murdoku_clue_first_col">%1$s steht in der ersten Spalte.</string>
     <string name="murdoku_clue_last_col">%1$s steht in der letzten Spalte.</string>
     <string name="murdoku_clue_in_area">%1$s steht in: %2$s.</string>
+    <string name="murdoku_clue_in_area_alone">%1$s steht allein in: %2$s.</string>
+    <string name="murdoku_clue_in_area_not_alone">%1$s steht nicht allein in: %2$s.</string>
+    <string name="murdoku_clue_not_alone">%1$s war nicht allein im Raum.</string>
+    <string name="murdoku_clue_every_area_count">In jedem Raum sind genau %1$d Personen.</string>
+    <string name="murdoku_clue_room_attr_some_min">%1$s: In seinem Raum gibt es mindestens %2$d weitere Personen mit %3$s.</string>
+    <string name="murdoku_clue_room_attr_some_exact">%1$s: In seinem Raum gibt es genau %2$d weitere Personen mit %3$s.</string>
+    <string name="murdoku_clue_room_attr_some_exact_g">%1$s: In seinem Raum ist genau %2$d Person: %3$s.</string>
     <string name="murdoku_clue_not_in_area">%1$s steht nicht in: %2$s.</string>
     <string name="murdoku_clue_alone_in_area">%1$s ist allein in ihrem/seinem Gebiet.</string>
     <string name="murdoku_clue_inside">%1$s ist drinnen.</string>

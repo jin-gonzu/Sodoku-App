@@ -93,9 +93,39 @@ internal object BoardCluePredicates {
         )
     }
 
+    /**
+     * EVERY_AREA_COUNT (Referenz: everyRoomCount): In JEDEM Gebiet stehen genau
+     * [MurdokuClue.value] Personen (Opfer eingerechnet, Referenz solution.entries).
+     */
+    object EveryAreaCount : CluePredicate {
+
+        private fun counts(ctx: EvalContext): Map<Int, Int> {
+            val out = HashMap<Int, Int>()
+            for (cell in ctx.values.indices) {
+                if (ctx.values[cell] != 0) out.merge(ctx.regions[cell], 1, Int::plus)
+            }
+            return out
+        }
+
+        override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean =
+            ctx.regions.distinct().all { (counts(ctx)[it] ?: 0) == clue.value }
+
+        /** Mengen-Clue: ein Gebiet über der Zahl kann nie mehr stimmen. */
+        override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean =
+            counts(ctx).any { it.value > clue.value }
+
+        /** Brett-Clue ohne Subjekt – pro Verdächtigem gibt es keine Kandidatenmenge. */
+        override fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> = emptySet()
+
+        override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
+            R.string.murdoku_clue_every_area_count, listOf(clue.value)
+        )
+    }
+
     /** Abkürzung für Board-Clue-Texte ohne Personennamen (Referenz: boardClues sind global). */
     internal fun isBoardClueType(type: MurdokuClueType): Boolean =
-        type == MurdokuClueType.PERSONS_ON_OBJECT || type == MurdokuClueType.EMPTY_AREAS
+        type == MurdokuClueType.PERSONS_ON_OBJECT || type == MurdokuClueType.EMPTY_AREAS ||
+            type == MurdokuClueType.EVERY_AREA_COUNT
 
     /** Für zukünftige Mengen-Clues: Personen einer Region (Kompatibilitäts-Helfer). */
     internal fun personsOf(ctx: EvalContext, region: Int): List<Int> =

@@ -42,6 +42,41 @@ internal object SetCluePredicates {
         )
     }
 
+    /**
+     * NOT_ALONE (Referenz: NotAloneClue) – mindestens eine weitere Person (Opfer
+     * eingerechnet, Referenz allIds) teilt das Gebiet des Verdächtigen.
+     */
+    object NotAlone : CluePredicate {
+        override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {
+            val cell = suspectCell(clue, ctx)
+            if (cell < 0) return false
+            return personsInRegion(ctx.values, ctx.regions, ctx.regions[cell]).any { it != clue.suspect }
+        }
+
+        override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean {
+            val cell = suspectCell(clue, ctx)
+            if (cell < 0) return false
+            // Definitiv verletzt, wenn alle Personen platziert sind und niemand
+            // sonst das Gebiet teilt.
+            val allPlaced = (1..ctx.size).all { p -> ctx.cellOf(p) >= 0 }
+            return allPlaced &&
+                personsInRegion(ctx.values, ctx.regions, ctx.regions[cell]).none { it != clue.suspect }
+        }
+
+        /**
+         * Keine Kandidaten-Einschränkung: notAlone hängt von OTHERS ab (Referenz:
+         * Clue-Basis liefert für Sozial-Clues null – „candidates depend on other
+         * people“). Eine Einschränkung auf bereits besetzte Gebiete wäre unsound,
+         * weil die Mitbewohner noch platziert werden müssen.
+         */
+        override fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> =
+            ClueSemantics.openCells(clue, ctx)
+
+        override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
+            R.string.murdoku_clue_not_alone, listOf(personLabel(clue.suspect, ctx.victimPerson))
+        )
+    }
+
     object CountInArea : CluePredicate {
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {
             val count = personsInRegion(ctx.values, ctx.regions, clue.other).size

@@ -134,9 +134,13 @@ internal object TraitCluePredicates {
         override fun holdsTrait(clue: MurdokuClue, ctx: EvalContext, cell: Int): Boolean {
             val excludeSelf = clue.other2 == 1
             val matching = countMatching(clue, ctx, cell, excludeSelf)
+            // 'some' mit Anzahl (Referenz: count, 0/1 = einfaches some):
+            // value2 = 1 -> mindestens count, value2 = 3 -> GENAU count.
+            val count = maxOf(1, clue.value3)
             return when (clue.value2) {
                 0 -> matching == 0
-                1 -> matching >= 1
+                1 -> matching >= count
+                3 -> matching == count
                 else -> {
                     val others = countOthers(clue, ctx, cell, excludeSelf)
                     others > 0 && matching == others
@@ -152,30 +156,34 @@ internal object TraitCluePredicates {
 
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
             val s = personLabel(clue.suspect, ctx.victimPerson)
+            val count = maxOf(1, clue.value3)
+            val counted = clue.value2 == 3 || (clue.value2 == 1 && clue.value3 >= 2)
             return if (clue.other == ATTR_GENDER) {
-                val phrase = when (clue.value2) {
+                // Gezählte Varianten mit Plural-Phrase (Referenz: whoOtherPl).
+                val phrase = if (counted && count >= 2) {
+                    ClueResArg(if (clue.value == GENDER_M) R.string.murdoku_gender_pl_m else R.string.murdoku_gender_pl_f)
+                } else when (clue.value2) {
                     0 -> ClueResArg(if (clue.value == GENDER_M) R.string.murdoku_gender_none_m else R.string.murdoku_gender_none_f)
-                    1 -> ClueResArg(if (clue.value == GENDER_M) R.string.murdoku_gender_acc_m else R.string.murdoku_gender_acc_f)
-                    else -> ClueResArg(if (clue.value == GENDER_M) R.string.murdoku_gender_pl_m else R.string.murdoku_gender_pl_f)
+                    else -> ClueResArg(if (clue.value == GENDER_M) R.string.murdoku_gender_acc_m else R.string.murdoku_gender_acc_f)
                 }
-                ClueDisplay(
-                    when (clue.value2) {
-                        0 -> R.string.murdoku_clue_room_attr_none_g
-                        1 -> R.string.murdoku_clue_room_attr_some_g
-                        else -> R.string.murdoku_clue_room_attr_all_g
-                    },
-                    listOf(s, phrase)
-                )
+                val template = when {
+                    clue.value2 == 0 -> R.string.murdoku_clue_room_attr_none_g
+                    clue.value2 == 3 -> R.string.murdoku_clue_room_attr_some_exact
+                    counted -> R.string.murdoku_clue_room_attr_some_min
+                    clue.value2 == 1 -> R.string.murdoku_clue_room_attr_some_g
+                    else -> R.string.murdoku_clue_room_attr_all_g
+                }
+                ClueDisplay(template, if (counted) listOf(s, count, phrase) else listOf(s, phrase))
             } else {
                 val attr = ClueResArg(MurdokuTraits.accusativePhraseRes(clue.other, clue.value))
-                ClueDisplay(
-                    when (clue.value2) {
-                        0 -> R.string.murdoku_clue_room_attr_none
-                        1 -> R.string.murdoku_clue_room_attr_some
-                        else -> R.string.murdoku_clue_room_attr_all
-                    },
-                    listOf(s, attr)
-                )
+                val template = when {
+                    clue.value2 == 0 -> R.string.murdoku_clue_room_attr_none
+                    clue.value2 == 3 -> R.string.murdoku_clue_room_attr_some_exact
+                    counted -> R.string.murdoku_clue_room_attr_some_min
+                    clue.value2 == 1 -> R.string.murdoku_clue_room_attr_some
+                    else -> R.string.murdoku_clue_room_attr_all
+                }
+                ClueDisplay(template, if (counted) listOf(s, count, attr) else listOf(s, attr))
             }
         }
     }

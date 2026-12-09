@@ -76,6 +76,14 @@ internal object MurdokuClueGen {
         if (c == 0) raw += MurdokuClue(suspect, MurdokuClueType.FIRST_COL)
         if (c == size - 1) raw += MurdokuClue(suspect, MurdokuClueType.LAST_COL)
         raw += MurdokuClue(suspect, MurdokuClueType.IN_AREA, other = myRegion)
+        // „(nicht) allein in Raum X“ als EIN Clue (Referenz: inRoom + occupancy)
+        val inRoomCount = countInRegion(solution, regions, size, myRegion)
+        raw += MurdokuClue(
+            suspect, MurdokuClueType.IN_AREA, other = myRegion,
+            value2 = if (inRoomCount == 1) 0 else 1
+        )
+        // „nicht allein im Raum“ (Referenz: notAlone) – ab 2 Personen im Gebiet (Opfer zählt)
+        if (inRoomCount > 1) raw += MurdokuClue(suspect, MurdokuClueType.NOT_ALONE)
         for (region in regions.distinct()) {
             if (region != myRegion) raw += MurdokuClue(suspect, MurdokuClueType.NOT_IN_AREA, other = region)
         }
@@ -470,7 +478,8 @@ internal object MurdokuClueGen {
      * uniqueNearWindow, nearDoor, inside, outside).
      */
     val EASY_ALLOWED_TYPES: Set<MurdokuClueType> =
-        (ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES - MurdokuClueType.NEXT_TO_SAME_OBJECT_AS) + setOf(
+        (ClueFamilies.ABSOLUTE_TYPES + ClueFamilies.RELATIONAL_SIMPLE_TYPES -
+            MurdokuClueType.NEXT_TO_SAME_OBJECT_AS - MurdokuClueType.NOT_ALONE) + setOf(
             MurdokuClueType.ON_OBJECT, MurdokuClueType.ALONE_ON_OBJECT,
             MurdokuClueType.NOT_ON_OBJECT,
             MurdokuClueType.NEXT_TO_OBJECT_TYPE,
