@@ -87,7 +87,8 @@ fun MurdokuContent(
     showErrors: Boolean,
     tool: MurdokuTool,
     onToolChange: (MurdokuTool) -> Unit,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onNextLevel: () -> Unit = {}
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
     val clueCheck by vm.clueCheck.collectAsStateWithLifecycle()
@@ -554,9 +555,22 @@ fun MurdokuContent(
                 block()
             }
             // Gewinn-Dialog (Referenz ResultDialog): Mörder mit Name/Raum, Tippzahl/Solo
+            // Urteil weglegen/zurückholen: Dialog kann geschlossen und später wieder geöffnet werden
             var winShownFor by remember { mutableStateOf(-1) }
+            var winDialogVisible by remember { mutableStateOf(false) }
             LaunchedEffect(s.finished) { if (!s.finished) winShownFor = -1 }
-            if (s.finished && winShownFor != s.levelTitle.hashCode() * 31 + s.size) {
+            // Dialog öffnen, wenn das Spiel fertiggestellt ist und noch nicht für dieses Level angezeigt wurde
+            LaunchedEffect(s.finished, s.levelTitle, s.size) {
+                if (s.finished) {
+                    val key = s.levelTitle.hashCode() * 31 + s.size
+                    if (winShownFor != key) {
+                        winDialogVisible = true
+                    }
+                } else {
+                    winDialogVisible = false
+                }
+            }
+            if (winDialogVisible) {
                 val key = s.levelTitle.hashCode() * 31 + s.size
                 val win = MurdokuRules.winSummary(
                     s.values.toIntArray(), s.size, s.regions.toIntArray(),
@@ -564,7 +578,7 @@ fun MurdokuContent(
                 )
                 if (win != null) {
                     AlertDialog(
-                        onDismissRequest = { },
+                        onDismissRequest = { winDialogVisible = false },
                         title = { Text(stringResource(R.string.murdoku_win_title), fontWeight = FontWeight.Bold) },
                         text = {
                             Column {
@@ -588,8 +602,19 @@ fun MurdokuContent(
                             }
                         },
                         confirmButton = {
-                            Button(onClick = { winShownFor = key }) {
-                                Text(stringResource(android.R.string.ok))
+                            // "Urteil weglegen" = Dialog schließen (kann später wieder geöffnet werden)
+                            TextButton(onClick = { winDialogVisible = false }) {
+                                Text(stringResource(R.string.murdoku_win_close))
+                            }
+                        },
+                        dismissButton = {
+                            // "Nächstes Level"-Navigation
+                            Button(onClick = {
+                                winShownFor = key
+                                winDialogVisible = false
+                                onNextLevel()
+                            }) {
+                                Text(stringResource(R.string.murdoku_win_next_level))
                             }
                         },
                         containerColor = Color(0xFFFBFAF4),

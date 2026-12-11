@@ -66,3 +66,23 @@ object MurdokuLevelCatalog {
     fun availableDifficulties(entries: List<Entry>): List<String> =
         BundledMurdokuLevel.DIFFICULTY_ORDER.filter { d -> entries.any { it.level.difficulty == d } }
 }
+
+/** Erstellt einen Filter aus persistierten Werten (für DataStore, WP34). */
+fun murdokuFilterFromMap(map: Map<String, String?>): MurdokuLevelCatalog.Filter {
+    return MurdokuLevelCatalog.Filter(
+        difficulty = map["difficulty"],
+        size = map["size"]?.toIntOrNull(),
+        status = map["status"]?.let { s ->
+            try { MurdokuLevelCatalog.Status.valueOf(s) } catch (e: IllegalArgumentException) { MurdokuLevelCatalog.Status.ALL }
+        } ?: MurdokuLevelCatalog.Status.ALL
+    )
+}
+
+/** Konvertiert Filter zu Map für DataStore (WP34). */
+fun MurdokuLevelCatalog.Filter.toMap(): Map<String, String?> {
+    return mapOf(
+        "difficulty" to this.difficulty,
+        "size" to this.size?.toString(),
+        "status" to this.status.name
+    )
+}

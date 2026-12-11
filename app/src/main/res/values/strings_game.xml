@@ -151,6 +151,8 @@
     <string name="murdoku_win_title">Fall gelöst!</string>
     <string name="murdoku_win_text">Alle Personen sind platziert.</string>
     <string name="murdoku_win_culprit">Der Täter ist %1$s (%2$s) – allein mit dem Opfer in: %3$s.</string>
+    <string name="murdoku_win_close">OK</string>
+    <string name="murdoku_win_next_level">Nächstes Level</string>
     <string name="murdoku_suspects_title">Verdächtige</string>
     <string name="murdoku_victim_card">Opfer: %1$s (%2$s)</string>
     <string name="murdoku_status_placed">platziert</string>

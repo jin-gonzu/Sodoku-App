@@ -46,7 +46,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
+import de.example.sudoku.data.GameRepository
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
+import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
+import de.example.sudoku.logic.murdoku.murdokuFilterFromMap
 import de.example.sudoku.logic.murdoku.MurdokuLevelJson
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
 import de.example.sudoku.model.GameMode
@@ -77,6 +80,7 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     // App-Start nicht blockiert; bis dahin zeigen die Murdoku-Screens eine Ladeanzeige.
     var murdokuLevels by remember { mutableStateOf<List<BundledMurdokuLevel>>(emptyList()) }
     var murdokuLevelsVersion by rememberSaveable { mutableStateOf(0) }
+    var murdokuFilter by remember { mutableStateOf(MurdokuLevelCatalog.Filter()) }
     LaunchedEffect(context, murdokuLevelsVersion) {
         murdokuLevels = withContext(Dispatchers.Default) {
             // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher).
@@ -99,6 +103,19 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var winDismissed by rememberSaveable { mutableStateOf(false) }
     /** Anstehender Modus-Wechsel mit Bestätigungsfrage (Issue #37), null = kein Dialog. */
     var pendingModeSwitch by rememberSaveable { mutableStateOf<String?>(null) }
+
+    /** Finde das nächste Level nach dem aktuellen Level in der gefilterten Liste. */
+    fun findNextLevel(currentLevelId: String): BundledMurdokuLevel? {
+        if (murdokuLevels.isEmpty()) return null
+        val currentSolved = murdokuVm.solvedLevels.value
+        val currentBestHints = murdokuVm.bestHints.value
+        val entries = MurdokuLevelCatalog.buildEntries(murdokuLevels, currentSolved, currentBestHints)
+        val filtered = MurdokuLevelCatalog.filterEntries(entries, murdokuFilter)
+        val currentIndex = filtered.indexOfFirst { it.levelId == currentLevelId }
+        return if (currentIndex >= 0 && currentIndex < filtered.size - 1) {
+            filtered[currentIndex + 1].level
+        } else null
+    }
 
     /** Sudoku-Modus starten; gilt der laufende Stand als angefangen, vorher fragen (Issue #37). */
     fun switchSudokuMode(target: GameMode) {
@@ -224,12 +241,37 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     if (murdokuLevels.isEmpty()) {
                         MurdokuLevelsLoading()
                     } else {
-                        val solved by murdokuVm.solvedLevels.collectAsStateWithLifecycle()
-                        val bestHints by murdokuVm.bestHints.collectAsStateWithLifecycle()
+                        val currentSolved by murdokuVm.solvedLevels.collectAsStateWithLifecycle()
+                        val currentBestHints by murdokuVm.bestHints.collectAsStateWithLifecycle()
+                        // Lade persistierten Filter (WP34)
+                        var initialFilter by remember { mutableStateOf(MurdokuLevelCatalog.Filter()) }
+                        // Lade persistierten Filter (WP34)
+                        val repository = remember { GameRepository.from(context) }
+                        LaunchedEffect(Unit) {
+                            val savedFilter = withContext(Dispatchers.IO) {
+                                runCatching { repository.loadMurdokuFilter() }.getOrNull()
+                            }
+                            savedFilter?.let { map ->
+                                initialFilter = murdokuFilterFromMap(map)
+                                murdokuFilter = initialFilter
+                            }
+                        }
+                        // Speichere Filter-Änderungen
+                        LaunchedEffect(murdokuFilter) {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    repository.saveMurdokuFilter(
+                                        murdokuFilter.difficulty,
+                                        murdokuFilter.size,
+                                        murdokuFilter.status.name
+                                    )
+                                }
+                            }
+                        }
                         MurdokuLevelsPage(
                             levels = murdokuLevels,
-                            solved = solved,
-                            bestHints = bestHints,
+                            solved = currentSolved,
+                            bestHints = currentBestHints,
                             onLevelClick = { level -> startMurdokuLevel(level) },
                             onGenerateClick = {
                                 gameKind = GameKind.MURDOKU
@@ -242,7 +284,9 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                                 }
                             },
                             onExportLevel = { level -> shareLevelJson(context, level) },
-                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
+                            onFilterChange = { newFilter -> murdokuFilter = newFilter },
+                            initialFilter = initialFilter
                         )
                     }
                 }
@@ -271,7 +315,17 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             showErrors = settings.showErrors,
                             tool = murdokuTool,
                             onToolChange = { murdokuTool = it },
-                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
+                            onNextLevel = {
+                                val currentLevelId = murdokuState.levelId
+                                val nextLevel = findNextLevel(currentLevelId)
+                                if (nextLevel != null) {
+                                    startMurdokuLevel(nextLevel)
+                                } else {
+                                    // Kein nächstes Level: zurück zur Level-Liste
+                                    currentScreen = AppScreen.MURDOKU_LEVELS_LIST
+                                }
+                            }
                         )
                     } else {
                         GameContent(

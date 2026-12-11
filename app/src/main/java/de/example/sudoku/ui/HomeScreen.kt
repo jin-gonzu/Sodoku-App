@@ -1,12 +1,20 @@
 package de.example.sudoku.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,14 +31,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -131,11 +144,17 @@ fun MurdokuLevelsPage(
     onGenerateClick: () -> Unit,
     onDeleteLevel: (BundledMurdokuLevel) -> Unit,
     onExportLevel: (BundledMurdokuLevel) -> Unit = {},
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onFilterChange: (MurdokuLevelCatalog.Filter) -> Unit = {},
+    initialFilter: MurdokuLevelCatalog.Filter = MurdokuLevelCatalog.Filter()
 ) {
     val colors = LocalSudokuColors.current
     var pendingDelete by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
-    var filter by remember { mutableStateOf(MurdokuLevelCatalog.Filter()) }
+    var filter by remember { mutableStateOf(initialFilter) }
+    // Synchronisiere Filter-Änderungen mit dem Eltern-Component
+    LaunchedEffect(filter) {
+        onFilterChange(filter)
+    }
     val entries = remember(levels, solved, bestHints) {
         MurdokuLevelCatalog.buildEntries(levels, solved, bestHints)
     }
@@ -248,6 +267,10 @@ private fun MurdokuLevelCard(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // BoardPreview (WP34)
+            BoardPreview(level, Modifier.size(48.dp))
+            Spacer(Modifier.width(12.dp))
+            
             Column(Modifier.weight(1f)) {
                 Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
                 Text(
@@ -318,4 +341,64 @@ private fun difficultyLabelRes(difficulty: String): Int = when (difficulty) {
 @Composable
 private fun DifficultyChip(label: String, selected: Boolean, onClick: () -> Unit) {
     FilterChip(selected = selected, onClick = onClick, label = { Text(label, fontSize = 13.sp) })
+}
+
+/**
+ * Miniatur-Brettvorschau für Level-Karten (WP34: BoardPreview).
+ * Zeigt die Regions (Gebiete) als farbige Zellen an.
+ */
+@Composable
+private fun BoardPreview(level: BundledMurdokuLevel, modifier: Modifier = Modifier) {
+    val boardSize = level.size
+    if (boardSize <= 0) return
+    
+    // Generiere Farben für Regionen (max 20 verschiedene Farben)
+    val regionColors = remember {
+        listOf(
+            Color(0xFFFFCDD2), Color(0xFFE1BEE7), Color(0xFFCE93D8), Color(0xFFBA68C8),
+            Color(0xFF9575CD), Color(0xFF7E57C2), Color(0xFF673AB7), Color(0xFF5E35B1),
+            Color(0xFF4527A0), Color(0xFF311B92), Color(0xFF7986CB), Color(0xFF5C6BC0),
+            Color(0xFF3F51B5), Color(0xFF3949AB), Color(0xFF303F9F), Color(0xFF283593),
+            Color(0xFF1A237E), Color(0xFF9FA8DA), Color(0xFF7986CB), Color(0xFF5C6BC0)
+        )
+    }
+    
+    // Skalierungsfaktor für die Miniatur
+    val cellSize = 12.dp
+    val previewSize = cellSize * boardSize
+    
+    Canvas(modifier = modifier
+        .size(previewSize)
+        .background(Color.LightGray)) {
+        val cellPx = size.width / boardSize.toFloat()
+        
+        // Zeichne Regions
+        for (row in 0 until boardSize) {
+            for (col in 0 until boardSize) {
+                val index = row * boardSize + col
+                val region = level.regions.getOrElse(index) { 0 }
+                val color = regionColors.getOrElse(region % regionColors.size) { Color.Gray }
+                
+                drawRect(
+                    color = color,
+                    topLeft = Offset(col * cellPx, row * cellPx),
+                    size = Size(cellPx, cellPx)
+                )
+            }
+        }
+        
+        // Zeichne Grid-Linien
+        drawLine(
+            color = Color.Black,
+            start = Offset(0f, 0f),
+            end = Offset(boardSize * cellPx, 0f),
+            strokeWidth = 1.dp.toPx()
+        )
+        drawLine(
+            color = Color.Black,
+            start = Offset(0f, 0f),
+            end = Offset(0f, boardSize * cellPx),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
 }

@@ -151,6 +151,28 @@ class GameRepository(private val store: DataStore<Preferences>) {
         store.edit { it[KEY_LAST_KIND] = kind }
     }
 
+    /** Persistierter Filter für die Murdoku-Level-Liste (WP34). */
+    suspend fun loadMurdokuFilter(): Map<String, String?> {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return mapOf(
+            "difficulty" to prefs[KEY_MURDOKU_FILTER_DIFFICULTY],
+            "size" to prefs[KEY_MURDOKU_FILTER_SIZE],
+            "status" to prefs[KEY_MURDOKU_FILTER_STATUS]
+        )
+    }
+
+    suspend fun saveMurdokuFilter(difficulty: String?, size: Int?, status: String?) {
+        store.edit { prefs ->
+            prefs[KEY_MURDOKU_FILTER_DIFFICULTY] = difficulty ?: ""
+            prefs[KEY_MURDOKU_FILTER_SIZE] = size?.toString() ?: ""
+            prefs[KEY_MURDOKU_FILTER_STATUS] = status ?: ""
+        }
+    }
+
     suspend fun saveStats(stats: Stats) {
         store.edit { it[KEY_STATS] = json.encodeToString(stats) }
     }
@@ -198,6 +220,10 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private fun murdokuGameKey(levelId: String) =
             stringPreferencesKey("murdoku_game_" + levelId.replace(Regex("[^A-Za-z0-9_-]"), "_"))
         private val KEY_LAST_KIND = stringPreferencesKey("last_game_kind")
+        // Persistierte Filter für Murdoku-Level-Liste (WP34)
+        private val KEY_MURDOKU_FILTER_DIFFICULTY = stringPreferencesKey("murdoku_filter_difficulty")
+        private val KEY_MURDOKU_FILTER_SIZE = stringPreferencesKey("murdoku_filter_size")
+        private val KEY_MURDOKU_FILTER_STATUS = stringPreferencesKey("murdoku_filter_status")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }

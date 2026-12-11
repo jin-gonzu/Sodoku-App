@@ -32,15 +32,16 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   (fam.*) und Widerspruchskette (A3).
 - **A2 Ermittlungshilfe beim Auswählen (WP26)**
   Referenz: `GameScreen.showHint` → Board-Highlight (Zielzellen schwarz über blauer
-  Auswahl), Hint bleibt sichtbar, bis er „erledigt“ ist (Platzierung geändert, Zielzellen
+  Auswahl), Hint bleibt sichtbar, bis er "erledigt" ist (Platzierung geändert, Zielzellen
   gekreuzt, Notizen entfernt); Hint-Typen place/exclude/unmark/uncross/unplace mit je
-  eigenem Warum-Text; „Gerade kein Tipp verfügbar“-Meldung; Hinweis-Familien-Badges.
+  eigenem Warum-Text; "Gerade kein Tipp verfügbar"-Meldung; Hinweis-Familien-Badges.
   Umsetzung: `MurdokuHintActions` (ae20867) in `MurdokuViewModel`/`MurdokuScreen`/
   `MurdokuBoard` verdrahten; Hint-Zähler wie Referenz (jede Anfrage mit Ergebnis zählt,
   Solo-Ehre bei 0). Dateien: `logic/murdoku/MurdokuHintActions.kt`, `MurdokuViewModel.kt`,
   `ui/MurdokuScreen.kt`, `ui/MurdokuBoard.kt`.
   Abnahme: ViewModel-Tests (Aktion erledigt → Hint verschwindet; ready-Filter; lastBy/seq),
   Hint-Zähler-Test (keine Doppelzählung desselben Schritts).
+  > Empfohlenes Modell: GLM 5.3 Niedrig – Feature-Arbeit über 4 Dateien (ViewModel + Screen + Board + Logic) mit Tests, aber klare Referenz-Implementierung. GLM 5.3 Flash reicht nicht wegen der Anzahl betroffener Dateien und der Notwendigkeit, Logik mit UI zu verknüpfen.
 - **A2 Ermittlungshilfe beim Auswählen — ERLEDIGT (WP26)**
   `InvestigationHelp` (rein, getestet): FULL = Schnittmenge der strukturellen
   Kandidatenmengen (`fixedCandidateCells`, Referenz highlight), REDUCED = helpMarks
@@ -52,6 +53,7 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 - **A3 Widerspruchskette im Hinweis (optional, WP27)**
   Referenz: lesbare „wenn X hier → … → unmöglich“-Kette als mehrzeilige Erklärung.
   Umsetzung: aus `CaseSplit`/Trial-Daten der Engine eine Kette rendern. Nur wenn A1 sitzt.
+  > Empfohlenes Modell: GLM 5.3 Niedrig – Klar umrissene Aufgabe (String-Generierung aus bestehenden Engine-Daten), wenige Dateien betroffen (logic + UI-Rendering).
 
 ### Gruppe B – Spielablauf
 
@@ -76,9 +78,10 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Gewinn-Dialog wie Referenz ResultDialog: Mörder mit Name/Buchstabe und Opfer-Raum,
   Tippzahl + Solo-Ehre bei 0 Hinweisen (`MurdokuRules.winSummary`, getestet in
   MurdokuWinSummaryTest; `murdoku_win_title` wird jetzt genutzt). Niederlage-Pfad
-  existiert bereits als „Hinweise prüfen“-Dialog mit Verursacher-Liste.
-  Offen: „Nächstes Level“-Navigation im Gewinn-Dialog (kommt mit C2/WP34),
+  existiert bereits als "Hinweise prüfen"-Dialog mit Verursacher-Liste.
+  Offen: "Nächstes Level"-Navigation im Gewinn-Dialog (kommt mit C2/WP34),
   Urteil weglegen/zurückholen.
+  > Empfohlenes Modell: GLM 5.3 Flash – Zwei kleine, unabhängige UI-Erweiterungen (Navigation + Dialog-Funktionen). Jeder Unterpunkt ist klar umrissen und kann separat umgesetzt werden.
 - **B5 Fehleranzeige bei Asset-Leveln — ERLEDIGT (WP32)**
   `MurdokuState.hasSolution` (volle Lösung vorhanden) guardet `isSolutionMismatch` in
   ViewModel.placeAt und Board-Rendering; Asset-Level mit Null-Lösung werden nie gegen
@@ -100,33 +103,42 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   „Eigen“-Badge; eigene Level löschbar/exportierbar. Test: MurdokuLevelCatalogTest.
   Offen: Brett-Miniaturvorschau (BoardPreview), persistierte Filter, „Nächstes Level“
   im Gewinn-Dialog (braucht Nachbarschaft in der gefilterten Liste).
+  > Empfohlenes Modell: GLM 5.3 Niedrig – Drei Unterpunkte: BoardPreview (neue UI-Komponente mit Rendering-Logik) ist der komplexeste Teil. persistierte Filter (DataStore) und Nächstes Level (Listennachbarschaft) sind klar umrissen. GLM 5.3 Flash reicht nicht für die BoardPreview-Implementierung.
 
 ### Gruppe D – Große Features (eigene Arbeitspakete)
 
-- **D1 Tutorial (WP35)** – Zwei Phasen (Demo-Level 4×4 + „Tutorial Wohnung“ 6×6),
+- **D1 Tutorial (WP35)** – Zwei Phasen (Demo-Level 4×4 + "Tutorial Wohnung" 6×6),
   Coach-Karte mit Spotlight/Dimming, Schritt-Zähler, Skip, gezielte Fehlermeldungen,
   eigener Save-Slot. Lokal existiert nur der statische Hilfe-Dialog.
+  > Empfohlenes Modell: Mistral Large 4 Hoch – Sehr komplexes Feature mit neuen UI-Komponenten (Coach-Karte, Spotlight), Spiel-Logik (Schritt-Zähler, Skip), gezielten Fehlermeldungen und eigenem Persistenz-Slot. Hohe Fehlschlagskosten bei falscher Architektur.
 - **D2 Level-Editor (WP36)** – Räume/Boden/Objekte/Global-Ebenen, Wände/Fenster/Türen
   kantenweise (Engine kann beides bereits: `MurdokuBoardFeatures`), Objekte begehbar/
   blockiert pro Level, Verdächtigen-Editor mit Merkmalen, Clue-Builder,
-  „Prüfen“ mit Eindeutigkeitssuche (Knoten-Budget, pure vs. contradiction,
+  "Prüfen" mit Eindeutigkeitssuche (Knoten-Budget, pure vs. contradiction,
   Startabdeckung — Diagnose-API aus WP15/16 vorhanden), Export/Import eigener Level.
+  > Empfohlenes Modell: Mistral Large 4 Hoch – Extrem komplexes Feature mit neuer Architektur (kantenweise Bearbeitung), vielen UI-Komponenten (Editor für Räume, Objekte, Verdächtige, Clues), Logik (Eindeutigkeitsprüfung) und Datei-I/O (Export/Import). Höchste Fehlschlagskosten.
 - **D3 Englische Lokalisierung (WP37)** – `values-en/`, Sprachumschalter, generierte
   Clue-Texte zweisprachig; Referenz rendert Clues aus sprachneutralen Erklärungen.
+  > Empfohlenes Modell: GLM 5.3 Hoch – Feature-Arbeit über viele Dateien (alle String-Ressourcen duplizieren, Sprachumschalter UI, Clue-Generierung anpassen). Klar strukturiert, aber hoher Umfang.
 
 ### Gruppe E – Bewusste Reste (dokumentiert, kein Termin)
 
 - **E1** Solver ohne Bitset-Optimierung (Referenz `SearchSolver` bitset-propagiert) —
   funktional parität, nur Performance.
+  > Empfohlenes Modell: GLM 5.3 Hoch – Komplexe Algorithmen-Optimierung (Bitset-Propagation) erfordert tiefes Verständnis der Solver-Engine. Performance-kritischer Code.
 - **E2** Quadratische Bretter, keine Void-Zellen, keine rechteckigen Layouts
   (`width × height` in der Referenz).
+  > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Unterstützung für rechteckige Layouts, Void-Zellen) betrifft viele Teile des Board-Modells und Rendering.
 - **E3** Kein Ground+Top-Layer: Teppich unter einem Objekt geht im Zellenmodell verloren
   (Referenz: `Tile {ground, top}`, Begehbarkeit vom obersten Objekt).
+  > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Ground+Top-Layer) erfordert Refactoring des Board-/Tile-Modells und Begehbarkeitslogik.
 - **E4** Referenz-Extras ohne lokales Pendant: Ctrl+B-Konsolen-Deduktions-Dump
   (lokal: Dev-Render-Screens), Deep-Links/URL-Hash-Navigation (Web-Konzept),
   Geheim-Autor-Toggle, n/p-Tastaturnavigation (Desktop).
+  > Empfohlenes Modell: GLM 5.3 Niedrig – Verschiedene kleine, unabhängige Features. Jedes kann separat umgesetzt werden mit klarer Referenz-Implementierung.
 - **E5** Level-Kanon bleibt murdoku.com-Originalformat (73/75 Level, keine gemeinsamen
   IDs mit den 148 Referenz-Leveln) — bewusst, da 1:1-Optik und player hints gewollt sind.
+  > Empfohlenes Modell: Nicht nötig – Dokumentierter, bewusster Design-Entscheid. Kein Arbeitsaufwand geplant.
 
 ## Vorgeschlagene Reihenfolge
 
