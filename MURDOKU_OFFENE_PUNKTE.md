@@ -64,12 +64,11 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   (Drag-Detektion), `ui/SudokuApp.kt` (VibrationPermission-frei, `HapticFeedback`).
   Abnahme: ViewModel-Tests (Tap wählt nur, Halten platziert, Drag toggelt Notizen mehrerer
   Zellen); bestehende Tests auf alte Tap-Semantik anpassen.
-- **B2 Automatische Opfer-Platzierung (WP29)**
-  Referenz `autoPlaceVictim`: Opfer wird automatisch gesetzt, sobald nur noch ein
-  betretbares Feld frei ist; Opfer-Karte zeigt Aussage „war allein mit dem Mörder“.
-  Lokal: Spieler platziert das Opfer bei Asset-Leveln selbst.
-  Umsetzung: `MurdokuRules`/`MurdokuViewModel` nach jeder Platzierung prüfen; Opfer-Karten-Text.
-  Abnahme: Regel-Test (letzte freie Zelle → Opfer automatisch platziert, Spiel beendet).
+- **B2 Automatische Opfer-Platzierung — ERLEDIGT (WP29)**
+  `MurdokuRules.autoVictimCell` (Referenz autoPlaceVictim): genau eine begehbare, freie,
+  nicht gekreuzte Zelle übrig → Opfer landet dort; nach Platzieren und Kreuzen im
+  ViewModel verdrahtet (mit derselben Undo-Stufe). Tests: MurdokuAutoVictimTest.
+  Offen: Opfer-Karten-Aussage „war allein mit dem Mörder“ (Text-Cosmetik, siehe B4).
 - **B3 Unbegrenztes + persistiertes Undo, Reset-Haltetaste (WP30)**
   Referenz: Undo unbegrenzt, komplette Undo-Historie wird pro Level persistiert;
   Reset als Halte-Button (700 ms Fortschrittsring), löscht auch Tippzähler.

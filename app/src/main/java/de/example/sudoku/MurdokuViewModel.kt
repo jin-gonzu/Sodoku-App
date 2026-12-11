@@ -297,10 +297,22 @@ class MurdokuViewModel(
         // verschwinden beim Kreuzen).
         val notes = if (wasCrossed) s.notes
             else s.notes.toMutableList().also { it[i] = 0 }
+        var finalValues = s.values
+        var finalVictimCell = s.victimCell
+        if (!wasCrossed) {
+            // Referenz: Kreuzen kann die letzte freie Zelle fuer das Opfer freigeben
+            val auto = MurdokuRules.autoVictimCell(s.values, marks, s.size, s.walkable.toSet(), s.victimPerson)
+            if (auto >= 0) {
+                finalValues = s.values.toMutableList().also { it[auto] = s.victimPerson }
+                finalVictimCell = auto
+            }
+        }
         _state.value = s.copy(
+            values = finalValues,
             marks = marks,
             notes = notes,
             selectedCell = i,
+            victimCell = finalVictimCell,
             undoDepth = undoStack.size,
             message = if (wasCrossed) MurdokuMessage.Uncrossed else MurdokuMessage.Crossed
         ).withHintSettled()
@@ -359,12 +371,23 @@ class MurdokuViewModel(
             MurdokuRules.removeNotesForPerson(s.notes, person, s.cellCount),
             i, s.size, s.cellCount
         )
+        // Referenz autoPlaceVictim: genau eine freie begehbare Zelle übrig ->
+        // Opfer automatisch dort platzieren (mit derselben Undo-Stufe).
+        var finalValues = newValues
+        var finalVictimCell = if (person == s.victimPerson) i else s.victimCell
+        if (person != s.victimPerson) {
+            val auto = MurdokuRules.autoVictimCell(newValues, s.marks, s.size, s.walkable.toSet(), s.victimPerson)
+            if (auto >= 0) {
+                finalValues = newValues.toMutableList().also { it[auto] = s.victimPerson }
+                finalVictimCell = auto
+            }
+        }
         val placed = s.copy(
-            values = newValues,
+            values = finalValues,
             notes = newNotes,
             selectedCell = i,
             // Platzieren der Opfer-Person = Positionieren des Opfers
-            victimCell = if (person == s.victimPerson) i else s.victimCell,
+            victimCell = finalVictimCell,
             undoDepth = undoStack.size,
             activeHint = null
         )

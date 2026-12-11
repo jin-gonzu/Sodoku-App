@@ -75,6 +75,31 @@ internal object MurdokuRules {
     }
 
     /** Manuelles zellbasiertes ✕ auf [cell]? */
+    /**
+     * Referenz autoPlaceVictim (useGameSession.ts): Ist das Opfer noch nicht
+     * platziert und genau EINE begehbare Zelle frei (nicht besetzt, nicht
+     * gekreuzt), wird das Opfer dort automatisch gesetzt. Ergebnis: die Zelle
+     * oder -1.
+     */
+    fun autoVictimCell(
+        values: List<Int>,
+        marks: List<Int>,
+        size: Int,
+        walkable: Set<Int>,
+        victimPerson: Int
+    ): Int {
+        if (victimPerson !in 1..size) return -1
+        if (values.indexOf(victimPerson) >= 0) return -1 // schon platziert
+        val occupied = values.indices.filter { values[it] != 0 }.toSet()
+        var free = -1
+        for (c in walkable) {
+            if (c in occupied || isCrossedCell(marks, c, size)) continue
+            if (free != -1) return -1 // mehr als eine frei -> noch nicht setzen
+            free = c
+        }
+        return free
+    }
+
     fun isCrossedCell(marks: List<Int>, cell: Int, size: Int): Boolean =
         marks.getOrElse(cell) { 0 } == crossMask(size)
 
