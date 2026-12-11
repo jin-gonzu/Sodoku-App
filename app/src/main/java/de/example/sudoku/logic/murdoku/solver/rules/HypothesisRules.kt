@@ -200,11 +200,12 @@ internal class CaseSplitRule(
                 val (propagated, dead) = propagateBounded(placeOnClone(state, p, cell), maxSteps)
                 if (dead) {
                     if (!convergentOnly) {
-                        // tight: der tote Zweig schließt den Kandidaten aus.
+                        // tight: der tote Zweig schließt den Kandidaten aus –
+                        // als lesbare Widerspruchs-Kette aus den Trial-Daten.
                         return eliminationStep(
                             state, id, difficultyWeight, p, listOf(cell),
                             emptyList(),
-                            "Stünde Person $p auf Zelle $cell, bliebe jemandem kein Platz – die Zelle ist unmöglich.",
+                            CaseSplitChain.tight(state, p, cell, propagated),
                             stepIndex
                         )
                     }
@@ -255,8 +256,13 @@ internal class CaseSplitRule(
             val step = eliminationStep(
                 state, id, difficultyWeight, other, target,
                 emptyList(),
-                "Egal wo Person $p steht – Zelle${if (target.size > 1) "n" else ""} " +
-                    "${target.joinToString(", ")} bleibt für Person $other blockiert.",
+                // Referenz: „egal wo X steht …“ – als lesbare Fall-Kette aus
+                // den propagierten Trial-Zustaenden (A3).
+                CaseSplitChain.convergent(
+                    state, p,
+                    cases.map { it.cell to it.trial },
+                    target, other
+                ),
                 stepIndex
             )
             if (step != null) return step

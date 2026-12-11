@@ -58,9 +58,14 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Setting `helpMode` (Assistent/Kommissar/Meisterdetektiv) in Settings + DataStore;
   Board: blaue Kandidaten-Ebene (sekundär unter schwarzem Hint, HIGHLIGHT_DIM bei
   platzierter Person/ausgeschlossenen Zellen), gestrichelte helpMarks, Karten-Puls.
-- **A3 Widerspruchskette im Hinweis (optional, WP27)**
-  Referenz: lesbare „wenn X hier → … → unmöglich“-Kette als mehrzeilige Erklärung.
-  Umsetzung: aus `CaseSplit`/Trial-Daten der Engine eine Kette rendern. Nur wenn A1 sitzt.
+- **A3 Widerspruchskette im Hinweis (optional, WP27) — ERLEDIGT**
+  `CaseSplitChain` (rein, getestet): aus den Trial-Daten der `CaseSplitRule` wird
+  die lesbare „wenn X hier → … → unmöglich“-Kette als mehrzeilige Erklärung
+  gerendert – tight: Zwangs-Platzierungen der Weiter-Propagierung, Person ohne
+  freies Feld (bzw. gescheiterter Mord), Widerspruch; convergent: eine Zeile je
+  Fall (Zwangs-Platzierungen bzw. gesperrte Zeile/Spalte) plus die in JEDEM Fall
+  blockierten Zellen. Zellen als Zr/Ss benannt (Issue #56); der Hinweis-Kasten
+  zeigt die Kette direkt (warumText → step.explanation).
   > Empfohlenes Modell: GLM 5.3 Niedrig – Klar umrissene Aufgabe (String-Generierung aus bestehenden Engine-Daten), wenige Dateien betroffen (logic + UI-Rendering).
 
 ### Gruppe B – Spielablauf
