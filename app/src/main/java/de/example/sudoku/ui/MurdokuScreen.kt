@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.logic.murdoku.InvestigationHelp
 import de.example.sudoku.logic.murdoku.MurdokuHintActions
+import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.clues.EvalContext
 import de.example.sudoku.model.HelpMode
 import de.example.sudoku.logic.murdoku.generator.GenerationPhase
@@ -301,12 +303,52 @@ fun MurdokuContent(
             var zoom by remember { mutableStateOf(1f) }
             var pan by remember { mutableStateOf(Offset.Zero) }
             LaunchedEffect(s.levelTitle, s.size) { zoom = 1f; pan = Offset.Zero }
+            // Drag-Paint (Referenz markPaintRef/paintRef): im Platzier-Modus malt ein Drag
+            // Notizen der gewählten Person, im X-Modus Kreuze. Der Modus (setzen/löschen)
+            // entscheidet die START-Zelle und bleibt konstant. Nur bei zoom == 1 (sonst
+            // Pan); vor den Transform-Gesten eingehängt, damit der Drag hier konsumiert wird.
+            val paintMode = when {
+                s.isLoading || s.finished -> null
+                tool == MurdokuTool.PLACE && s.selectedPerson in 1..s.size -> "note"
+                tool == MurdokuTool.MARK -> "cross"
+                else -> null
+            }
             Box(
                 Modifier
                     .graphicsLayer(
                         scaleX = zoom, scaleY = zoom,
                         translationX = pan.x, translationY = pan.y
                     )
+                    .pointerInput(paintMode, zoom, s.selectedPerson) {
+                        if (paintMode != null && zoom == 1f) {
+                            var paintOn = true
+                            detectDragGestures(
+                                onDragStart = { offset ->
+                                    val n = s.size
+                                    val cellW = size.width / n.toFloat()
+                                    val row = (offset.y / cellW).toInt().coerceIn(0, n - 1)
+                                    val col = (offset.x / cellW).toInt().coerceIn(0, n - 1)
+                                    val idx = row * n + col
+                                    vm.beginPaint()
+                                    paintOn = if (paintMode == "note")
+                                        !s.isNoted(idx, s.selectedPerson)
+                                    else
+                                        !MurdokuRules.isCrossedCell(s.marks, idx, n)
+                                    if (paintMode == "note") vm.paintNote(idx, paintOn)
+                                    else vm.paintCross(idx, paintOn)
+                                },
+                                onDrag = { change, _ ->
+                                    val n = s.size
+                                    val cellW = size.width / n.toFloat()
+                                    val row = (change.position.y / cellW).toInt().coerceIn(0, n - 1)
+                                    val col = (change.position.x / cellW).toInt().coerceIn(0, n - 1)
+                                    val idx = row * n + col
+                                    if (paintMode == "note") vm.paintNote(idx, paintOn)
+                                    else vm.paintCross(idx, paintOn)
+                                }
+                            )
+                        }
+                    }
                     // Issue #53: Zwei getrennte pointerInput-Blöcke – detectTapGestures
                     // ist eine suspendierende Endlosschleife; im selben Block würde der
                     // detectTransformGestures-Aufruf darunter NIE erreicht und Pinch-Zoom/

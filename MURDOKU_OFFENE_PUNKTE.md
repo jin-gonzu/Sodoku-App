@@ -55,15 +55,13 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ### Gruppe B – Spielablauf
 
-- **B1 Eingabe-Gesten auf Referenz umstellen (WP28)**
-  Referenz: Karte antippen = Auswahl; Zelle ~1 s **halten** zum Platzieren;
-  **Drag über Kandidatenzellen malt Notizen**; Long-Press auf stehende Figur entfernt sie;
-  Haptik-Tick beim Long-Press. Lokal aktuell: Tap = Notiz, LongPress = platzieren,
-  Entfernen nur per Radierer, keine Haptik.
-  Umsetzung: `MurdokuViewModel.onCellTap/onCellLongPress`, `ui/MurdokuBoard.kt`
-  (Drag-Detektion), `ui/SudokuApp.kt` (VibrationPermission-frei, `HapticFeedback`).
-  Abnahme: ViewModel-Tests (Tap wählt nur, Halten platziert, Drag toggelt Notizen mehrerer
-  Zellen); bestehende Tests auf alte Tap-Semantik anpassen.
+- **B1 Eingabe-Gesten — ERLEDIGT (WP28)**
+  `MurdokuRules.gestureAction` (rein, getestet): besetzte Zelle = Tap selektiert Figur /
+  LongPress entfernt sie (nicht editierbar → nur Selektion); leere Zelle = Tap toggelt
+  Notiz / LongPress platziert. LONG_PRESS_MS = 1000 wie Referenz, Haptik-Tick beim
+  Long-Press (LocalHapticFeedback). Drag-Paint im Screen: Notizen (Platzier-Modus) bzw.
+  Kreuze (X-Modus), Modus aus der Startzelle, nur bei zoom==1, ein Undo pro Geste
+  (beginPaint/paintNote/paintCross). Test: MurdokuGestureTest.
 - **B2 Automatische Opfer-Platzierung — ERLEDIGT (WP29)**
   `MurdokuRules.autoVictimCell` (Referenz autoPlaceVictim): genau eine begehbare, freie,
   nicht gekreuzte Zelle übrig → Opfer landet dort; nach Platzieren und Kreuzen im

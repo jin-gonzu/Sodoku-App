@@ -243,9 +243,17 @@ class MurdokuViewModel(
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
-        if (!s.canNote(i)) {
-            _state.update { it.copy(selectedCell = i) }
-            return
+        when (MurdokuRules.gestureAction(s.values[i] != 0, s.canEdit(i), s.canNote(i), longPress = false)) {
+            // Referenz: kurzer Tap auf eine stehende Figur selektiert diese Person
+            MurdokuRules.CellGesture.SELECT_OCCUPANT -> {
+                _state.update { it.copy(selectedCell = i, selectedPerson = s.values[i]) }
+                return
+            }
+            MurdokuRules.CellGesture.NOTE_TOGGLE -> Unit // s. u.
+            else -> {
+                _state.update { it.copy(selectedCell = i) }
+                return
+            }
         }
         pushUndo(s)
         val wasNoted = s.isNoted(i, s.selectedPerson)
@@ -260,6 +268,53 @@ class MurdokuViewModel(
         save()
     }
 
+    private var paintUndoPushed = false
+
+    /** Beginn einer Drag-Paint-Geste: ein Undo-Eintrag pro Geste (Referenz apply()). */
+    fun beginPaint() {
+        paintUndoPushed = false
+    }
+
+    /** Drag-Paint Notiz (Referenz markPaintRef): setzt die Notiz auf [on], toggelt nicht. */
+    fun paintNote(index: Int, on: Boolean) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = index.coerceIn(0, s.cellCount - 1)
+        if (!s.canNote(i) || s.isNoted(i, s.selectedPerson) == on) return
+        if (!paintUndoPushed) {
+            pushUndo(s)
+            paintUndoPushed = true
+        }
+        _state.value = s.copy(
+            notes = MurdokuRules.toggleMark(s.notes, i, s.selectedPerson, s.cellCount),
+            selectedCell = i,
+            undoDepth = undoStack.size
+        ).withHintSettled()
+        save()
+    }
+
+    /** Drag-Paint Kreuz (Referenz paintRef): setzt das ✕ auf [value]. */
+    fun paintCross(index: Int, value: Boolean) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = index.coerceIn(0, s.cellCount - 1)
+        if (!s.canMark(i) || MurdokuRules.isCrossedCell(s.marks, i, s.size) == value) return
+        if (!paintUndoPushed) {
+            pushUndo(s)
+            paintUndoPushed = true
+        }
+        val marks = MurdokuRules.toggleCross(s.marks, i, s.size, s.cellCount)
+        // Kreuz gesetzt: ALLE Notizen des Felds entfernen (Referenz: marks.delete)
+        val notes = s.notes.toMutableList().also { it[i] = 0 }
+        _state.value = s.copy(
+            marks = marks,
+            notes = notes,
+            selectedCell = i,
+            undoDepth = undoStack.size
+        ).withHintSettled()
+        save()
+    }
+
     /**
      * Long-Press auf ein Feld: platziert die ausgewählte Person dort (und setzt damit
      * bei versteckter Opfer-Karte ggf. die Opfer-Zelle). Ist das Feld nicht bearbeitbar,
@@ -269,11 +324,14 @@ class MurdokuViewModel(
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
-        if (!s.canEdit(i)) {
-            _state.update { it.copy(selectedCell = i) }
-            return
+        when (MurdokuRules.gestureAction(s.values[i] != 0, s.canEdit(i), s.canNote(i), longPress = true)) {
+            // Referenz: Long-Press auf stehende Figur entfernt sie
+            MurdokuRules.CellGesture.REMOVE -> removeAt(i)
+            MurdokuRules.CellGesture.SELECT_OCCUPANT ->
+                _state.update { it.copy(selectedCell = i, selectedPerson = s.values[i]) }
+            MurdokuRules.CellGesture.PLACE -> placeAt(i, s.selectedPerson)
+            else -> _state.update { it.copy(selectedCell = i) }
         }
-        placeAt(i, s.selectedPerson)
     }
 
     /**

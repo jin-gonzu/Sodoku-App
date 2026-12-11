@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.personLabel
 
@@ -94,6 +97,7 @@ internal fun MurdokuCell(
     modifier: Modifier = Modifier
 ) {
     val colors = MurdokuPalette
+    val haptic = LocalHapticFeedback.current
     val row = index / size + 1
     val col = index % size + 1
     val description = when {
@@ -110,7 +114,8 @@ internal fun MurdokuCell(
     // LongPress-Fortschritt: Ring lädt sich bis zum LongPress-Timeout auf.
     var pressing by remember { mutableStateOf(false) }
     var pressProgress by remember { mutableStateOf(0f) }
-    var lpTimeout by remember { mutableStateOf(500L) }
+    // Referenz LONGPRESS_MS = 1000 (BoardCanvas.tsx)
+    var lpTimeout by remember { mutableStateOf(MurdokuRules.LONG_PRESS_MS) }
     LaunchedEffect(pressing, lpTimeout) {
         if (!pressing) { pressProgress = 0f; return@LaunchedEffect }
         val start = System.currentTimeMillis()
@@ -122,10 +127,14 @@ internal fun MurdokuCell(
     }
     val gestureModifier = if (onLongSelect != null) {
         Modifier.pointerInput(index, onLongSelect) {
-            lpTimeout = viewConfiguration.longPressTimeoutMillis
+            lpTimeout = MurdokuRules.LONG_PRESS_MS
             detectTapGestures(
                 onTap = { onSelect(index) },
-                onLongPress = { onLongSelect.invoke(index) },
+                onLongPress = {
+                    // Referenz: leichter Haptik-Tick beim Long-Press (haptics.ts)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongSelect.invoke(index)
+                },
                 onPress = {
                     pressing = true
                     tryAwaitRelease()

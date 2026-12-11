@@ -3,6 +3,30 @@ package de.example.sudoku.logic.murdoku
 /** Zentrale Regelprüfung für Murdoku: eine Person pro Zeile/Spalte, Täterermittlung, Spielzüge. */
 internal object MurdokuRules {
 
+    /** LONGPRESS_MS der Referenz (BoardCanvas.tsx). */
+    const val LONG_PRESS_MS = 1000L
+
+    /** Ergebnis einer Zell-Geste (Referenz BoardCanvas: Tap/LongPress auf leer/besetzt). */
+    enum class CellGesture { NOTE_TOGGLE, PLACE, REMOVE, SELECT_OCCUPANT, NONE }
+
+    /**
+     * Referenz-Gestenmodell (BoardCanvas.tsx onPointerDown/endPointer):
+     * - besetzte Zelle: kurzer Tap selektiert die Figur, Long-Press (1 s) entfernt sie
+     *   (nur wenn editierbar, sonst nur Selektion);
+     * - leere bearbeitbare Zelle: kurzer Tap toggelt die Notiz der gewählten Person,
+     *   Long-Press platziert die Figur.
+     */
+    fun gestureAction(occupied: Boolean, canEdit: Boolean, canNote: Boolean, longPress: Boolean): CellGesture =
+        when {
+            occupied && longPress && canEdit -> CellGesture.REMOVE
+            occupied && !longPress -> CellGesture.SELECT_OCCUPANT
+            occupied && longPress -> CellGesture.SELECT_OCCUPANT // nicht editierbar (Vorgabe)
+            !occupied && longPress && canEdit -> CellGesture.PLACE
+            !occupied && !longPress && canNote -> CellGesture.NOTE_TOGGLE
+            else -> CellGesture.NONE
+        }
+
+
     /** Alle befüllten Felder, die an einem Regelverstoß beteiligt sind (doppelte Person in Zeile/Spalte). */
     fun conflicts(values: IntArray, size: Int): Set<Int> {
         val result = HashSet<Int>()
