@@ -29,6 +29,15 @@ enum class MurdokuHintActionKind {
     UNMARK
 }
 
+/**
+ * Die sechs "Denk-Familien" eines Ableitungsschritts (Referenz hintFamily.tsx):
+ * Linie / Räume / Nähe / Gesellschaft / Mörder / Wenn-dann. Der Badge am Hinweis
+ * sagt dem Spieler sofort, welche Art von Logik gerade arbeitet.
+ */
+enum class MurdokuHintFamily {
+    LINE, ROOM, NEAR, SOCIAL, MURDER, IF
+}
+
 data class MurdokuHintAction(
     val kind: MurdokuHintActionKind,
     /** Betroffene Person (PLACE/UNPLACE/UNMARK); 0 bei CROSS/UNCROSS. */
@@ -105,6 +114,102 @@ object MurdokuHintActions {
         notes: List<Int>,
         size: Int
     ): Boolean = focusCells(action, values, marks, notes, size).isEmpty()
+
+    /**
+     * Referenz GameScreen activeHint: der stehende Hinweis, abgeleitet auf null,
+     * sobald er erledigt ist ([isDone]) – nach X-/Notiz-Aktionen des Spielers.
+     * Platzierungs-Änderungen nullen den Hinweis separat im ViewModel (placementSig).
+     */
+    fun settled(
+        action: MurdokuHintAction?,
+        values: IntArray,
+        marks: List<Int>,
+        notes: List<Int>,
+        size: Int
+    ): MurdokuHintAction? {
+        if (action == null) return null
+        return if (isDone(action, values, marks, notes, size)) null else action
+    }
+
+    /**
+     * Referenz showHint: der neue Tipp-Zählerstand. JEDE Anfrage MIT Ergebnis zählt
+     * genau +1 (auch die Wiederholung desselben Schritts, Referenz `if (h) n + 1`);
+     * eine Anfrage OHNE Ergebnis („Gerade kein Tipp verfügbar.“) wird nicht gezählt
+     * und zählt den Schritt nicht doppelt.
+     */
+    fun nextHintCount(hintsUsed: Int, action: MurdokuHintAction?): Int =
+        if (action != null) hintsUsed + 1 else hintsUsed
+
+    /**
+     * Warum-Text des Hinweises je Aktions-Typ (Referenz CluePanel hintBox):
+     *  - PLACE: Korrektur aus den Notizen → „Laut deinen Notizen …“, sonst die
+     *    Deduktion des Schritts;
+     *  - CROSS/UNPLACE/UNMARK: die Begründung des Schritts, mit festem
+     *    Sammel-Text als Rückfallebene (Referenz tool.figureWrongWhy);
+     *  - UNCROSS: immer der feste Text (Referenz tool.uncrossWhy).
+     */
+    fun whyText(action: MurdokuHintAction): String = when (action.kind) {
+        MurdokuHintActionKind.UNCROSS -> WHY_UNCROSS
+        MurdokuHintActionKind.PLACE ->
+            if (action.step.ruleId == CORRECTION_RULE) WHY_PLACE_FROM_NOTES
+            else action.step.explanation.ifBlank { WHY_FIGURE_WRONG }
+        MurdokuHintActionKind.CROSS,
+        MurdokuHintActionKind.UNPLACE,
+        MurdokuHintActionKind.UNMARK -> action.step.explanation.ifBlank { WHY_FIGURE_WRONG }
+    }
+
+    /**
+     * Familien-Badge des Hinweises (Referenz familyOf): aus der Regel-ID des
+     * Schritts. Unbekannte Regeln (z. B. Korrekturen, player_error) haben keinen
+     * Badge und werden als schlichter Grund dargestellt.
+     */
+    fun familyOf(ruleId: String): MurdokuHintFamily? = FAMILY_OF_RULE[ruleId]
+
+    private val FAMILY_OF_RULE: Map<String, MurdokuHintFamily> = mapOf(
+        // Linie – Zeilen-/Spalten-Buchhaltung (Latin-Square-Logik).
+        "single_candidate" to MurdokuHintFamily.LINE,
+        "hidden_single_row" to MurdokuHintFamily.LINE,
+        "hidden_single_col" to MurdokuHintFamily.LINE,
+        "forced_cell" to MurdokuHintFamily.LINE,
+        "naked_pair" to MurdokuHintFamily.LINE,
+        "subset" to MurdokuHintFamily.LINE,
+        "pointing" to MurdokuHintFamily.LINE,
+        "cross_center" to MurdokuHintFamily.LINE,
+        "rectangle" to MurdokuHintFamily.LINE,
+        "unique_constraint" to MurdokuHintFamily.LINE,
+        "clue_elimination" to MurdokuHintFamily.LINE,
+        // Räume – Raumstruktur, Kapazität, Zählungen.
+        "empty_room_forcing" to MurdokuHintFamily.ROOM,
+        "room_assignment" to MurdokuHintFamily.ROOM,
+        "room_coverage" to MurdokuHintFamily.ROOM,
+        "room_capacity" to MurdokuHintFamily.ROOM,
+        "room_bijection" to MurdokuHintFamily.ROOM,
+        "room_count" to MurdokuHintFamily.ROOM,
+        "board_clue" to MurdokuHintFamily.ROOM,
+        // Nähe – Richtung/Nachbar, gleiches Objekt, innen/außen.
+        "relational" to MurdokuHintFamily.NEAR,
+        "same_object" to MurdokuHintFamily.NEAR,
+        "inside_xor" to MurdokuHintFamily.NEAR,
+        "object_pigeonhole" to MurdokuHintFamily.NEAR,
+        // Gesellschaft – allein/nicht-allein/Begleiter/Merkmale.
+        "companion_fit" to MurdokuHintFamily.SOCIAL,
+        "companion_pairing" to MurdokuHintFamily.SOCIAL,
+        "group_room" to MurdokuHintFamily.SOCIAL,
+        "group_unit" to MurdokuHintFamily.SOCIAL,
+        "room_reasoning" to MurdokuHintFamily.SOCIAL,
+        // Mörder – Opfer allein mit genau einem Verdächtigen.
+        "murder_rule" to MurdokuHintFamily.MURDER,
+        "culprit_identified" to MurdokuHintFamily.MURDER,
+        // Wenn-dann – Fallunterscheidung / Widerspruch.
+        "case_split" to MurdokuHintFamily.IF,
+        "contradiction" to MurdokuHintFamily.IF
+    )
+
+    // Feste Warum-Texte (Referenz i18n tool.*)
+    private const val CORRECTION_RULE = "player_error"
+    private const val WHY_UNCROSS = "Hier kann jemand stehen – dein Kreuz stimmt nicht."
+    private const val WHY_PLACE_FROM_NOTES = "Laut deinen Notizen bleibt nur dieses Feld übrig."
+    private const val WHY_FIGURE_WRONG = "Irgendwo stimmt etwas nicht – prüfe deine Hinweise."
 
     private val engine = DeductionEngine()
 

@@ -50,6 +50,19 @@
     <string name="murdoku_hint_stage2">Stufe 2 – Kombiniere diese Hinweise:</string>
     <string name="murdoku_hint_stage4">Stufe 4 – betroffene Zellen:</string>
     <string name="murdoku_hint_stage5">Stufe 5 – Regel %1$s (Gewicht %2$d)</string>
+    <!-- Aktions-Label je Hinweis-Typ (Referenz tool.*) -->
+    <string name="murdoku_hint_act_place">Setzen</string>
+    <string name="murdoku_hint_act_cross">Auskreuzen</string>
+    <string name="murdoku_hint_act_unmark">Notiz entfernen</string>
+    <string name="murdoku_hint_act_unplace">Figur entfernen</string>
+    <string name="murdoku_hint_act_uncross">Kreuz entfernen</string>
+    <!-- Familien-Badges (Referenz fam.*) -->
+    <string name="murdoku_fam_line">Linie</string>
+    <string name="murdoku_fam_room">Räume</string>
+    <string name="murdoku_fam_near">Nähe</string>
+    <string name="murdoku_fam_social">Gesellschaft</string>
+    <string name="murdoku_fam_murder">Mörder</string>
+    <string name="murdoku_fam_if">Wenn-dann</string>
     <string name="btn_hint_apply">✦ Anwenden</string>
     <string name="btn_hint_more">✦ Mehr erfahren (%1$d/4)</string>
     <string name="btn_hint_next">✦ Nächster Schritt (%1$d/4)</string>

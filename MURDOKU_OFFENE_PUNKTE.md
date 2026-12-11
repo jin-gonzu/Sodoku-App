@@ -30,7 +30,7 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   schwarze Hint-Ebene im Board (HIGHLIGHT_DIM 0.7 auf ausgeschlossenen Zellen),
   Zählung pro Anfrage wie Referenz, NoHint-Meldung. Verbleibend in A1: Familien-Badges
   (fam.*) und Widerspruchskette (A3).
-- **A2 Ermittlungshilfe beim Auswählen (WP26)**
+- **A2 Ermittlungshilfe beim Auswählen (WP26) — ERLEDIGT**
   Referenz: `GameScreen.showHint` → Board-Highlight (Zielzellen schwarz über blauer
   Auswahl), Hint bleibt sichtbar, bis er "erledigt" ist (Platzierung geändert, Zielzellen
   gekreuzt, Notizen entfernt); Hint-Typen place/exclude/unmark/uncross/unplace mit je
@@ -41,6 +41,14 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   `ui/MurdokuScreen.kt`, `ui/MurdokuBoard.kt`.
   Abnahme: ViewModel-Tests (Aktion erledigt → Hint verschwindet; ready-Filter; lastBy/seq),
   Hint-Zähler-Test (keine Doppelzählung desselben Schritts).
+  Erledigt: Board-Highlight, aktives Hint-Modell und NoHint-Meldung kamen schon mit
+  WP25 (6f97217); dazu jetzt `MurdokuHintActions.settled`/`nextHintCount` im ViewModel
+  (Zähler: jede Anfrage mit Ergebnis +1, keine Anfrage doppelt, ohne Ergebnis unverändert),
+  Warum-Text je Typ (`whyText`: place aus Notizen fester Text, uncross fest wie
+  Referenz tool.uncrossWhy, sonst step-Erklärung mit Sammel-Fallback) und
+  Familien-Badges (`familyOf` auf die sechs Referenz-Familien, farbige Pille im
+  Hinweis-Kasten, Referenz-Labels via strings_game.xml). Tests in
+  MurdokuHintActionsTest (Familien, Warum-Texte, erledigt→weg, Zähler, seq/lastBy).
   > Empfohlenes Modell: GLM 5.3 Niedrig – Feature-Arbeit über 4 Dateien (ViewModel + Screen + Board + Logic) mit Tests, aber klare Referenz-Implementierung. GLM 5.3 Flash reicht nicht wegen der Anzahl betroffener Dateien und der Notwendigkeit, Logik mit UI zu verknüpfen.
 - **A2 Ermittlungshilfe beim Auswählen — ERLEDIGT (WP26)**
   `InvestigationHelp` (rein, getestet): FULL = Schnittmenge der strukturellen

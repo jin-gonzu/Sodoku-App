@@ -613,7 +613,7 @@ class MurdokuViewModel(
             it.copy(
                 activeHint = action,
                 stagedHint = StagedHintBuilder.build(action.step, stage),
-                hints = it.hints + 1,
+                hints = MurdokuHintActions.nextHintCount(it.hints, action),
                 message = MurdokuMessage.Select
             )
         }
@@ -625,9 +625,10 @@ class MurdokuViewModel(
      * wird abgeleitet auf null gesetzt – nach X-/Notiz-Aktionen des Spielers.
      */
     private fun MurdokuState.withHintSettled(): MurdokuState {
-        val a = activeHint ?: return this
-        return if (MurdokuHintActions.isDone(a, values.toIntArray(), marks, notes, size))
-            copy(activeHint = null) else this
+        val settled = MurdokuHintActions.settled(
+            activeHint, values.toIntArray(), marks, notes, size
+        )
+        return if (settled == null && activeHint != null) copy(activeHint = null) else this
     }
 
     // ---------------------------------------------------------------- Undo

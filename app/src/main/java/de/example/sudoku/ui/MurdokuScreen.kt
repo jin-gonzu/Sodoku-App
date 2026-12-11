@@ -60,7 +60,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.logic.murdoku.InvestigationHelp
+import de.example.sudoku.logic.murdoku.MurdokuHintActionKind
 import de.example.sudoku.logic.murdoku.MurdokuHintActions
+import de.example.sudoku.logic.murdoku.MurdokuHintFamily
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.clues.EvalContext
 import de.example.sudoku.model.HelpMode
@@ -621,6 +623,77 @@ fun MurdokuContent(
                         shape = RoundedCornerShape(16.dp)
                     )
                 }
+            }
+            // Aktiver Hinweis (Referenz CluePanel hintBox): Aktions-Label je Typ +
+            // Familien-Badge (fam.*) + Warum-Text, solange der Hinweis nicht erledigt
+            // und nicht durch eine Platzierungs-Änderung invalidiert ist.
+            s.activeHint?.let { a ->
+                val fam = MurdokuHintActions.familyOf(a.step.ruleId)
+                val famLabel = when (fam) {
+                    MurdokuHintFamily.LINE -> stringResource(R.string.murdoku_fam_line)
+                    MurdokuHintFamily.ROOM -> stringResource(R.string.murdoku_fam_room)
+                    MurdokuHintFamily.NEAR -> stringResource(R.string.murdoku_fam_near)
+                    MurdokuHintFamily.SOCIAL -> stringResource(R.string.murdoku_fam_social)
+                    MurdokuHintFamily.MURDER -> stringResource(R.string.murdoku_fam_murder)
+                    MurdokuHintFamily.IF -> stringResource(R.string.murdoku_fam_if)
+                    null -> null
+                }
+                // Referenz --fam-*: Pille in der Familienfarbe (12 % Fläche, Farbtext).
+                val famColor = when (fam) {
+                    MurdokuHintFamily.LINE -> Color(0xFF6F93B8)
+                    MurdokuHintFamily.ROOM -> Color(0xFF6BA07F)
+                    MurdokuHintFamily.NEAR -> Color(0xFF8A86C2)
+                    MurdokuHintFamily.SOCIAL -> Color(0xFFB07FA0)
+                    MurdokuHintFamily.MURDER -> Color(0xFFC26A62)
+                    MurdokuHintFamily.IF -> Color(0xFFC2954F)
+                    null -> Color.Gray
+                }
+                val actLabel = when (a.kind) {
+                    MurdokuHintActionKind.PLACE -> stringResource(R.string.murdoku_hint_act_place)
+                    MurdokuHintActionKind.CROSS -> stringResource(R.string.murdoku_hint_act_cross)
+                    MurdokuHintActionKind.UNMARK -> stringResource(R.string.murdoku_hint_act_unmark)
+                    MurdokuHintActionKind.UNPLACE -> stringResource(R.string.murdoku_hint_act_unplace)
+                    MurdokuHintActionKind.UNCROSS -> stringResource(R.string.murdoku_hint_act_uncross)
+                }
+                // Issue #56: Zellen als Zeile/Spalte auflösen (vgl. Stufe 4).
+                val cellsText = a.cells.joinToString(", ") { c ->
+                    "Z" + (c / s.size + 1) + "/S" + (c % s.size + 1)
+                }
+                Card(
+                    Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, Color(0xFFDDDDD8)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (famLabel != null) {
+                                Text(
+                                    famLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = famColor,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(famColor.copy(alpha = 0.12f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                actLabel,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1F1F1F)
+                            )
+                            Text(cellsText, fontSize = 11.sp, color = Color(0xFF6B6B66))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(MurdokuHintActions.whyText(a), fontSize = 12.5.sp, color = Color(0xFF444442))
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
             }
             // Gestufter Hinweis (Stufe 1..5, Konzept §8.1) – Text aus dem DeductionStep der Engine
             s.stagedHint?.let { h ->
