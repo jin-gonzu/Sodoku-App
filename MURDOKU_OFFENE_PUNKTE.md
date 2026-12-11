@@ -120,7 +120,7 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ### Gruppe D – Große Features (eigene Arbeitspakete)
 
-- **D1 Tutorial (WP35) — ERLEDIGT 4ac4dd8**
+- **D1 Tutorial (WP35) — ERLEDIGT 7bbdd86**
   Zwei Phasen (Demo-Level 4×4 + "Tutorial Wohnung" 6×6) als programmatische Level
   mit strukturierten Clues (`TutorialLevels`, eigene levelId `tutorial:…` → eigener
   Save-Slot). Reiner Flow `TutorialFlow` (22 + 28 Schritte, Schritt-Zähler, Skip,
