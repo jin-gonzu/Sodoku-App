@@ -161,9 +161,16 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ### Gruppe E – Bewusste Reste (dokumentiert, kein Termin)
 
-- **E1** Solver ohne Bitset-Optimierung (Referenz `SearchSolver` bitset-propagiert) —
-  funktional parität, nur Performance.
-  > Empfohlenes Modell: GLM 5.3 Hoch – Komplexe Algorithmen-Optimierung (Bitset-Propagation) erfordert tiefes Verständnis der Solver-Engine. Performance-kritischer Code.
+- **E1 Solver ohne Bitset-Optimierung — ERLEDIGT (WP38)**
+  `MurdokuSolver` propagiert jetzt wie die Referenz `SearchSolver` über Bitsets:
+  Domänen als Bitsets mit forbid-Masken (Zeile/Spalte) und Clone-on-Write-
+  Forward-Checking, MRV per popcount, relationale Clue-Verengung in beide
+  Richtungen beim Platzieren, Raum-Streichung für Allein-/Merkmal-Restriktoren
+  (ALONE_IN_AREA, ROOM_ATTRIBUTE none, ROOM_COMPANION). Jede Propagation
+  streicht nur über `MurdokuClueEval.violated` definitiv verletzte Zellen,
+  Blatt- und Ennummerierungs-Semantik unverändert (funktional parität).
+  `nodes`/`aborted` werden pro Suche zurückgesetzt wie in der Referenz.
+  Verifiziert: `testDebugUnitTest` gesamt grün (509 Murdoku-Tests).
 - **E2** Quadratische Bretter, keine Void-Zellen, keine rechteckigen Layouts
   (`width × height` in der Referenz).
   > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Unterstützung für rechteckige Layouts, Void-Zellen) betrifft viele Teile des Board-Modells und Rendering.
