@@ -75,6 +75,7 @@
     <string name="murdoku_check_success_title">Level complete – congratulations!</string>
     <string name="murdoku_check_fail_title">Something is not right!</string>
     <string name="murdoku_dialog_close">Close</string>
+    <string name="murdoku_dev_dump_title">Deduction dump (dev)</string>
     <string name="btn_reset">Reset</string>
     <string name="btn_erase">Erase</string>
     <string name="btn_marks">✕ Mark</string>
@@ -531,6 +532,8 @@
     <string name="murdoku_win_hints">Hints used: %1$d</string>
     <string name="murdoku_win_solo">Solved without hints – Solo!</string>
     <string name="murdoku_levels_list_title">All cases</string>
+    <string name="murdoku_garand_on">Manuel Garand: visible</string>
+    <string name="murdoku_garand_off">Manuel Garand: hidden</string>
     <string name="murdoku_filter_size">Size</string>
     <string name="murdoku_filter_status">Status</string>
     <string name="murdoku_status_all">All</string>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
@@ -45,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,14 +58,24 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
 import de.example.sudoku.logic.murdoku.InvestigationHelp
+import de.example.sudoku.logic.murdoku.MurdokuDeductionDump
 import de.example.sudoku.logic.murdoku.MurdokuHintActionKind
 import de.example.sudoku.logic.murdoku.MurdokuHintActions
 import de.example.sudoku.logic.murdoku.MurdokuHintFamily
@@ -77,6 +90,7 @@ import de.example.sudoku.model.MurdokuTraits
 import de.example.sudoku.model.personLabel
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import kotlinx.coroutines.launch
 
 /** Aktives Werkzeug der Murdoku-Aktionsleiste: Button wählen, dann Feld antippen. */
 enum class MurdokuTool {
@@ -96,6 +110,8 @@ fun MurdokuContent(
     onToolChange: (MurdokuTool) -> Unit,
     onBack: () -> Unit = {},
     onNextLevel: () -> Unit = {},
+    /** n/p-Tastaturnavigation (E4, Desktop): vorheriges Level. */
+    onPrevLevel: () -> Unit = {},
     /** Tutorial (WP35): „Weiter“ auf dem Verdict-Schritt der Phase 1 lädt Phase 2. */
     onTutorialAdvance: () -> Unit = {},
     /** Tutorial verlassen (Zurück/Beenden). */
@@ -241,7 +257,62 @@ fun MurdokuContent(
     var showSolutionHints by rememberSaveable { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize()) {
+    // Ctrl/Cmd+B (Referenz game/debugSolve.ts useDebugSolveKey): Deduktions-Dump des
+    // laufenden Levels — lokal als „Dev-Dump“-Dialog statt Konsolenausgabe, zusätzlich
+    // ins Logcat (Tag MurdokuDump). Solver-Läufe auf Dispatchers.Default.
+    val dumpScope = rememberCoroutineScope()
+    var devDumpText by remember { mutableStateOf<String?>(null) }
+    var devDumpLoading by remember { mutableStateOf(false) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // n/p: nächstes/vorheriges Level (Referenz GameScreen-Keymap) — nur
+                // ohne Modifikatoren und nicht im Tutorial, nie während Ctrl+B.
+                if (!event.isCtrlPressed && !event.isMetaPressed && !event.isAltPressed && !tutActive) {
+                    when (event.key) {
+                        Key.N -> { onNextLevel(); return@onPreviewKeyEvent true }
+                        Key.P -> { onPrevLevel(); return@onPreviewKeyEvent true }
+                        else -> return@onPreviewKeyEvent false
+                    }
+                }
+                if ((event.isCtrlPressed || event.isMetaPressed) && event.key == Key.B) {
+                    if (!devDumpLoading && !tutActive) {
+                        devDumpLoading = true
+                        dumpScope.launch {
+                            val st = vm.state.value
+                            // Clue-Texte wie clueTextsOf: Original-Notiz vor strukturiertem Clue.
+                            // asTextWith statt asText: Ressourcen ohne Composable-Kontext.
+                            val clueTexts = buildMap {
+                                for (person in 1..st.size) {
+                                    val custom = st.customClueTexts.getOrElse(person - 1) { "" }
+                                    this[person] = if (custom.isNotBlank()) listOf(custom)
+                                    else st.clues.filter { it.suspect == person }
+                                        .map {
+                                            it.asTextWith(
+                                                { res, args -> context.resources.getString(res, *args) },
+                                                st.size, st.victimPerson, st.objects, regionLabels, width = st.width
+                                            )
+                                        }
+                                }
+                            }
+                            val names = List(st.size) { p -> nameOf(p + 1) }
+                            val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                MurdokuDeductionDump.dump(st, clueTexts, names)
+                            }
+                            text.split("\n").forEach { android.util.Log.d("MurdokuDump", it) }
+                            devDumpText = text
+                            devDumpLoading = false
+                        }
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+    ) {
     Column(Modifier.fillMaxSize()) {
         // Top-Bar im Original-Stil (murdoku.com): Zurück-Pfeil, Falltitel fett, Timer, Hilfe
         // Farben bewusst fest (nicht aus dem App-Theme), damit der Farbmodus nichts ändert.
@@ -1087,6 +1158,33 @@ fun MurdokuContent(
                 )
             }
         }
+
+    // Dev-Dump-Dialog (Ctrl/Cmd+B): vollständiger Deduktions-Dump, scrollbar + kopierbar
+    devDumpText?.let { dump ->
+        AlertDialog(
+            onDismissRequest = { devDumpText = null },
+            title = { Text(stringResource(R.string.murdoku_dev_dump_title), fontWeight = FontWeight.Bold) },
+            text = {
+                SelectionContainer {
+                    Text(
+                        dump,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier
+                            .heightIn(max = 480.dp)
+                            .verticalScroll(rememberScrollState())
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { devDumpText = null }) {
+                    Text(stringResource(R.string.murdoku_dialog_close))
+                }
+            },
+            containerColor = Color(0xFFFBFAF4),
+            shape = RoundedCornerShape(16.dp)
+        )
+    }
 
     // Tutorial (WP35): Coach-Karte mit Spotlight/Dimming als oberstes Element
     tut?.let { f ->

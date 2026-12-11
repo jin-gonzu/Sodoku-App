@@ -1,6 +1,7 @@
 package de.example.sudoku
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -31,6 +33,15 @@ class MainActivity : ComponentActivity() {
     private val updateManager by lazy { UpdateManager(applicationContext, lifecycleScope) }
 
     /**
+     * Deep-Link der Activity (E4, Referenz URL-Hash-Navigation): `murdoku://game/<id>`,
+     * `murdoku://tutorial`, `murdoku://generate`, `murdoku://editor`. Als State gehalten,
+     * damit SudokuApp ihn (auch bei onNewIntent im laufenden Betrieb) auswerten kann.
+     */
+    private val deepLink = mutableStateOf<String?>(null)
+
+    private fun readDeepLink(): String? = intent?.data?.toString()
+
+    /**
      * App-Sprache (WP37, D3): eingestellte Sprache als Context-Locale anwenden,
      * bevor irgendwelche Ressourcen aufgelöst werden. Der einmalige blockierende
      * DataStore-Read beim Activity-Start ist bewusst klein gehalten
@@ -45,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        deepLink.value = readDeepLink()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val updateState by updateManager.state.collectAsStateWithLifecycle()
@@ -52,7 +64,12 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) { if (!BuildConfig.DEBUG) updateManager.checkForUpdate() }
             SudokuTheme(theme = settings.theme) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    SudokuApp(viewModel, murdokuViewModel, updateManager)
+                    SudokuApp(
+                        viewModel,
+                        murdokuViewModel,
+                        updateManager,
+                        deepLink = deepLink.value
+                    )
                     UpdateDialogs(
                         state = updateState,
                         onDownload = { updateManager.startDownload(it) },
@@ -63,6 +80,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLink.value = readDeepLink()
     }
 
     override fun onResume() {

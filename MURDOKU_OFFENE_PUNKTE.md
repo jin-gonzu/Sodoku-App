@@ -209,10 +209,30 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Begehbarkeit oberstes Objekt, on-carpet-Clue über beide Ebenen, walkableCellsOf,
   Legacy-Migration + Roundtrip, Editor- und Generator-Roundtrip);
   Gesamt 606 grün, `assembleDebug` grün.
-- **E4** Referenz-Extras ohne lokales Pendant: Ctrl+B-Konsolen-Deduktions-Dump
-  (lokal: Dev-Render-Screens), Deep-Links/URL-Hash-Navigation (Web-Konzept),
-  Geheim-Autor-Toggle, n/p-Tastaturnavigation (Desktop).
-  > Empfohlenes Modell: GLM 5.3 Niedrig – Verschiedene kleine, unabhängige Features. Jedes kann separat umgesetzt werden mit klarer Referenz-Implementierung.
+- **E4 Referenz-Extras ohne lokales Pendant — ERLEDIGT (WP41)**
+  - Ctrl+B-Deduktions-Dump (Referenz game/debugSolve.ts logSolution): `MurdokuDeductionDump`
+    (rein, getestet) erzeugt denselben Dump wie die Konsole der Referenz — Verdächtige mit
+    Clue-Texten, Deduktionsweg (HumanSolver), Eindeutigkeitsprüfung mit Budget 500.000,
+    Mörder, Monospace-Lösungsraster. Ctrl/Cmd+B im Spiel öffnet ihn als „Dev-Dump“-Dialog
+    (lokal statt Konsolenausgabe) und schreibt ihn zusätzlich ins Logcat (Tag `MurdokuDump`).
+    `MurdokuClue.asTextWith` (nicht-Composable-Variante von `asText`) für die Ressourcen-
+    Auflösung im Coroutine-Kontext.
+  - Deep-Links (Referenz App.tsx URL-Hash): `MurdokuDeepLinks.parse` (rein, getestet)
+    für `murdoku://game/<levelId>` / `//tutorial` / `//generate` / `//editor` plus die
+    Web-Hash-Formate `#game=…` usw.; Manifest-intent-filter, MainActivity hält den Link
+    als State (auch onNewIntent), SudokuApp wertet ihn nach dem Level-Laden aus.
+  - Geheim-Autor-Toggle (Referenz LevelSelect.onSecretTap): `BundledMurdokuLevel.author`
+    aus der JSON (`author` in PROPERTIES oder root), `MurdokuLevelCatalog.HIDDEN_AUTHOR`
+    („Manuel Garand“) + `authorVisibleLevels`; DataStore `murdoku_show_hidden_author`
+    (Standard aus) via ViewModel-Flow; fünf Tips innerhalb 2 s auf den Listentitel
+    schalten um, Toast „Manuel Garand: sichtbar/versteckt“.
+  - n/p-Tastaturnavigation (Referenz GameScreen-Keymap): `MurdokuLevelCatalog.nextEntry/
+    prevEntry` (Umschlag am Listenende/-anfang, getestet); n = nächstes, p = vorheriges
+    Level (Hardware-Tastatur, ohne Modifikatoren, nicht im Tutorial) — dieselbe
+    Nachbarschaft (Filter + Gelöst-Stempel + Geheim-Autor) wie die Level-Liste
+    (`findNeighborLevel`), die auch der Gewinn-Dialog nutzt (Umschlag wie Referenz).
+    Tests: MurdokuDeductionDumpTest, MurdokuDeepLinkTest, MurdokuLevelCatalogTest (E4-Teile);
+    Gesamt: `testDebugUnitTest` + `assembleDebug` grün.
 - **E5** Level-Kanon bleibt murdoku.com-Originalformat (73/75 Level, keine gemeinsamen
   IDs mit den 148 Referenz-Leveln) — bewusst, da 1:1-Optik und player hints gewollt sind.
   > Empfohlenes Modell: Nicht nötig – Dokumentierter, bewusster Design-Entscheid. Kein Arbeitsaufwand geplant.

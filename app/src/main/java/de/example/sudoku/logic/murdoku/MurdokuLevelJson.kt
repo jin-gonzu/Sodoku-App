@@ -404,8 +404,14 @@ object MurdokuLevelJson {
         val title = grid.stringOrNull("title_en_")?.takeIf { it.isNotBlank() }
             ?: throw LevelFormatException("title_en_ fehlt")
 
+        // --- Autor (Referenz LevelJson.author): optionaler Kredit „Ein Fall von …“ ---
+        val author = props.stringOrNull("author")?.takeIf { it.isNotBlank() }
+            ?: root.stringOrNull("author")?.takeIf { it.isNotBlank() }
+            ?: ""
+
         return BundledMurdokuLevel(
             title = title,
+            author = author,
             size = size,
             width = width,
             height = height,

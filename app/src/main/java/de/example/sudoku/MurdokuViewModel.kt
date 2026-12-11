@@ -87,6 +87,17 @@ class MurdokuViewModel(
     /** Beste Tippzahl pro Level-ID (Referenz: best hints, Solo-Medaille bei 0). */
     val bestHints: StateFlow<Map<String, Int>> = _bestHints.asStateFlow()
 
+    private val _showHiddenAuthor = MutableStateFlow(false)
+    /** Geheim-Autor-Toggle (Referenz showHiddenAuthor): Level des versteckten Autors sichtbar. */
+    val showHiddenAuthor: StateFlow<Boolean> = _showHiddenAuthor.asStateFlow()
+
+    /** Schaltet den Geheim-Autor um und persistiert die Auswahl. */
+    fun toggleShowHiddenAuthor() {
+        val next = !_showHiddenAuthor.value
+        _showHiddenAuthor.value = next
+        viewModelScope.launch { runCatching { repository.saveMurdokuShowHiddenAuthor(next) } }
+    }
+
     /** Ergebnis des "Hinweise prüfen"-Dialogs; null = Dialog geschlossen. */
     private val _clueCheck = MutableStateFlow<MurdokuMessage?>(null)
     val clueCheck: StateFlow<MurdokuMessage?> = _clueCheck.asStateFlow()
@@ -127,6 +138,7 @@ class MurdokuViewModel(
 
             _solvedLevels.value = repository.loadMurdokuSolved()
             _bestHints.value = repository.loadMurdokuBestHints()
+            _showHiddenAuthor.value = repository.loadMurdokuShowHiddenAuthor()
             // Pro-Level-Spielstand (WP33): zuletzt gespieltes Level wieder aufnehmen,
             // sonst alter globaler Slot (Migration), sonst neuer Fall.
             // Tutorial-Level („tutorial:…“) nie als Hauptspielstand wieder aufnehmen.

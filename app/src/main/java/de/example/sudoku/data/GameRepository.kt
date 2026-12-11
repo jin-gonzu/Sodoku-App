@@ -178,6 +178,23 @@ class GameRepository(private val store: DataStore<Preferences>) {
     }
 
     /**
+     * Geheim-Autor-Toggle (Referenz loadShowHiddenAuthor): schaltet die Level des
+     * versteckten Autors in der Liste sichtbar/unsichtbar. Persistiert, standardmäßig aus.
+     */
+    suspend fun loadMurdokuShowHiddenAuthor(): Boolean {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_SHOW_HIDDEN_AUTHOR] ?: false
+    }
+
+    suspend fun saveMurdokuShowHiddenAuthor(value: Boolean) {
+        store.edit { it[KEY_MURDOKU_SHOW_HIDDEN_AUTHOR] = value }
+    }
+
+    /**
      * Tutorial-Fortschritt (eigener Save-Slot, WP35): Phase + Schritt + aktiv.
      * Als JSON unter „murdoku_tutorial_progress“ – unabhängig von den Level-Slots.
      */
@@ -274,6 +291,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_MURDOKU_FILTER_DIFFICULTY = stringPreferencesKey("murdoku_filter_difficulty")
         private val KEY_MURDOKU_FILTER_SIZE = stringPreferencesKey("murdoku_filter_size")
         private val KEY_MURDOKU_FILTER_STATUS = stringPreferencesKey("murdoku_filter_status")
+        private val KEY_MURDOKU_SHOW_HIDDEN_AUTHOR = booleanPreferencesKey("murdoku_show_hidden_author")
         // Tutorial-Fortschritt (WP35): eigener Slot für Phase/Schritt/aktiv
         private val KEY_MURDOKU_TUTORIAL_PROGRESS = stringPreferencesKey("murdoku_tutorial_progress")
         // Level-Editor-Entwurf (WP36): kompletter Editor-Stand als JSON

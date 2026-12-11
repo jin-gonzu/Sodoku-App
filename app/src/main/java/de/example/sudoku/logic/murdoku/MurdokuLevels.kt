@@ -94,6 +94,12 @@ data class BundledMurdokuLevel(
     /** Schwierigkeit aus dem Asset-Unterordner (very-easy/easy/medium/hard/expert/uncategorized). */
     val difficulty: String = UNCATEGORIZED,
     /**
+     * Optionaler Autor des Levels (Referenz LevelJson.author, „Ein Fall von …“).
+     * Der Geheim-Autor ([MurdokuLevelCatalog.HIDDEN_AUTHOR]) ist in der Level-Liste
+     * versteckt, bis der Spieler ihn mit dem Geheim-Toggle freischaltet.
+     */
+    val author: String = "",
+    /**
      * Eigene Level-ID (leer = Default über Titel/Seed). Tutorial-Level nutzen sie für
      * ihren eigenen Save-Slot („tutorial:…“), ohne die normalen Level-Slots zu berühren.
      */

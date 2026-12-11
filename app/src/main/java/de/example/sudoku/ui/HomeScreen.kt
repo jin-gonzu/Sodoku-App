@@ -3,7 +3,9 @@ package de.example.sudoku.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,10 @@ import androidx.compose.ui.unit.sp
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
+
+/** Geheim-Toggle (Referenz LevelSelect): TAP_COUNT Tips innerhalb TAP_WINDOW_MS schalten um. */
+private const val TAP_COUNT = 5
+private const val TAP_WINDOW_MS = 2000L
 
 /** Startseite der App: Auswahl des Spiels (Sudoku, Killer-Sudoku oder Murdoku). */
 @Composable
@@ -157,7 +163,11 @@ fun MurdokuLevelsPage(
     onEditLevel: ((BundledMurdokuLevel) -> Unit)? = null,
     onBack: () -> Unit,
     onFilterChange: (MurdokuLevelCatalog.Filter) -> Unit = {},
-    initialFilter: MurdokuLevelCatalog.Filter = MurdokuLevelCatalog.Filter()
+    initialFilter: MurdokuLevelCatalog.Filter = MurdokuLevelCatalog.Filter(),
+    /** Geheim-Autor-Toggle (E4): Level des versteckten Autors sichtbar (persistiert). */
+    showHiddenAuthor: Boolean = false,
+    /** Fünf schnelle Tips auf den Titel schalten den Geheim-Autor um (Referenz onSecretTap). */
+    onToggleShowHiddenAuthor: () -> Unit = {}
 ) {
     val colors = LocalSudokuColors.current
     var pendingDelete by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
@@ -166,19 +176,50 @@ fun MurdokuLevelsPage(
     LaunchedEffect(filter) {
         onFilterChange(filter)
     }
-    val entries = remember(levels, solved, bestHints) {
-        MurdokuLevelCatalog.buildEntries(levels, solved, bestHints)
+    // Universum abzüglich des Geheim-Autors, wenn der Toggle aus ist
+    // (Referenz authorVisibleLevels) – Feed für Liste UND Filteroptionen.
+    val authorVisible = remember(levels, showHiddenAuthor) {
+        MurdokuLevelCatalog.authorVisibleLevels(levels, showHiddenAuthor)
+    }
+    val entries = remember(authorVisible, solved, bestHints) {
+        MurdokuLevelCatalog.buildEntries(authorVisible, solved, bestHints)
     }
     val visible = remember(entries, filter) { MurdokuLevelCatalog.filterEntries(entries, filter) }
     val difficulties = remember(entries) { MurdokuLevelCatalog.availableDifficulties(entries) }
     val sizes = remember(entries) { MurdokuLevelCatalog.availableSizes(entries) }
+    // Geheim-Toggle: eine Serie von TAP_COUNT Tips innerhalb TAP_WINDOW_MS schaltet um.
+    val tapTimes = remember { mutableListOf<Long>() }
+    var secretToast by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(secretToast) {
+        if (secretToast != null) {
+            kotlinx.coroutines.delay(1800)
+            secretToast = null
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.murdoku_levels_list_title),
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
-            color = colors.title
+            color = colors.title,
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                val now = System.currentTimeMillis()
+                tapTimes.removeAll { now - it > TAP_WINDOW_MS }
+                tapTimes.add(now)
+                if (tapTimes.size >= TAP_COUNT) {
+                    tapTimes.clear()
+                    secretToast =
+                        if (showHiddenAuthor) R.string.murdoku_garand_off else R.string.murdoku_garand_on
+                    onToggleShowHiddenAuthor()
+                }
+            }
         )
+        secretToast?.let { res ->
+            Text(stringResource(res), fontSize = 13.sp, color = colors.info)
+        }
         // Filter: Schwierigkeit
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             DifficultyChip(label = stringResource(R.string.murdoku_diff_all), selected = filter.difficulty == null) {

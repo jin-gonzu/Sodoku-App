@@ -75,6 +75,7 @@
     <string name="murdoku_check_success_title">Level geschafft – gratuliere!</string>
     <string name="murdoku_check_fail_title">Da stimmt etwas nicht!</string>
     <string name="murdoku_dialog_close">Schließen</string>
+    <string name="murdoku_dev_dump_title">Deduktions-Dump (Dev)</string>
     <string name="btn_reset">Zurücksetzen</string>
     <string name="btn_erase">Löschen</string>
     <string name="btn_marks">✕ Markieren</string>
@@ -531,6 +532,8 @@
     <string name="murdoku_win_hints">Hinweise verwendet: %1$d</string>
     <string name="murdoku_win_solo">Ohne Hinweise gelöst – Solo!</string>
     <string name="murdoku_levels_list_title">Alle Fälle</string>
+    <string name="murdoku_garand_on">Manuel Garand: sichtbar</string>
+    <string name="murdoku_garand_off">Manuel Garand: versteckt</string>
     <string name="murdoku_filter_size">Größe</string>
     <string name="murdoku_filter_status">Status</string>
     <string name="murdoku_status_all">Alle</string>

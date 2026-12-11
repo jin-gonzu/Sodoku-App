@@ -50,7 +50,10 @@ import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
+import de.example.sudoku.logic.murdoku.levelId
 import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
+import de.example.sudoku.logic.murdoku.MurdokuDeepLink
+import de.example.sudoku.logic.murdoku.MurdokuDeepLinks
 import de.example.sudoku.logic.murdoku.murdokuFilterFromMap
 import de.example.sudoku.logic.murdoku.MurdokuLevelJson
 import de.example.sudoku.logic.murdoku.editor.CustomLevelStore
@@ -78,7 +81,13 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 }
 
 @Composable
-fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: UpdateManager) {
+fun SudokuApp(
+    vm: SudokuViewModel,
+    murdokuVm: MurdokuViewModel,
+    updateManager: UpdateManager,
+    /** Deep-Link der Activity (E4): murdoku://game/<id>, //tutorial, //generate, //editor. */
+    deepLink: String? = null
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val murdokuState by murdokuVm.state.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -120,17 +129,25 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     /** Anstehender Modus-Wechsel mit Bestätigungsfrage (Issue #37), null = kein Dialog. */
     var pendingModeSwitch by rememberSaveable { mutableStateOf<String?>(null) }
 
-    /** Finde das nächste Level nach dem aktuellen Level in der gefilterten Liste. */
-    fun findNextLevel(currentLevelId: String): BundledMurdokuLevel? {
+    /**
+     * Nachbar-Level des aktuellen Levels in der (sortierten, gefilterten) Liste —
+     * dieselbe Liste, die die Level-Auswahl anbietet: Gelöst-Stempel, persistierter
+     * Filter, Geheim-Autor-Toggle (E4). Umschlag am Listenende/-anfang wie Referenz
+     * nextLevel/prevLevel; null ohne weiteres Level. Genutzt vom Gewinn-Dialog
+     * („Nächstes Level“) und den n/p-Tastenkürzeln.
+     */
+    fun findNeighborLevel(currentLevelId: String, forward: Boolean): BundledMurdokuLevel? {
         if (murdokuLevels.isEmpty()) return null
-        val currentSolved = murdokuVm.solvedLevels.value
-        val currentBestHints = murdokuVm.bestHints.value
-        val entries = MurdokuLevelCatalog.buildEntries(murdokuLevels, currentSolved, currentBestHints)
+        val universe = MurdokuLevelCatalog.authorVisibleLevels(
+            murdokuLevels, murdokuVm.showHiddenAuthor.value
+        )
+        val entries = MurdokuLevelCatalog.buildEntries(
+            universe, murdokuVm.solvedLevels.value, murdokuVm.bestHints.value
+        )
         val filtered = MurdokuLevelCatalog.filterEntries(entries, murdokuFilter)
-        val currentIndex = filtered.indexOfFirst { it.levelId == currentLevelId }
-        return if (currentIndex >= 0 && currentIndex < filtered.size - 1) {
-            filtered[currentIndex + 1].level
-        } else null
+        val current = filtered.firstOrNull { it.levelId == currentLevelId } ?: return null
+        return if (forward) MurdokuLevelCatalog.nextEntry(current, filtered)?.level
+        else MurdokuLevelCatalog.prevEntry(current, filtered)?.level
     }
 
     /** Sudoku-Modus starten; gilt der laufende Stand als angefangen, vorher fragen (Issue #37). */
@@ -172,6 +189,40 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         murdokuVm.endTutorial()
         tutorialPhase = 0
         currentScreen = AppScreen.MURDOKU_LEVELS
+    }
+
+    // Deep-Link-Auswertung (E4, Referenz App.tsx initialScreen): Ziel-Screen direkt
+    // öffnen statt Home. Game wartet auf die geladenen Level (Suche nach levelId);
+    // jeder Link wird nur einmal ausgewertet.
+    var handledDeepLink by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(deepLink, murdokuLevels.size) {
+        val link = deepLink ?: return@LaunchedEffect
+        if (handledDeepLink == link) return@LaunchedEffect
+        when (val route = MurdokuDeepLinks.parse(link)) {
+            is MurdokuDeepLink.Game -> {
+                val targetId = route.levelId
+                if (murdokuLevels.isNotEmpty()) {
+                    handledDeepLink = link
+                    murdokuLevels.firstOrNull { it.levelId() == targetId }
+                        ?.let { startMurdokuLevel(it) }
+                }
+            }
+            MurdokuDeepLink.Tutorial -> {
+                handledDeepLink = link
+                startTutorial(1)
+            }
+            MurdokuDeepLink.Generate -> {
+                handledDeepLink = link
+                gameKind = GameKind.MURDOKU
+                showMurdokuGenerateDialog = true
+            }
+            MurdokuDeepLink.Editor -> {
+                handledDeepLink = link
+                editorInitialLevel = null
+                currentScreen = AppScreen.MURDOKU_EDITOR
+            }
+            null -> handledDeepLink = link
+        }
     }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen
@@ -330,7 +381,9 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             },
                             onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
                             onFilterChange = { newFilter -> murdokuFilter = newFilter },
-                            initialFilter = initialFilter
+                            initialFilter = initialFilter,
+                            showHiddenAuthor = murdokuVm.showHiddenAuthor.collectAsStateWithLifecycle().value,
+                            onToggleShowHiddenAuthor = { murdokuVm.toggleShowHiddenAuthor() }
                         )
                     }
                 }
@@ -376,13 +429,20 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                                     exitTutorial()
                                 } else {
                                     val currentLevelId = murdokuState.levelId
-                                    val nextLevel = findNextLevel(currentLevelId)
+                                    val nextLevel = findNeighborLevel(currentLevelId, forward = true)
                                     if (nextLevel != null) {
                                         startMurdokuLevel(nextLevel)
                                     } else {
                                         // Kein nächstes Level: zurück zur Level-Liste
                                         currentScreen = AppScreen.MURDOKU_LEVELS_LIST
                                     }
+                                }
+                            },
+                            // n/p-Tastaturnavigation (E4): nur außerhalb des Tutorials.
+                            onPrevLevel = {
+                                if (tutorialPhase == 0) {
+                                    findNeighborLevel(murdokuState.levelId, forward = false)
+                                        ?.let { startMurdokuLevel(it) }
                                 }
                             },
                             // Tutorial (WP35): Verdict „Weiter“ lädt Phase 2
