@@ -12,6 +12,10 @@ import de.example.sudoku.model.walkableCellsOf
  * wird nicht aus der JSON gelesen, sondern per Murdoku-Generator erzeugt.
  * Alle Listen sind zeilen-major (Index = Zeile * size + Spalte), Personen laufen 1..size.
  */
+/** Stabile Level-ID für pro-Level-Persistenz und Gelöst-Stempel (WP33/34). */
+fun BundledMurdokuLevel.levelId(): String =
+    if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title"
+
 data class BundledMurdokuLevel(
     val title: String,
     val size: Int,
@@ -163,7 +167,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     isLoading = false,
     message = MurdokuMessage.LevelLoaded(title),
     levelTitle = title,
-    levelId = if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title",
+    levelId = levelId(),
     customClueTexts = clueTexts,
     solutionHints = solutionHints,
     regionFloorTypes = regionFloorTypes,

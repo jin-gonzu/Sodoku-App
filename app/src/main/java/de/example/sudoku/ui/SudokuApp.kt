@@ -57,7 +57,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private enum class AppScreen {
-    HOME, GAME, MURDOKU_LEVELS, MURDOKU_OWN_LEVELS, MURDOKU_BUNDLED_LEVELS,
+    HOME, GAME, MURDOKU_LEVELS, MURDOKU_LEVELS_LIST,
     STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG
 }
 
@@ -215,40 +215,36 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     if (murdokuLevels.isEmpty()) {
                         MurdokuLevelsLoading()
                     } else MurdokuModeMenu(
-                        onOwnLevels = { currentScreen = AppScreen.MURDOKU_OWN_LEVELS },
-                        onBundledLevels = { currentScreen = AppScreen.MURDOKU_BUNDLED_LEVELS },
+                        onLevels = { currentScreen = AppScreen.MURDOKU_LEVELS_LIST },
                         onDebugClick = { murdokuDebugLevel = -1; currentScreen = AppScreen.MURDOKU_DEBUG },
                         onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG }
                     )
                 }
-                AppScreen.MURDOKU_OWN_LEVELS -> {
+                AppScreen.MURDOKU_LEVELS_LIST -> {
                     if (murdokuLevels.isEmpty()) {
                         MurdokuLevelsLoading()
-                    } else MurdokuOwnLevelsPage(
-                        levels = murdokuLevels.filter { it.generated },
-                        onLevelClick = { level -> startMurdokuLevel(level) },
-                        onGenerateClick = {
-                            gameKind = GameKind.MURDOKU
-                            showMurdokuGenerateDialog = true
-                        },
-                        onDeleteLevel = { level ->
-                            if (level.generatedSeed >= 0) {
-                                GeneratedLevelStore.delete(context, level.generatedSeed, level.size)
-                                murdokuLevelsVersion++
-                            }
-                        },
-                        onExportLevel = { level -> shareLevelJson(context, level) },
-                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
-                    )
-                }
-                AppScreen.MURDOKU_BUNDLED_LEVELS -> {
-                    if (murdokuLevels.isEmpty()) {
-                        MurdokuLevelsLoading()
-                    } else MurdokuBundledLevelsPage(
-                        levels = murdokuLevels.filter { !it.generated },
-                        onLevelClick = { level -> startMurdokuLevel(level) },
-                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
-                    )
+                    } else {
+                        val solved by murdokuVm.solvedLevels.collectAsStateWithLifecycle()
+                        val bestHints by murdokuVm.bestHints.collectAsStateWithLifecycle()
+                        MurdokuLevelsPage(
+                            levels = murdokuLevels,
+                            solved = solved,
+                            bestHints = bestHints,
+                            onLevelClick = { level -> startMurdokuLevel(level) },
+                            onGenerateClick = {
+                                gameKind = GameKind.MURDOKU
+                                showMurdokuGenerateDialog = true
+                            },
+                            onDeleteLevel = { level ->
+                                if (level.generatedSeed >= 0) {
+                                    GeneratedLevelStore.delete(context, level.generatedSeed, level.size)
+                                    murdokuLevelsVersion++
+                                }
+                            },
+                            onExportLevel = { level -> shareLevelJson(context, level) },
+                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                        )
+                    }
                 }
                 AppScreen.MURDOKU_DEBUG -> {
                     if (murdokuLevels.isEmpty()) {

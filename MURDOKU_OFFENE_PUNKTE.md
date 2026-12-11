@@ -93,12 +93,13 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   (`solvedLevels`/`bestHints`-Flows im ViewModel für die Level-Liste). Migration: alter
   globaler Slot `murdoku_game_v1` wird als Fallback gelesen. Test: MurdokuPerLevel in
   GameRepositoryTest (zwei Level unabhängig, delete, solved/bestHints, last).
-- **C2 Vereinheitlichte Level-Liste (WP34)**
-  Referenz: EINE Liste (gebündelt + eigene), sortiert Schwierigkeit → Fläche → Titel;
-  Filter Schwierigkeit/Größe/Status (gelöst/ungelöst) persistiert; Brett-Miniatur,
-  Gelöst-Stempel, „Eigen“-Badge, Tipp-Anzahl/Solo-Medaille.
-  Lokal: zwei getrennte Seiten, nur Schwierigkeits-Filter, keine Gelöst-Markierung.
-  Abnahme: Sortier-/Filter-Logik als reine Funktion testen (z. B. `MurdokuLevelCatalog`).
+- **C2 Vereinheitlichte Level-Liste — ERLEDIGT (WP34)**
+  Eine Liste (gebündelt + eigene) statt zwei Seiten; `MurdokuLevelCatalog` (rein, getestet):
+  Dedup nach levelId, Sortierung Schwierigkeit → Fläche → Titel, Filter
+  Schwierigkeit/Größe/Status. Karten mit Gelöst-Stempel, bester Tippzahl/Solo-Medaille,
+  „Eigen“-Badge; eigene Level löschbar/exportierbar. Test: MurdokuLevelCatalogTest.
+  Offen: Brett-Miniaturvorschau (BoardPreview), persistierte Filter, „Nächstes Level“
+  im Gewinn-Dialog (braucht Nachbarschaft in der gefilterten Liste).
 
 ### Gruppe D – Große Features (eigene Arbeitspakete)
 

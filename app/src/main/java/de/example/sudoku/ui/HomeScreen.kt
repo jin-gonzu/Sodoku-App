@@ -29,12 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
+import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
 
 /** Startseite der App: Auswahl des Spiels (Sudoku, Killer-Sudoku oder Murdoku). */
 @Composable
@@ -91,8 +93,7 @@ private fun HomeChoiceButton(title: String, description: String, onClick: () -> 
  */
 @Composable
 fun MurdokuModeMenu(
-    onOwnLevels: () -> Unit,
-    onBundledLevels: () -> Unit,
+    onLevels: () -> Unit,
     onDebugClick: () -> Unit,
     onObjectDebugClick: () -> Unit
 ) {
@@ -104,11 +105,8 @@ fun MurdokuModeMenu(
             fontWeight = FontWeight.SemiBold,
             color = colors.title
         )
-        Button(onClick = onOwnLevels, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.murdoku_own_levels_title))
-        }
-        Button(onClick = onBundledLevels, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.murdoku_bundled_levels_title))
+        Button(onClick = onLevels, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_levels_list_title))
         }
         OutlinedButton(onClick = onDebugClick, modifier = Modifier.fillMaxWidth()) {
             Text("Debug-Ansicht")
@@ -120,12 +118,15 @@ fun MurdokuModeMenu(
 }
 
 /**
- * Seite „Eigene Level“: selbst generierte Level (als JSON persistiert, löschbar)
- * plus Button zum Generieren eines neuen Levels.
+ * Einheitliche Level-Liste (Referenz: eine Liste aus gebündelten + eigenen Leveln,
+ * sortiert Schwierigkeit → Fläche → Titel, Filter Schwierigkeit/Größe/Status,
+ * Gelöst-Stempel + beste Tippzahl/Solo). Eigene Level mit Löschen/Export.
  */
 @Composable
-fun MurdokuOwnLevelsPage(
+fun MurdokuLevelsPage(
     levels: List<BundledMurdokuLevel>,
+    solved: Set<String>,
+    bestHints: Map<String, Int>,
     onLevelClick: (BundledMurdokuLevel) -> Unit,
     onGenerateClick: () -> Unit,
     onDeleteLevel: (BundledMurdokuLevel) -> Unit,
@@ -134,26 +135,69 @@ fun MurdokuOwnLevelsPage(
 ) {
     val colors = LocalSudokuColors.current
     var pendingDelete by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
+    var filter by remember { mutableStateOf(MurdokuLevelCatalog.Filter()) }
+    val entries = remember(levels, solved, bestHints) {
+        MurdokuLevelCatalog.buildEntries(levels, solved, bestHints)
+    }
+    val visible = remember(entries, filter) { MurdokuLevelCatalog.filterEntries(entries, filter) }
+    val difficulties = remember(entries) { MurdokuLevelCatalog.availableDifficulties(entries) }
+    val sizes = remember(entries) { MurdokuLevelCatalog.availableSizes(entries) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            stringResource(R.string.murdoku_own_levels_title),
+            stringResource(R.string.murdoku_levels_list_title),
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.title
         )
-        if (levels.isEmpty()) {
-            Text(
-                stringResource(R.string.murdoku_no_own_levels),
-                fontSize = 13.sp,
-                color = colors.info
-            )
+        // Filter: Schwierigkeit
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            DifficultyChip(label = stringResource(R.string.murdoku_diff_all), selected = filter.difficulty == null) {
+                filter = filter.copy(difficulty = null)
+            }
+            difficulties.forEach { d ->
+                DifficultyChip(
+                    label = stringResource(difficultyLabelRes(d)),
+                    selected = filter.difficulty == d
+                ) { filter = filter.copy(difficulty = if (filter.difficulty == d) null else d) }
+            }
         }
-        levels.forEach { level ->
+        // Filter: Größe
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            DifficultyChip(label = stringResource(R.string.murdoku_diff_all), selected = filter.size == null) {
+                filter = filter.copy(size = null)
+            }
+            sizes.forEach { area ->
+                val n = kotlin.math.sqrt(area.toDouble()).toInt()
+                DifficultyChip(label = "${n}×${n}", selected = filter.size == area) {
+                    filter = filter.copy(size = if (filter.size == area) null else area)
+                }
+            }
+        }
+        // Filter: Status (gelöst/ungelöst)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            val statuses = listOf(
+                MurdokuLevelCatalog.Status.ALL to R.string.murdoku_status_all,
+                MurdokuLevelCatalog.Status.SOLVED to R.string.murdoku_status_solved,
+                MurdokuLevelCatalog.Status.UNSOLVED to R.string.murdoku_status_unsolved
+            )
+            statuses.forEach { (st, res) ->
+                DifficultyChip(label = stringResource(res), selected = filter.status == st) {
+                    filter = filter.copy(status = st)
+                }
+            }
+        }
+        if (visible.isEmpty()) {
+            Text(stringResource(R.string.murdoku_no_own_levels), fontSize = 13.sp, color = colors.info)
+        }
+        visible.forEach { entry ->
             MurdokuLevelCard(
-                level = level,
+                level = entry.level,
                 onClick = onLevelClick,
-                onDelete = { pendingDelete = level },
-                onExport = { onExportLevel(level) }
+                solved = entry.solved,
+                bestHints = entry.bestHints,
+                isOwn = entry.level.generated,
+                onDelete = if (entry.level.generated) ({ pendingDelete = entry.level }) else null,
+                onExport = if (entry.level.generated) ({ onExportLevel(entry.level) }) else null
             )
         }
         Button(onClick = onGenerateClick, modifier = Modifier.fillMaxWidth()) {
@@ -181,57 +225,13 @@ fun MurdokuOwnLevelsPage(
     }
 }
 
-/**
- * Seite „Bereits vorhandene Level“: feste Level aus den Assets (per JSON-Import),
- * mit Schwierigkeits-Filter.
- */
-@Composable
-fun MurdokuBundledLevelsPage(
-    levels: List<BundledMurdokuLevel>,
-    onLevelClick: (BundledMurdokuLevel) -> Unit,
-    onBack: () -> Unit
-) {
-    val colors = LocalSudokuColors.current
-    // Schwierigkeits-Filter: null = alle Level. Vorhandene Stufen in fester Reihenfolge.
-    var selectedDifficulty by remember { mutableStateOf<String?>(null) }
-    val difficulties = remember(levels) {
-        BundledMurdokuLevel.DIFFICULTY_ORDER.filter { d -> levels.any { it.difficulty == d } }
-    }
-    val visibleLevels = remember(levels, selectedDifficulty) {
-        levels.filter { selectedDifficulty == null || it.difficulty == selectedDifficulty }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            stringResource(R.string.murdoku_bundled_levels_title),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.title
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            DifficultyChip(label = stringResource(R.string.murdoku_diff_all), selected = selectedDifficulty == null) {
-                selectedDifficulty = null
-            }
-            difficulties.forEach { d ->
-                DifficultyChip(
-                    label = stringResource(difficultyLabelRes(d)),
-                    selected = selectedDifficulty == d
-                ) { selectedDifficulty = if (selectedDifficulty == d) null else d }
-            }
-        }
-        visibleLevels.forEach { level -> MurdokuLevelCard(level, onLevelClick) }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.murdoku_back))
-        }
-    }
-}
-
 @Composable
 private fun MurdokuLevelCard(
     level: BundledMurdokuLevel,
     onClick: (BundledMurdokuLevel) -> Unit,
+    solved: Boolean = false,
+    bestHints: Int? = null,
+    isOwn: Boolean = false,
     onDelete: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null
 ) {
@@ -255,6 +255,32 @@ private fun MurdokuLevelCard(
                     fontSize = 13.sp,
                     color = colors.info
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (solved) {
+                        Text(
+                            stringResource(R.string.murdoku_solved_stamp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF2E7D32)
+                        )
+                    }
+                    if (bestHints != null) {
+                        Text(
+                            if (bestHints == 0) stringResource(R.string.murdoku_solo_medal)
+                            else stringResource(R.string.murdoku_best_hints, bestHints),
+                            fontSize = 12.sp,
+                            color = colors.info
+                        )
+                    }
+                    if (isOwn) {
+                        Text(
+                            stringResource(R.string.murdoku_own_badge),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.info
+                        )
+                    }
+                }
             }
             if (onExport != null) {
                 IconButton(onClick = onExport) {

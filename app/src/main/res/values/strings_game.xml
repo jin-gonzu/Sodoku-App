@@ -515,4 +515,14 @@
     <string name="murdoku_win_murderer">Der Mörder ist %1$s (%2$s) – allein mit dem Opfer in: %3$s.</string>
     <string name="murdoku_win_hints">Hinweise verwendet: %1$d</string>
     <string name="murdoku_win_solo">Ohne Hinweise gelöst – Solo!</string>
+    <string name="murdoku_levels_list_title">Alle Fälle</string>
+    <string name="murdoku_filter_size">Größe</string>
+    <string name="murdoku_filter_status">Status</string>
+    <string name="murdoku_status_all">Alle</string>
+    <string name="murdoku_status_solved">Gelöst</string>
+    <string name="murdoku_status_unsolved">Ungelöst</string>
+    <string name="murdoku_solved_stamp">Gelöst ✓</string>
+    <string name="murdoku_best_hints">Beste Tippzahl: %1$d</string>
+    <string name="murdoku_solo_medal">Solo</string>
+    <string name="murdoku_own_badge">Eigen</string>
 </resources>
