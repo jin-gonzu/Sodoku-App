@@ -108,7 +108,8 @@ private fun HomeChoiceButton(title: String, description: String, onClick: () -> 
 fun MurdokuModeMenu(
     onLevels: () -> Unit,
     onDebugClick: () -> Unit,
-    onObjectDebugClick: () -> Unit
+    onObjectDebugClick: () -> Unit,
+    onTutorial: () -> Unit = {}
 ) {
     val colors = LocalSudokuColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -118,6 +119,10 @@ fun MurdokuModeMenu(
             fontWeight = FontWeight.SemiBold,
             color = colors.title
         )
+        // Tutorial (WP35): zweiphasige Einführung (Demo 4×4 + „Tutorial Wohnung“ 6×6)
+        Button(onClick = onTutorial, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_tutorial_start))
+        }
         Button(onClick = onLevels, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.murdoku_levels_list_title))
         }
@@ -335,6 +340,7 @@ private fun difficultyLabelRes(difficulty: String): Int = when (difficulty) {
     "medium" -> R.string.diff_medium
     "hard" -> R.string.diff_hard
     "expert" -> R.string.murdoku_diff_expert
+    "tutorial" -> R.string.murdoku_diff_tutorial
     else -> R.string.murdoku_diff_uncategorized
 }
 

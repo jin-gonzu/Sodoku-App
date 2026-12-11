@@ -120,10 +120,19 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ### Gruppe D – Große Features (eigene Arbeitspakete)
 
-- **D1 Tutorial (WP35)** – Zwei Phasen (Demo-Level 4×4 + "Tutorial Wohnung" 6×6),
-  Coach-Karte mit Spotlight/Dimming, Schritt-Zähler, Skip, gezielte Fehlermeldungen,
-  eigener Save-Slot. Lokal existiert nur der statische Hilfe-Dialog.
-  > Empfohlenes Modell: Mistral Large 4 Hoch – Sehr komplexes Feature mit neuen UI-Komponenten (Coach-Karte, Spotlight), Spiel-Logik (Schritt-Zähler, Skip), gezielten Fehlermeldungen und eigenem Persistenz-Slot. Hohe Fehlschlagskosten bei falscher Architektur.
+- **D1 Tutorial (WP35) — ERLEDIGT 4ac4dd8**
+  Zwei Phasen (Demo-Level 4×4 + "Tutorial Wohnung" 6×6) als programmatische Level
+  mit strukturierten Clues (`TutorialLevels`, eigene levelId `tutorial:…` → eigener
+  Save-Slot). Reiner Flow `TutorialFlow` (22 + 28 Schritte, Schritt-Zähler, Skip,
+  gezielte Fehlermeldungen, liveCandidates, Verdict-Sprung Phase 1→2, getestet in
+  TutorialFlowTest – Level-Lösungen parität zur Referenz). Coach-Karte
+  (`TutorialCoach`) mit Spotlight/Dimming, Schritt-Zähler n/total, Skip und
+  Fehlertexten. Persistenz: Spielstand unter `murdoku_game_tutorial_*`, Fortschritt
+  (Phase/Schritt/aktiv) unter `murdoku_tutorial_progress` (TutorialProgressTest).
+  Wiring in MurdokuViewModel/MurdokuScreen/SudokuApp: X-Tool/Hint/Zahnrad vom Flow
+  gesteuert, Verdict als In-Composition-Overlay (Zurück in Phase 1 gesperrt),
+  Einstellungs-Panel im Spiel, Einstieg „Tutorial starten" im Murdoku-Menü.
+  Auto-Opfer, Timer, Stats und Gelöst-Stempel bleiben im Tutorial unangetastet.
 - **D2 Level-Editor (WP36)** – Räume/Boden/Objekte/Global-Ebenen, Wände/Fenster/Türen
   kantenweise (Engine kann beides bereits: `MurdokuBoardFeatures`), Objekte begehbar/
   blockiert pro Level, Verdächtigen-Editor mit Merkmalen, Clue-Builder,

@@ -173,6 +173,27 @@ class GameRepository(private val store: DataStore<Preferences>) {
         }
     }
 
+    /**
+     * Tutorial-Fortschritt (eigener Save-Slot, WP35): Phase + Schritt + aktiv.
+     * Als JSON unter „murdoku_tutorial_progress“ – unabhängig von den Level-Slots.
+     */
+    suspend fun loadTutorialProgress(): String? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_TUTORIAL_PROGRESS]
+    }
+
+    suspend fun saveTutorialProgress(progressJson: String) {
+        store.edit { it[KEY_MURDOKU_TUTORIAL_PROGRESS] = progressJson }
+    }
+
+    suspend fun clearTutorialProgress() {
+        store.edit { it.remove(KEY_MURDOKU_TUTORIAL_PROGRESS) }
+    }
+
     suspend fun saveStats(stats: Stats) {
         store.edit { it[KEY_STATS] = json.encodeToString(stats) }
     }
@@ -224,6 +245,8 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_MURDOKU_FILTER_DIFFICULTY = stringPreferencesKey("murdoku_filter_difficulty")
         private val KEY_MURDOKU_FILTER_SIZE = stringPreferencesKey("murdoku_filter_size")
         private val KEY_MURDOKU_FILTER_STATUS = stringPreferencesKey("murdoku_filter_status")
+        // Tutorial-Fortschritt (WP35): eigener Slot für Phase/Schritt/aktiv
+        private val KEY_MURDOKU_TUTORIAL_PROGRESS = stringPreferencesKey("murdoku_tutorial_progress")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }

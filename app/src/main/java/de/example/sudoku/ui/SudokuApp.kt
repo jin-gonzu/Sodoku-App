@@ -99,6 +99,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var murdokuGenThemeId by rememberSaveable { mutableStateOf<String?>(null) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
+    /** Tutorial-Phase (WP35): 0 = aus, 1 = Demo 4×4, 2 = Tutorial Wohnung 6×6. */
+    var tutorialPhase by rememberSaveable { mutableStateOf(0) }
     var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
     /** Anstehender Modus-Wechsel mit Bestätigungsfrage (Issue #37), null = kein Dialog. */
@@ -138,6 +140,24 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         noteMode = false
         murdokuTool = MurdokuTool.PLACE
         currentScreen = AppScreen.GAME
+    }
+
+    /** Tutorial-Phase starten (WP35): eigenes Level mit eigenem Save-Slot („tutorial:…“). */
+    fun startTutorial(phase: Int) {
+        gameKind = GameKind.MURDOKU
+        vm.setLastKind(GameKind.MURDOKU.name)
+        tutorialPhase = phase
+        murdokuVm.startTutorial(phase)
+        noteMode = false
+        murdokuTool = MurdokuTool.PLACE
+        currentScreen = AppScreen.GAME
+    }
+
+    /** Tutorial verlassen: Flow beenden und zurück zum Murdoku-Menü. */
+    fun exitTutorial() {
+        murdokuVm.endTutorial()
+        tutorialPhase = 0
+        currentScreen = AppScreen.MURDOKU_LEVELS
     }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen
@@ -234,7 +254,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     } else MurdokuModeMenu(
                         onLevels = { currentScreen = AppScreen.MURDOKU_LEVELS_LIST },
                         onDebugClick = { murdokuDebugLevel = -1; currentScreen = AppScreen.MURDOKU_DEBUG },
-                        onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG }
+                        onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG },
+                        onTutorial = { startTutorial(1) }
                     )
                 }
                 AppScreen.MURDOKU_LEVELS_LIST -> {
@@ -315,17 +336,26 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             showErrors = settings.showErrors,
                             tool = murdokuTool,
                             onToolChange = { murdokuTool = it },
-                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
+                            onBack = {
+                                if (tutorialPhase != 0) exitTutorial() else currentScreen = AppScreen.MURDOKU_LEVELS
+                            },
                             onNextLevel = {
-                                val currentLevelId = murdokuState.levelId
-                                val nextLevel = findNextLevel(currentLevelId)
-                                if (nextLevel != null) {
-                                    startMurdokuLevel(nextLevel)
+                                if (tutorialPhase != 0) {
+                                    exitTutorial()
                                 } else {
-                                    // Kein nächstes Level: zurück zur Level-Liste
-                                    currentScreen = AppScreen.MURDOKU_LEVELS_LIST
+                                    val currentLevelId = murdokuState.levelId
+                                    val nextLevel = findNextLevel(currentLevelId)
+                                    if (nextLevel != null) {
+                                        startMurdokuLevel(nextLevel)
+                                    } else {
+                                        // Kein nächstes Level: zurück zur Level-Liste
+                                        currentScreen = AppScreen.MURDOKU_LEVELS_LIST
+                                    }
                                 }
-                            }
+                            },
+                            // Tutorial (WP35): Verdict „Weiter“ lädt Phase 2
+                            onTutorialAdvance = { startTutorial(2) },
+                            onTutorialExit = { exitTutorial() }
                         )
                     } else {
                         GameContent(

@@ -14,7 +14,7 @@ import de.example.sudoku.model.walkableCellsOf
  */
 /** Stabile Level-ID für pro-Level-Persistenz und Gelöst-Stempel (WP33/34). */
 fun BundledMurdokuLevel.levelId(): String =
-    if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title"
+    customLevelId.ifEmpty { if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title" }
 
 data class BundledMurdokuLevel(
     val title: String,
@@ -82,7 +82,12 @@ data class BundledMurdokuLevel(
     /** Objekt-Farben aus der JSON: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
     /** Schwierigkeit aus dem Asset-Unterordner (very-easy/easy/medium/hard/expert/uncategorized). */
-    val difficulty: String = UNCATEGORIZED
+    val difficulty: String = UNCATEGORIZED,
+    /**
+     * Eigene Level-ID (leer = Default über Titel/Seed). Tutorial-Level nutzen sie für
+     * ihren eigenen Save-Slot („tutorial:…“), ohne die normalen Level-Slots zu berühren.
+     */
+    val customLevelId: String = ""
 ) {
     companion object {
         const val UNCATEGORIZED = "uncategorized"

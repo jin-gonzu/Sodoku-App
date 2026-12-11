@@ -212,10 +212,11 @@ internal fun MurdokuActionButton(
     enabled: Boolean,
     contentDescription: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Box(
-        Modifier
+        modifier
             .size(44.dp)
             .clip(CircleShape)
             .background(if (enabled) container else Color(0xFFE0E0E0))
