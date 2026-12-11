@@ -73,6 +73,13 @@ class MurdokuViewModel(
     /** Ermittlungshilfe beim Auswählen (Referenz settings.helpMode: FULL/REDUCED/NONE). */
     val helpMode: StateFlow<HelpMode> = _helpMode.asStateFlow()
 
+    private val _solvedLevels = MutableStateFlow<Set<String>>(emptySet())
+    /** Gelöste Level-IDs (Referenz: solved-set, für Gelöst-Stempel in der Level-Liste). */
+    val solvedLevels: StateFlow<Set<String>> = _solvedLevels.asStateFlow()
+    private val _bestHints = MutableStateFlow<Map<String, Int>>(emptyMap())
+    /** Beste Tippzahl pro Level-ID (Referenz: best hints, Solo-Medaille bei 0). */
+    val bestHints: StateFlow<Map<String, Int>> = _bestHints.asStateFlow()
+
     /** Ergebnis des "Hinweise prüfen"-Dialogs; null = Dialog geschlossen. */
     private val _clueCheck = MutableStateFlow<MurdokuMessage?>(null)
     val clueCheck: StateFlow<MurdokuMessage?> = _clueCheck.asStateFlow()
@@ -90,7 +97,7 @@ class MurdokuViewModel(
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** Serialisiert asynchrone/blockierende Saves des Spielstands (neuester Stand gewinnt). */
-    private val saveQueue = SaveQueue<SavedMurdokuGame>(saveScope, write = { game -> repository.saveMurdokuGame(game) })
+    private val saveQueue = SaveQueue<SavedMurdokuGame>(saveScope, write = { game -> repository.saveMurdokuGame(game.levelId, game) })
 
     init {
         viewModelScope.launch {
@@ -100,13 +107,22 @@ class MurdokuViewModel(
             _helpMode.value = persisted.settings.helpMode
             loaded = true
 
-            val saved = repository.loadMurdokuGame()
+            _solvedLevels.value = repository.loadMurdokuSolved()
+            _bestHints.value = repository.loadMurdokuBestHints()
+            // Pro-Level-Spielstand (WP33): zuletzt gespieltes Level wieder aufnehmen,
+            // sonst alter globaler Slot (Migration), sonst neuer Fall.
+            val lastId = repository.loadLastMurdokuLevel()
+            val saved = repository.loadMurdokuGame(lastId ?: "")
+                ?: repository.loadMurdokuGame("") // alter globaler Slot
             val restored = saved?.let { runCatching { it.toState() }.getOrNull() }
             if (restored != null) {
                 _elapsed.value = saved.elapsed
                 undoStack.clear()
                 undoStack.addAll(saved.undo)
                 _state.value = restored.copy(undoDepth = saved.undo.size)
+                if (restored.levelId.isNotEmpty()) {
+                    viewModelScope.launch { runCatching { repository.saveLastMurdokuLevel(restored.levelId) } }
+                }
             } else {
                 // Kein oder beschädigter Spielstand: neuer Fall statt leerem Brett.
                 startNewGame(Difficulty.EASY, size = MurdokuGenerator.DEFAULT_SIZE)
@@ -139,6 +155,8 @@ class MurdokuViewModel(
     /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
     fun loadLevel(level: BundledMurdokuLevel) {
         generationJob?.cancel()
+        // Vorherigen Stand unter seiner Level-ID sichern (Referenz: pro Level persistiert)
+        save()
         val previous = _state.value
         // Ein angefangener, aber abgebrochener Fall beendet die Serie.
         if (!previous.isLoading && !previous.finished && previous.size > 0 && previous.values != previous.givens) {
@@ -147,10 +165,27 @@ class MurdokuViewModel(
         undoStack.clear()
         _elapsed.value = 0
         _clueCheckPersons.value = emptySet()
-        val state = level.toState()
-        updateStats(statKey(GameMode.MURDOKU, state.difficulty)) { it.copy(played = it.played + 1) }
-        _state.value = state
-        save()
+        val fresh = level.toState()
+        viewModelScope.launch {
+            // Gespeicherten Fortschritt dieses Levels wieder aufnehmen (falls vorhanden)
+            val saved = repository.loadMurdokuGame(fresh.levelId)
+            val restored = saved?.let { runCatching { it.toState() }.getOrNull() }
+            val state = if (restored != null) {
+                _elapsed.value = saved.elapsed
+                undoStack.clear()
+                undoStack.addAll(saved.undo)
+                restored.copy(
+                    difficulty = fresh.difficulty,
+                    isLoading = false,
+                    message = MurdokuMessage.Resumed,
+                    undoDepth = saved.undo.size
+                )
+            } else fresh
+            _state.value = state
+            updateStats(statKey(GameMode.MURDOKU, state.difficulty)) { it.copy(played = it.played + 1) }
+            runCatching { repository.saveLastMurdokuLevel(state.levelId) }
+            save()
+        }
     }
 
     private fun startNewGame(
@@ -635,13 +670,16 @@ class MurdokuViewModel(
     fun saveNowBlocking() {
         val s = _state.value
         if (!loaded || s.isLoading || s.size == 0) return
-        saveQueue.saveNow(SavedMurdokuGame.from(s, _elapsed.value, undoStack.toList()))
+        if (s.levelId.isNotEmpty()) {
+            saveQueue.saveNow(SavedMurdokuGame.from(s, _elapsed.value, undoStack.toList()))
+        }
     }
 
     private fun save() {
         val s = _state.value
-        if (!loaded || s.isLoading || s.size == 0) return
+        if (!loaded || s.isLoading || s.size == 0 || s.levelId.isEmpty()) return
         saveQueue.enqueue(SavedMurdokuGame.from(s, _elapsed.value, undoStack.toList()))
+        viewModelScope.launch { runCatching { repository.saveLastMurdokuLevel(s.levelId) } }
     }
 
     // ---------------------------------------------------------------- Hilfsfunktionen
@@ -653,6 +691,23 @@ class MurdokuViewModel(
     }
 
     private fun onSolved(s: MurdokuState) {
+        // Referenz storage: solved-set + beste Tippzahl pro Level persistieren
+        if (s.levelId.isNotEmpty()) {
+            viewModelScope.launch {
+                runCatching {
+                    val solved = repository.loadMurdokuSolved() + s.levelId
+                    repository.saveMurdokuSolved(solved)
+                    _solvedLevels.value = solved
+                    val best = repository.loadMurdokuBestHints().toMutableMap()
+                    val cur = best[s.levelId]
+                    if (cur == null || s.hints < cur) {
+                        best[s.levelId] = s.hints
+                        repository.saveMurdokuBestHints(best)
+                        _bestHints.value = best
+                    }
+                }
+            }
+        }
         val time = _elapsed.value
         updateStats(statKey(GameMode.MURDOKU, s.difficulty)) { e ->
             val streak = e.streak + 1

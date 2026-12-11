@@ -163,6 +163,7 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     isLoading = false,
     message = MurdokuMessage.LevelLoaded(title),
     levelTitle = title,
+    levelId = if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title",
     customClueTexts = clueTexts,
     solutionHints = solutionHints,
     regionFloorTypes = regionFloorTypes,

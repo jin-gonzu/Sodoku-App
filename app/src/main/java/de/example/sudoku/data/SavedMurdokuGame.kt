@@ -51,6 +51,8 @@ data class SavedMurdokuGame(
     val elapsed: Int = 0,
     /** Titel eines festen Levels (leer bei generierten Fällen). */
     val levelTitle: String = "",
+    /** Stabile Level-ID für den pro-Level-Spielstand-Schlüssel. */
+    val levelId: String = "",
     /** Original-Clues als Freitext pro Person (Index person-1). */
     val customClueTexts: List<String> = emptyList(),
     /** Originale Lösungsschritte als Freitext. */
@@ -118,6 +120,7 @@ data class SavedMurdokuGame(
             isLoading = false,
             message = MurdokuMessage.Resumed,
             levelTitle = levelTitle,
+            levelId = levelId,
             customClueTexts = customClueTexts,
             solutionHints = solutionHints,
             regionFloorTypes = regionFloorTypes,
@@ -156,6 +159,7 @@ data class SavedMurdokuGame(
             hints = s.hints,
             elapsed = elapsed,
             levelTitle = s.levelTitle,
+            levelId = s.levelId,
             customClueTexts = s.customClueTexts,
             solutionHints = s.solutionHints,
             regionFloorTypes = s.regionFloorTypes,

@@ -77,6 +77,11 @@ data class MurdokuState(
     val stagedHint: StagedHint? = null,
     /** Titel eines festen (mitgelieferten) Levels, leer bei generierten Fällen. */
     val levelTitle: String = "",
+    /**
+     * Stabile Level-ID für den pro-Level-Spielstand (Referenz storage.ts: pro Level-ID
+     * persistiert). „bundled:<title>“ bzw. „gen:<seed>:<size>“.
+     */
+    val levelId: String = "",
     /** Original-Clues als Freitext pro Person (Index person-1), z. B. 1:1 von murdoku.com übernommen. */
     val customClueTexts: List<String> = emptyList(),
     /** Originale Lösungsschritte als Freitext (z. B. player hints von murdoku.com). */

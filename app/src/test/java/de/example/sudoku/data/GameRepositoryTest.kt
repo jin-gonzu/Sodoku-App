@@ -159,8 +159,8 @@ class GameRepositoryTest {
             hints = 3,
             isLoading = false
         )
-        repo.saveMurdokuGame(SavedMurdokuGame.from(state, 123))
-        val loaded = repo.loadMurdokuGame()
+        repo.saveMurdokuGame("bundled:test", SavedMurdokuGame.from(state, 123))
+        val loaded = repo.loadMurdokuGame("bundled:test")
         assertNotNull(loaded)
         val restored = loaded!!.toState()
         assertEquals(state.regions, restored.regions)
@@ -202,12 +202,52 @@ class GameRepositoryTest {
             SavedMurdokuUndo(List(cells) { 0 }, List(cells) { 0 }, List(cells) { 0 }, -1, 1, -1, 4),
             SavedMurdokuUndo(List(cells) { 0 }.toMutableList().also { it[0] = 1 }.toList(), List(cells) { 0 }, List(cells) { 0 }, 0, 1, -1, 4)
         )
-        repo.saveMurdokuGame(SavedMurdokuGame.from(state, 42, undo))
-        val loaded = repo.loadMurdokuGame()
+        repo.saveMurdokuGame("gen:1:4", SavedMurdokuGame.from(state, 42, undo))
+        val loaded = repo.loadMurdokuGame("gen:1:4")
         assertNotNull(loaded)
         assertEquals(undo, loaded!!.undo)
         // alter Spielstand ohne Undo-Feld bleibt kompatibel (leer)
         assertEquals(0, SavedMurdokuGame.from(state, 1).undo.size)
+    }
+
+    @Test
+    fun `MurdokuPerLevel - zwei Level haben unabhängige Spielstände, solved und bestHints persistieren (WP33)`() = runBlocking {
+        val repo = makeRepo()
+        val size = 4
+        val cells = size * size
+        fun stateWith(levelId: String, placed: Int) = MurdokuState(
+            difficulty = Difficulty.EASY,
+            size = size,
+            regions = List(cells) { 0 },
+            victimCell = -1,
+            victimPerson = 4,
+            givens = List(cells) { 0 },
+            clues = listOf(de.example.sudoku.model.MurdokuClue(1, de.example.sudoku.model.MurdokuClueType.IN_ROW, value = 0)),
+            solution = List(cells) { 0 },
+            values = List(cells) { 0 }.toMutableList().also { if (placed >= 0) it[placed] = 1 }.toList(),
+            levelId = levelId,
+            isLoading = false
+        )
+        // Level A und B unterschiedlich speichern
+        repo.saveMurdokuGame("bundled:a", SavedMurdokuGame.from(stateWith("bundled:a", -1), 10))
+        repo.saveMurdokuGame("bundled:b", SavedMurdokuGame.from(stateWith("bundled:b", 5), 20))
+        assertEquals(0, repo.loadMurdokuGame("bundled:a")!!.values[0])
+        assertEquals(1, repo.loadMurdokuGame("bundled:b")!!.values[5])
+        assertEquals(10, repo.loadMurdokuGame("bundled:a")!!.elapsed)
+        assertEquals(20, repo.loadMurdokuGame("bundled:b")!!.elapsed)
+        // letzter Stand: Level B
+        repo.saveLastMurdokuLevel("bundled:b")
+        assertEquals("bundled:b", repo.loadLastMurdokuLevel())
+        // solved-set + best hints
+        repo.saveMurdokuSolved(setOf("bundled:a"))
+        assertEquals(setOf("bundled:a"), repo.loadMurdokuSolved())
+        repo.saveMurdokuBestHints(mapOf("bundled:a" to 0, "bundled:b" to 3))
+        assertEquals(0, repo.loadMurdokuBestHints()["bundled:a"])
+        assertEquals(3, repo.loadMurdokuBestHints()["bundled:b"])
+        // Löschen eines Levels löscht nur dessen Slot
+        repo.deleteMurdokuGame("bundled:a")
+        assertEquals(null, repo.loadMurdokuGame("bundled:a"))
+        assertEquals(1, repo.loadMurdokuGame("bundled:b")!!.values[5])
     }
 
     @Test
@@ -236,8 +276,8 @@ class GameRepositoryTest {
             selectedPerson = 3,
             isLoading = false
         )
-        repo.saveMurdokuGame(SavedMurdokuGame.from(state, 42))
-        val loaded = repo.loadMurdokuGame()
+        repo.saveMurdokuGame("bundled:test2", SavedMurdokuGame.from(state, 42))
+        val loaded = repo.loadMurdokuGame("bundled:test2")
         assertNotNull(loaded)
         // wirft vor dem Fix eine IllegalArgumentException (size in 5..16)
         val restored = loaded!!.toState()

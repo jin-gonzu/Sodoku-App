@@ -86,14 +86,13 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ### Gruppe C – Persistenz & Levelverwaltung
 
-- **C1 Spielstand pro Level (WP33)**
-  Referenz: pro Level-ID — Platzierungen, Kreuze, Notizen, komplette Undo-Historie,
-  verbrauchte Zeit, Tippzähler; global — Gelöst-Menge, beste Tippzahl, Filter,
-  Einstellungen. Lokal: genau ein globaler Slot `murdoku_game_v1`; Fortschritt geht beim
-  Levelwechsel verloren.
-  Umsetzung: `data/GameRepository.kt` + `SavedMurdokuGame` um Level-ID-Schlüssel erweitern;
-  Level-Status (gelöst, beste Tippzahl, Bestzeit) pro Level persistieren.
-  Abnahme: Repository-Tests (zwei Level unabhängig, Restore identisch).
+- **C1 Spielstand pro Level — ERLEDIGT (WP33)**
+  Pro-Level-Schlüssel `murdoku_game_<levelId>` (levelId = „bundled:<title>“ /
+  „gen:<seed>:<size>“), letzter Stand via `murdoku_last_level` wieder aufgenommen,
+  Undo-Historie inklusive; solved-set und beste Tippzahl pro Level persistiert
+  (`solvedLevels`/`bestHints`-Flows im ViewModel für die Level-Liste). Migration: alter
+  globaler Slot `murdoku_game_v1` wird als Fallback gelesen. Test: MurdokuPerLevel in
+  GameRepositoryTest (zwei Level unabhängig, delete, solved/bestHints, last).
 - **C2 Vereinheitlichte Level-Liste (WP34)**
   Referenz: EINE Liste (gebündelt + eigene), sortiert Schwierigkeit → Fläche → Titel;
   Filter Schwierigkeit/Größe/Status (gelöst/ungelöst) persistiert; Brett-Miniatur,

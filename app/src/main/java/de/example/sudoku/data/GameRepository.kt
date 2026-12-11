@@ -69,17 +69,74 @@ class GameRepository(private val store: DataStore<Preferences>) {
         return prefs[KEY_STATS]?.let { runCatching { json.decodeFromString<Stats>(it) }.getOrNull() } ?: Stats()
     }
 
-    suspend fun loadMurdokuGame(): SavedMurdokuGame? {
+    /**
+     * Pro-Level-Spielstand (Referenz storage.ts: Schlüssel pro Level-ID) –
+     * „murdoku_game_<levelId>“. levelId leer = alter globaler Slot (Migration).
+     */
+    suspend fun loadMurdokuGame(levelId: String = ""): SavedMurdokuGame? {
         val prefs = try {
             store.data.first()
         } catch (e: IOException) {
             emptyPreferences()
         }
-        return prefs[KEY_MURDOKU_GAME]?.let { runCatching { json.decodeFromString<SavedMurdokuGame>(it) }.getOrNull() }
+        val key = if (levelId.isEmpty()) KEY_MURDOKU_GAME else murdokuGameKey(levelId)
+        return prefs[key]?.let { runCatching { json.decodeFromString<SavedMurdokuGame>(it) }.getOrNull() }
     }
 
-    suspend fun saveMurdokuGame(game: SavedMurdokuGame) {
-        store.edit { it[KEY_MURDOKU_GAME] = json.encodeToString(game) }
+    suspend fun saveMurdokuGame(levelId: String, game: SavedMurdokuGame) {
+        // levelId leer = alter globaler Slot (Migration)
+        val key = if (levelId.isEmpty()) KEY_MURDOKU_GAME else murdokuGameKey(levelId)
+        store.edit { it[key] = json.encodeToString(game) }
+    }
+
+    suspend fun deleteMurdokuGame(levelId: String) {
+        store.edit { it.remove(murdokuGameKey(levelId)) }
+    }
+
+    /** Zuletzt gespieltes Level (Referenz: Resume des zuletzt offenen Falls). */
+    suspend fun loadLastMurdokuLevel(): String? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_LAST_MURDOKU_LEVEL]
+    }
+
+    suspend fun saveLastMurdokuLevel(levelId: String) {
+        store.edit { it[KEY_LAST_MURDOKU_LEVEL] = levelId }
+    }
+
+    /** Gelöste Murdoku-Level (Referenz: solved-set pro Level-ID, für Gelöst-Stempel). */
+    suspend fun loadMurdokuSolved(): Set<String> {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_SOLVED]?.let {
+            runCatching { json.decodeFromString<List<String>>(it).toSet() }.getOrNull()
+        } ?: emptySet()
+    }
+
+    suspend fun saveMurdokuSolved(solved: Set<String>) {
+        store.edit { it[KEY_MURDOKU_SOLVED] = json.encodeToString(solved.toList()) }
+    }
+
+    /** Beste (niedrigste) Tippzahl pro Level (Referenz: best hints, Solo-Medaille bei 0). */
+    suspend fun loadMurdokuBestHints(): Map<String, Int> {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_BEST_HINTS]?.let {
+            runCatching { json.decodeFromString<Map<String, Int>>(it) }.getOrNull()
+        } ?: emptyMap()
+    }
+
+    suspend fun saveMurdokuBestHints(best: Map<String, Int>) {
+        store.edit { it[KEY_MURDOKU_BEST_HINTS] = json.encodeToString(best) }
     }
 
     suspend fun saveShowErrors(showErrors: Boolean) {
@@ -134,6 +191,12 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_AUTO_CANDIDATES = booleanPreferencesKey("auto_candidates")
         private val KEY_MURDOKU_HELP_MODE = stringPreferencesKey("murdoku_help_mode")
         private val KEY_MURDOKU_GAME = stringPreferencesKey("murdoku_game_v1")
+        private val KEY_LAST_MURDOKU_LEVEL = stringPreferencesKey("murdoku_last_level")
+        private val KEY_MURDOKU_SOLVED = stringPreferencesKey("murdoku_solved_v1")
+        private val KEY_MURDOKU_BEST_HINTS = stringPreferencesKey("murdoku_best_hints_v1")
+
+        private fun murdokuGameKey(levelId: String) =
+            stringPreferencesKey("murdoku_game_" + levelId.replace(Regex("[^A-Za-z0-9_-]"), "_"))
         private val KEY_LAST_KIND = stringPreferencesKey("last_game_kind")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
