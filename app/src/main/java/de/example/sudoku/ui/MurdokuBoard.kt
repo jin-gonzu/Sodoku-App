@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import de.example.sudoku.R
+import de.example.sudoku.logic.murdoku.InvestigationHelp
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
@@ -61,6 +62,13 @@ fun MurdokuBoard(
      * Schon erledigte Zellen (gekreuzt/besetzt) werden mit HIGHLIGHT_DIM abgeblendet.
      */
     hintCells: Set<Int> = emptySet(),
+    /**
+     * Kandidaten-Highlight des ausgewählten Verdächtigen (Referenz: blaue Auswahl,
+     * secondary layer UNTER dem schwarzen Hint; Referenz CANDIDATE_BLUE).
+     */
+    selectionCells: Set<Int> = emptySet(),
+    /** Reduced-Help-Marken (Referenz helpMarks.ts): gestrichelte Konturen/Ringe, negiert rot. */
+    helpMarks: InvestigationHelp.HelpMarks? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = MurdokuPalette
@@ -281,6 +289,77 @@ fun MurdokuBoard(
                         else -> continue
                     }
                     drawRect(bg, Offset((i % n) * cell, (i / n) * cell), Size(cell, cell))
+                }
+                // Kandidaten-Highlight des Ausgewählten (Referenz: secondary layer,
+                // CANDIDATE_BLUE wash rgba(58,99,217,0.26) + blauer Ring mit weißer
+                // Innenlinie; HIGHLIGHT_DIM wenn die Person schon platziert ist).
+                if (selectionCells.isNotEmpty()) {
+                    val selWash = Color(58f / 255f, 99f / 255f, 217f / 255f, 0.26f)
+                    val selRing = Color(0xFF3A63D9)
+                    val selPlaced = state.values.contains(state.selectedPerson)
+                    val selAlpha = if (selPlaced) 0.7f else 1f
+                    val ringW = cell * 0.07f
+                    val whiteW = (cell * 0.018f).coerceAtLeast(1f)
+                    for (i in selectionCells) {
+                        val x = (i % n) * cell
+                        val y = (i / n) * cell
+                        val ruledOut = i in xMarkedCells || state.values[i] != 0
+                        val a = selAlpha * if (ruledOut) 0.7f else 1f
+                        drawRect(selWash.copy(alpha = selWash.alpha * a), Offset(x, y), Size(cell, cell))
+                        drawRect(
+                            selRing.copy(alpha = a), Offset(x + ringW / 2, y + ringW / 2),
+                            Size(cell - ringW, cell - ringW),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = ringW)
+                        )
+                        drawRect(
+                            Color.White.copy(alpha = a), Offset(x + ringW, y + ringW),
+                            Size(cell - 2 * ringW, cell - 2 * ringW),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = whiteW)
+                        )
+                    }
+                }
+                // Reduced-Help (Kommissar): Referenzen der Clues als gestrichelte
+                // Konturen/Ringe (Referenz helpMarks.ts, blau; negiert REF_RED).
+                helpMarks?.let { hm ->
+                    if (!hm.isEmpty()) {
+                        val blue = Color(0xFF3A63D9)
+                        val red = Color(0xFFCF463C)
+                        val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(cell * 0.08f, cell * 0.06f))
+                        val w = (cell * 0.045f).coerceAtLeast(2f)
+                        fun traceBoundary(cells: Set<Int>, color: Color) {
+                            for (i in cells) {
+                                val r = i / n; val c = i % n
+                                val x = c * cell; val y = r * cell
+                                fun side(nb: Int, draw: () -> Unit) {
+                                    if (nb !in cells) draw()
+                                }
+                                side(if (c > 0) i - 1 else -1) { drawLine(color, Offset(x, y), Offset(x, y + cell), strokeWidth = w, pathEffect = dash) }
+                                side(if (c < n - 1) i + 1 else -1) { drawLine(color, Offset(x + cell, y), Offset(x + cell, y + cell), strokeWidth = w, pathEffect = dash) }
+                                side(if (r > 0) i - n else -1) { drawLine(color, Offset(x, y), Offset(x + cell, y), strokeWidth = w, pathEffect = dash) }
+                                side(if (r < n - 1) i + n else -1) { drawLine(color, Offset(x, y + cell), Offset(x + cell, y + cell), strokeWidth = w, pathEffect = dash) }
+                            }
+                        }
+                        fun ringCells(cells: Set<Int>, color: Color) {
+                            val pad = cell * 0.1f
+                            for (i in cells) {
+                                drawRect(
+                                    color, Offset((i % n) * cell + pad, (i / n) * cell + pad),
+                                    Size(cell - 2 * pad, cell - 2 * pad),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, pathEffect = dash)
+                                )
+                            }
+                        }
+                        for (a in hm.areas) traceBoundary(a.cells, if (a.neg) red else blue)
+                        for (room in hm.rooms) traceBoundary((0 until n * n).filter { state.regions[it] == room }.toSet(), blue)
+                        for (room in hm.redRooms) traceBoundary((0 until n * n).filter { state.regions[it] == room }.toSet(), red)
+                        ringCells(hm.ring, blue)
+                        ringCells(hm.redRing, red)
+                        // Fenster/Türen leuchten auf (Referenz: windows/doors symbols)
+                        if (hm.windows) ringCells((0 until n * n).filter { state.windows.getOrElse(it) { false } }.toSet(), blue)
+                        if (hm.doors) ringCells((0 until n * n).filter { state.doors.getOrElse(it) { false } }.toSet(), blue)
+                        if (hm.redWindows) ringCells((0 until n * n).filter { state.windows.getOrElse(it) { false } }.toSet(), red)
+                        if (hm.redDoors) ringCells((0 until n * n).filter { state.doors.getOrElse(it) { false } }.toSet(), red)
+                    }
                 }
                 // Aktiver Hinweis (Referenz: primary highlight, HINT_BLACK) – über der
                 // Auswahl-Ebene, wash rgba(0,0,0,0.16) + schwarzer Ring; bereits

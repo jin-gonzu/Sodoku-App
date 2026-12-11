@@ -22,6 +22,7 @@ import de.example.sudoku.model.Difficulty
 import de.example.sudoku.model.GameMessage
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.GameState
+import de.example.sudoku.model.HelpMode
 import de.example.sudoku.model.KillerCage
 import de.example.sudoku.model.Settings
 import de.example.sudoku.model.StatEntry
@@ -153,6 +154,13 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
     fun setTheme(theme: AppTheme) {
         val updated = _settings.value.copy(theme = theme)
+        _settings.value = updated
+        viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
+    }
+
+    /** Ermittlungshilfe Murdoku (Referenz settings.helpMode), app-global persistiert. */
+    fun setHelpMode(mode: HelpMode) {
+        val updated = _settings.value.copy(helpMode = mode)
         _settings.value = updated
         viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
     }

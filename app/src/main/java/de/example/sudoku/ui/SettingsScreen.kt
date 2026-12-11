@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.Build
 import de.example.sudoku.R
 import de.example.sudoku.model.AppTheme
+import de.example.sudoku.model.HelpMode
 import de.example.sudoku.update.UpdateManager
 import kotlinx.coroutines.launch
 
@@ -46,6 +47,8 @@ fun SettingsScreen(
     currentTheme: AppTheme,
     onShowErrorsChange: (Boolean) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
+    helpMode: HelpMode = HelpMode.FULL,
+    onHelpModeChange: (HelpMode) -> Unit = {},
     onOpenStats: () -> Unit = {},
     updateManager: UpdateManager
 ) {
@@ -114,6 +117,39 @@ fun SettingsScreen(
                     )
                 }
                 Switch(checked = showErrors, onCheckedChange = onShowErrorsChange)
+            }
+        }
+
+        // Ermittlungshilfe Murdoku (Referenz settings.helpMode: Assistent/Kommissar/Meisterdetektiv)
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(R.string.murdoku_help_mode_title),
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.title
+                )
+                HelpMode.entries.forEach { mode ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onHelpModeChange(mode) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = helpMode == mode,
+                            onClick = { onHelpModeChange(mode) }
+                        )
+                        Text(
+                            stringResource(mode.labelRes),
+                            fontSize = 14.sp,
+                            color = colors.title
+                        )
+                    }
+                }
             }
         }
 

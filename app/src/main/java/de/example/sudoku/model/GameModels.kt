@@ -32,10 +32,21 @@ enum class AppTheme(@StringRes val labelRes: Int) {
 @Serializable
 data class KillerCage(val cells: List<Int>, val sum: Int)
 
+/** Ermittlungshilfe beim Auswählen (Referenz settings.helpMode: full/reduced/none). */
+enum class HelpMode(@StringRes val labelRes: Int) {
+    FULL(R.string.murdoku_help_full),
+    REDUCED(R.string.murdoku_help_reduced),
+    NONE(R.string.murdoku_help_none)
+}
+
+/** Titel der Einstellungs-Gruppe (murdoku_help_title ist bereits der Hilfe-Dialog). */
+val HELP_MODE_TITLE_RES: Int get() = R.string.murdoku_help_mode_title
+
 data class Settings(
     val showErrors: Boolean = false,
     val theme: AppTheme = AppTheme.LIGHT,
-    val autoCandidates: Boolean = false
+    val autoCandidates: Boolean = false,
+    val helpMode: HelpMode = HelpMode.FULL
 )
 
 /**

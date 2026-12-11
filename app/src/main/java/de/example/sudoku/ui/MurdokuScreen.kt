@@ -58,7 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
+import de.example.sudoku.logic.murdoku.InvestigationHelp
 import de.example.sudoku.logic.murdoku.MurdokuHintActions
+import de.example.sudoku.logic.murdoku.clues.EvalContext
+import de.example.sudoku.model.HelpMode
 import de.example.sudoku.logic.murdoku.generator.GenerationPhase
 import de.example.sudoku.R
 import de.example.sudoku.model.MurdokuTraits
@@ -87,6 +90,32 @@ fun MurdokuContent(
     val s by vm.state.collectAsStateWithLifecycle()
     val clueCheck by vm.clueCheck.collectAsStateWithLifecycle()
     val clueCheckPersons by vm.clueCheckPersons.collectAsStateWithLifecycle()
+    val helpMode by vm.helpMode.collectAsStateWithLifecycle()
+
+    // Ermittlungshilfe (Referenz settings.helpMode): FULL = Kandidaten-Schnittmenge
+    // blau, REDUCED = nur Clue-Referenzen gestrichelt, related cards pulsieren.
+    val helpCtx = remember(s.size, s.regions, s.objects, s.traitsArray, s.boardFeatures) {
+        EvalContext(
+            values = IntArray(s.cellCount), size = s.size, regions = s.regions.toIntArray(),
+            victimCell = -1, objects = s.objects.toIntArray(), attributes = s.traitsArray,
+            personCell = null, victimPerson = 0, features = s.boardFeatures
+        )
+    }
+    val selectionCells = remember(s.selectedPerson, helpMode, helpCtx, s.clues) {
+        if (helpMode == HelpMode.FULL && s.selectedPerson in 1..s.size)
+            InvestigationHelp.candidateHighlight(s.selectedPerson, s.clues, helpCtx) ?: emptySet()
+        else emptySet()
+    }
+    val helpMarks = remember(s.selectedPerson, helpMode, helpCtx, s.clues) {
+        if (helpMode == HelpMode.REDUCED && s.selectedPerson in 1..s.size)
+            InvestigationHelp.helpMarks(s.clues, s.selectedPerson, helpCtx).takeUnless { it.isEmpty() }
+        else null
+    }
+    val relatedPersons = remember(s.selectedPerson, s.clues, s.traitsArray, s.victimPerson) {
+        if (s.selectedPerson in 1..s.size)
+            InvestigationHelp.relatedSuspects(s.clues, s.selectedPerson, s.size, s.traitsArray, s.victimPerson)
+        else emptySet()
+    }
     val context = LocalContext.current
     val personNames = stringArrayResource(R.array.murdoku_names)
     val areaNames = stringArrayResource(R.array.murdoku_area_names)
@@ -311,7 +340,9 @@ fun MurdokuContent(
                     // Aktiver Hinweis: Fokus-Zellen (noch nicht erledigte) schwarz hervorheben
                     hintCells = s.activeHint?.let { a ->
                         MurdokuHintActions.focusCells(a, s.values.toIntArray(), s.marks, s.notes, s.size)
-                    } ?: emptySet()
+                    } ?: emptySet(),
+                    selectionCells = selectionCells,
+                    helpMarks = helpMarks
                 )
                 if (s.isLoading) {
                     val genProgress by vm.generationProgress.collectAsStateWithLifecycle()
@@ -436,7 +467,8 @@ fun MurdokuContent(
                     name = nameOf(person),
                     isVictim = false,
                     isSelected = person == s.selectedPerson,
-                    isPlaced = placed,
+                    isPlaced = s.values.contains(person),
+                    isRelated = person in relatedPersons,
                     clueTexts = clueTextsOf(person),
                     traits = traitTextsOf(person),
                     onClick = {
@@ -457,6 +489,7 @@ fun MurdokuContent(
                     isVictim = true,
                     isSelected = s.victimPerson == s.selectedPerson,
                     isPlaced = s.values.contains(s.victimPerson),
+                    isRelated = s.victimPerson in relatedPersons,
                     clueTexts = clueTextsOf(s.victimPerson).ifEmpty {
                         listOf(stringResource(R.string.murdoku_victim_card, personLabel(s.victimPerson, s.victimPerson), nameOf(s.victimPerson)))
                     },

@@ -18,6 +18,7 @@ import de.example.sudoku.logic.murdoku.generator.GenerationProgress
 import de.example.sudoku.logic.murdoku.generator.MurdokuGenerator
 import de.example.sudoku.logic.murdoku.toState
 import de.example.sudoku.model.Difficulty
+import de.example.sudoku.model.HelpMode
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuState
@@ -75,6 +76,10 @@ class MurdokuViewModel(
     private val _showErrors = MutableStateFlow(false)
     val showErrors: StateFlow<Boolean> = _showErrors.asStateFlow()
 
+    private val _helpMode = MutableStateFlow(HelpMode.FULL)
+    /** Ermittlungshilfe beim Auswählen (Referenz settings.helpMode: FULL/REDUCED/NONE). */
+    val helpMode: StateFlow<HelpMode> = _helpMode.asStateFlow()
+
     /** Ergebnis des "Hinweise prüfen"-Dialogs; null = Dialog geschlossen. */
     private val _clueCheck = MutableStateFlow<MurdokuMessage?>(null)
     val clueCheck: StateFlow<MurdokuMessage?> = _clueCheck.asStateFlow()
@@ -98,6 +103,7 @@ class MurdokuViewModel(
             val persisted = repository.load()
             _stats.value = persisted.stats
             _showErrors.value = persisted.settings.showErrors
+            _helpMode.value = persisted.settings.helpMode
             loaded = true
 
             val saved = repository.loadMurdokuGame()
@@ -212,6 +218,11 @@ class MurdokuViewModel(
     fun setShowErrors(enabled: Boolean) {
         _showErrors.value = enabled
         viewModelScope.launch { runCatching { repository.saveShowErrors(enabled) } }
+    }
+
+    fun setHelpMode(mode: HelpMode) {
+        _helpMode.value = mode
+        viewModelScope.launch { runCatching { repository.saveHelpMode(mode) } }
     }
 
     // ---------------------------------------------------------------- Eingaben

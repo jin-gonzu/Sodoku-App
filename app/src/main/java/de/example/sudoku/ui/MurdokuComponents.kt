@@ -1,6 +1,13 @@
 package de.example.sudoku.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,8 +49,21 @@ internal fun SuspectCard(
     clueTexts: List<String>,
     /** Merkmals-Kurztexte (Referenz: sichtbare Looks), leer = keine Anzeige. */
     traits: List<String> = emptyList(),
+    /** Verwandte Karte (clueRefs.relatedSuspects): pulsiert, sobald die gewählte Person darauf verweist. */
+    isRelated: Boolean = false,
     onClick: () -> Unit
 ) {
+    // Pulsieren der verwandten Karten (Referenz: related cards pulse)
+    val pulse = rememberInfiniteTransition(label = "relatedPulse")
+    val relatedAlpha by pulse.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "relatedAlpha"
+    )
     // Original-Stil (murdoku.com): runder Buchstaben-Avatar links,
     // daneben Name und Clue in einer hellen Sprechblasen-Karte.
     // Farben bewusst fest (nicht aus dem App-Theme) – Farbmodus ändert nichts.
@@ -50,7 +71,9 @@ internal fun SuspectCard(
     val avatarColor = personAvatarColor(label, isVictim)
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isRelated && !isSelected) relatedAlpha else 1f),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) Color(0xFFE9F1FA) else Color(0xFFF7F7F5)
         ),

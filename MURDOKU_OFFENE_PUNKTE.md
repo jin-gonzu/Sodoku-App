@@ -22,9 +22,15 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ## Offene Änderungen
 
-### Gruppe A – Hint-/Assistenz-Wiring (Logik fertig, UI fehlt)
+### Gruppe A – Hint-/Assistenz-Wiring
 
-- **A1 Hint-Board-Highlight + interaktive Hint-Aktionen (WP25)**
+- **A1 Hint-Board-Highlight + aktives Hint-Modell — ERLEDIGT 6f97217 (WP25)**
+  `MurdokuHintActions` public mit `focusCells`/`isDone` (Referenz hintHL/hintDone),
+  `activeHint: MurdokuHintAction?` bleibt bis erledigt/Platzierungs-Änderung stehen,
+  schwarze Hint-Ebene im Board (HIGHLIGHT_DIM 0.7 auf ausgeschlossenen Zellen),
+  Zählung pro Anfrage wie Referenz, NoHint-Meldung. Verbleibend in A1: Familien-Badges
+  (fam.*) und Widerspruchskette (A3).
+- **A2 Ermittlungshilfe beim Auswählen (WP26)**
   Referenz: `GameScreen.showHint` → Board-Highlight (Zielzellen schwarz über blauer
   Auswahl), Hint bleibt sichtbar, bis er „erledigt“ ist (Platzierung geändert, Zielzellen
   gekreuzt, Notizen entfernt); Hint-Typen place/exclude/unmark/uncross/unplace mit je
@@ -35,17 +41,14 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   `ui/MurdokuScreen.kt`, `ui/MurdokuBoard.kt`.
   Abnahme: ViewModel-Tests (Aktion erledigt → Hint verschwindet; ready-Filter; lastBy/seq),
   Hint-Zähler-Test (keine Doppelzählung desselben Schritts).
-- **A2 Ermittlungshilfe beim Auswählen (WP26)**
-  Referenz: drei Modi in den Einstellungen — Assistent (alle nach den Aussagen noch
-  möglichen Zellen des Gewählten markieren, Schnittmenge), Kommissar (nur referenzierte
-  Objekte/Räume/Zeilen als gestrichelte Umrisse/Ringe, Negiertes rot; `helpMarks.ts`),
-  Meisterdetektiv (gar nichts); verwandte Verdächtigenkarten pulsieren bei geteilten
-  Merkmalen/Bezügen, Karte gedimmt, wenn Person platziert.
-  Umsetzung: Hilfe-Modi als Setting (DataStore), Highlight-Berechnung aus der
-  Deduction-Engine-Kandidaten (`state.candidates[p]`, NICHT `effectiveCandidatesOf` —
-  Falle aus WP22), related-suspects aus Clue-Bezügen des Gewählten.
-  Abnahme: Unit-Tests auf Highlight-Berechnung (reine Funktion, z. B.
-  `logic/murdoku/InvestigationHelp.kt`), Modi-Schaltung.
+- **A2 Ermittlungshilfe beim Auswählen — ERLEDIGT (WP26)**
+  `InvestigationHelp` (rein, getestet): FULL = Schnittmenge der strukturellen
+  Kandidatenmengen (`fixedCandidateCells`, Referenz highlight), REDUCED = helpMarks
+  (Areas/Ringe/Räume/Fenster-Türen gestrichelt, NOT_OF und NOT_* rot), relatedSuspects
+  (clueRefs-Port: namentliche Personen + Merkmalsträger, Selbst/Opfer ausgenommen).
+  Setting `helpMode` (Assistent/Kommissar/Meisterdetektiv) in Settings + DataStore;
+  Board: blaue Kandidaten-Ebene (sekundär unter schwarzem Hint, HIGHLIGHT_DIM bei
+  platzierter Person/ausgeschlossenen Zellen), gestrichelte helpMarks, Karten-Puls.
 - **A3 Widerspruchskette im Hinweis (optional, WP27)**
   Referenz: lesbare „wenn X hier → … → unmöglich“-Kette als mehrzeilige Erklärung.
   Umsetzung: aus `CaseSplit`/Trial-Daten der Engine eine Kette rendern. Nur wenn A1 sitzt.

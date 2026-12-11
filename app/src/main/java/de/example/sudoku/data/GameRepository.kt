@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import de.example.sudoku.model.AppTheme
+import de.example.sudoku.model.HelpMode
 import de.example.sudoku.model.Settings
 import de.example.sudoku.model.Stats
 import kotlinx.coroutines.flow.first
@@ -44,10 +45,13 @@ class GameRepository(private val store: DataStore<Preferences>) {
         val stats = prefs[KEY_STATS]?.let { runCatching { json.decodeFromString<Stats>(it) }.getOrNull() } ?: Stats()
         val themeStr = prefs[KEY_THEME]
         val theme = themeStr?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.LIGHT
+        val helpMode = prefs[KEY_MURDOKU_HELP_MODE]?.let { runCatching { HelpMode.valueOf(it) }.getOrNull() }
+            ?: HelpMode.FULL
         val settings = Settings(
             showErrors = prefs[KEY_SHOW_ERRORS] ?: false,
             theme = theme,
-            autoCandidates = prefs[KEY_AUTO_CANDIDATES] ?: false
+            autoCandidates = prefs[KEY_AUTO_CANDIDATES] ?: false,
+            helpMode = helpMode
         )
         return Persisted(game, stats, settings, prefs[KEY_LAST_KIND] ?: "SUDOKU")
     }
@@ -82,6 +86,10 @@ class GameRepository(private val store: DataStore<Preferences>) {
         store.edit { it[KEY_SHOW_ERRORS] = showErrors }
     }
 
+    suspend fun saveHelpMode(mode: HelpMode) {
+        store.edit { it[KEY_MURDOKU_HELP_MODE] = mode.name }
+    }
+
     suspend fun saveLastKind(kind: String) {
         store.edit { it[KEY_LAST_KIND] = kind }
     }
@@ -113,6 +121,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
             it[KEY_SHOW_ERRORS] = settings.showErrors
             it[KEY_THEME] = settings.theme.name
             it[KEY_AUTO_CANDIDATES] = settings.autoCandidates
+            it[KEY_MURDOKU_HELP_MODE] = settings.helpMode.name
         }
     }
 
@@ -123,6 +132,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_SHOW_ERRORS = booleanPreferencesKey("show_errors")
         private val KEY_THEME = stringPreferencesKey("app_theme")
         private val KEY_AUTO_CANDIDATES = booleanPreferencesKey("auto_candidates")
+        private val KEY_MURDOKU_HELP_MODE = stringPreferencesKey("murdoku_help_mode")
         private val KEY_MURDOKU_GAME = stringPreferencesKey("murdoku_game_v1")
         private val KEY_LAST_KIND = stringPreferencesKey("last_game_kind")
 

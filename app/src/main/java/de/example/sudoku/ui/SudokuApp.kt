@@ -305,6 +305,11 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             murdokuVm.setShowErrors(enabled)
                         },
                         onThemeChange = vm::setTheme,
+                        helpMode = settings.helpMode,
+                        onHelpModeChange = { mode ->
+                            vm.setHelpMode(mode)
+                            murdokuVm.setHelpMode(mode)
+                        },
                         onOpenStats = { currentScreen = AppScreen.STATS },
                         updateManager = updateManager
                     )

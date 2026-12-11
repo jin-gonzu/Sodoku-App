@@ -508,4 +508,8 @@
         <item>Licht aus, Spot an …</item>
     </string-array>
     <string name="murdoku_msg_no_hint">Gerade kein Tipp verfügbar.</string>
+    <string name="murdoku_help_full">Assistent – mögliche Felder blau markieren</string>
+    <string name="murdoku_help_reduced">Kommissar – nur Referenzen der Hinweise markieren</string>
+    <string name="murdoku_help_none">Meisterdetektiv – keine Hilfe</string>
+    <string name="murdoku_help_mode_title">Ermittlungshilfe (Murdoku)</string>
 </resources>
