@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.example.sudoku.MurdokuViewModel
+import de.example.sudoku.logic.murdoku.MurdokuHintActions
 import de.example.sudoku.logic.murdoku.generator.GenerationPhase
 import de.example.sudoku.R
 import de.example.sudoku.model.MurdokuTraits
@@ -306,7 +307,11 @@ fun MurdokuContent(
                     // LongPress (Figur platzieren) nur im Platzier-Modus
                     onLongSelect = if (tool == MurdokuTool.PLACE) vm::onCellLongPress else null,
                     regionLabels = regionLabels,
-                    violatedPersons = clueCheckPersons
+                    violatedPersons = clueCheckPersons,
+                    // Aktiver Hinweis: Fokus-Zellen (noch nicht erledigte) schwarz hervorheben
+                    hintCells = s.activeHint?.let { a ->
+                        MurdokuHintActions.focusCells(a, s.values.toIntArray(), s.marks, s.notes, s.size)
+                    } ?: emptySet()
                 )
                 if (s.isLoading) {
                     val genProgress by vm.generationProgress.collectAsStateWithLifecycle()

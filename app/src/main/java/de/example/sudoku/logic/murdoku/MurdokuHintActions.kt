@@ -15,6 +15,7 @@ import de.example.sudoku.model.MurdokuClue
  * plus die Korrektur-Arten für Spieler-Eingaben. [step] trägt die lesbare
  * Begründung, [seq] die Position im Ableitungslauf (strenge Reihenfolge).
  */
+/** Referenz HintResult.kind: cross/place/unplace/uncross/unmark. */
 enum class MurdokuHintActionKind {
     /** Felder endgültig ausschließen (Referenz cross). */
     CROSS,
@@ -28,7 +29,7 @@ enum class MurdokuHintActionKind {
     UNMARK
 }
 
-internal data class MurdokuHintAction(
+data class MurdokuHintAction(
     val kind: MurdokuHintActionKind,
     /** Betroffene Person (PLACE/UNPLACE/UNMARK); 0 bei CROSS/UNCROSS. */
     val person: Int,
@@ -63,7 +64,47 @@ internal data class MurdokuHintAction(
  * Human Solver (Konzept §8.2 – nie die gespeicherte Lösung). Ohne eindeutige
  * Engine-Lösung entfallen die Korrekturen (Referenz: "editor test play").
  */
-internal object MurdokuHintActions {
+object MurdokuHintActions {
+
+    /**
+     * Referenz GameScreen hintHL: die aktuell vom Hinweis betroffenen Zellen.
+     * Ein CROSS-Hinweis hebt nur die noch NICHT gekreuzten Zellen hervor (schrumpft
+     * beim Durcharbeiten), UNMARK nur die Zellen, wo die Notiz noch steht, UNCROSS
+     * nur die noch gesetzten Kreuze; PLACE/UNPLACE nur, solange die Figur (nicht)
+     * dort steht.
+     */
+    fun focusCells(
+        action: MurdokuHintAction,
+        values: IntArray,
+        marks: List<Int>,
+        notes: List<Int>,
+        size: Int
+    ): Set<Int> = when (action.kind) {
+        MurdokuHintActionKind.CROSS ->
+            action.cells.filter { !MurdokuRules.isCrossedCell(marks, it, size) }.toSet()
+        MurdokuHintActionKind.UNCROSS ->
+            action.cells.filter { MurdokuRules.isCrossedCell(marks, it, size) }.toSet()
+        MurdokuHintActionKind.UNMARK ->
+            action.cells.filter { MurdokuRules.isMarked(notes, it, action.person) }.toSet()
+        MurdokuHintActionKind.PLACE ->
+            action.cells.filter { values.getOrElse(it) { 0 } != action.person }.toSet()
+        MurdokuHintActionKind.UNPLACE ->
+            action.cells.filter { values.getOrElse(it) { 0 } == action.person }.toSet()
+    }
+
+    /**
+     * Referenz GameScreen hintDone: der Hinweis ist erledigt, sobald keine
+     * Fokus-Zelle mehr offen ist (alle Kreuze gesetzt / Notizen entfernt /
+     * Kreuze aufgehoben; PLACE/UNPLACE wird zusätzlich durch jede
+     * Platzierungs-Änderung invalidiert).
+     */
+    fun isDone(
+        action: MurdokuHintAction,
+        values: IntArray,
+        marks: List<Int>,
+        notes: List<Int>,
+        size: Int
+    ): Boolean = focusCells(action, values, marks, notes, size).isEmpty()
 
     private val engine = DeductionEngine()
 

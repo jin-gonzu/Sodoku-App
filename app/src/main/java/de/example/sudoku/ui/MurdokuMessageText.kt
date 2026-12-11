@@ -44,6 +44,7 @@ fun MurdokuMessage.asString(
     MurdokuMessage.UndoDone -> stringResource(R.string.msg_undo_done)
     MurdokuMessage.NothingToUndo -> stringResource(R.string.msg_nothing_to_undo)
     MurdokuMessage.Solved -> stringResource(R.string.murdoku_msg_solved)
+    MurdokuMessage.NoHint -> stringResource(R.string.murdoku_msg_no_hint)
     MurdokuMessage.Conflict -> stringResource(R.string.msg_conflict)
     MurdokuMessage.WrongPerson -> stringResource(R.string.msg_wrong)
 }

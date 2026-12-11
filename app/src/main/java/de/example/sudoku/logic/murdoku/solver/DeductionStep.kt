@@ -18,7 +18,7 @@ enum class DeductionKind { ELIMINATE, PLACE, CULPRIT_IDENTIFIED, CONTRADICTION }
  * [stepIndex] referenziert den Vorzustand: Schritt i baut auf Schritt i-1 auf,
  * die Kette steps[0..stepIndex-1] ist der bisherige Lösungsweg.
  */
-internal data class DeductionStep(
+data class DeductionStep(
     val ruleId: String,
     val kind: DeductionKind,
     val affectedPerson: Int,

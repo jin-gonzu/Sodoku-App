@@ -26,6 +26,8 @@ sealed interface MurdokuMessage {
     data object UndoDone : MurdokuMessage
     data object NothingToUndo : MurdokuMessage
     data object Solved : MurdokuMessage
+    /** Referenz tool.hintNone: gerade kein Tipp verfügbar. */
+    data object NoHint : MurdokuMessage
 
     /** Generierung fehlgeschlagen (Issue #36): alter Fall bleibt stehen, Nutzer kann es erneut versuchen. */
     data object GenerationFailed : MurdokuMessage { override val isError: Boolean = true }

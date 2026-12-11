@@ -507,4 +507,5 @@
         <item>Kaffeepause für den Kommissar …</item>
         <item>Licht aus, Spot an …</item>
     </string-array>
+    <string name="murdoku_msg_no_hint">Gerade kein Tipp verfügbar.</string>
 </resources>

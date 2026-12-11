@@ -1,7 +1,7 @@
 package de.example.sudoku.model
 
 import de.example.sudoku.logic.murdoku.MurdokuClueEval
-import de.example.sudoku.logic.murdoku.MurdokuHint
+import de.example.sudoku.logic.murdoku.MurdokuHintAction
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.StagedHint
 
@@ -68,7 +68,11 @@ data class MurdokuState(
     val undoDepth: Int = 0,
     val isLoading: Boolean = true,
     val message: MurdokuMessage = MurdokuMessage.Generating,
-    val activeHint: MurdokuHint? = null,
+    /**
+     * Aktiver Hinweis (Referenz: active HintResult – bleibt mit seinem Highlight
+     * stehen, bis er erledigt ist oder sich eine Platzierung ändert).
+     */
+    val activeHint: MurdokuHintAction? = null,
     /** Gestufter Hinweis (Stufe 1..5, Konzept §8.1), null = keiner aktiv. */
     val stagedHint: StagedHint? = null,
     /** Titel eines festen (mitgelieferten) Levels, leer bei generierten Fällen. */

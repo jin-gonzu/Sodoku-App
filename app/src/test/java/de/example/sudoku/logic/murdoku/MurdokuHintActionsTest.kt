@@ -3,7 +3,9 @@ package de.example.sudoku.logic.murdoku
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -110,5 +112,83 @@ class MurdokuHintActionsTest {
         for (c in 12..15) marks = MurdokuRules.toggleCross(marks, c, size, cells)
         val next = nextAction(clues = rowClues, marks = marks)
         assertEquals(null, next)
+    }
+
+    // ------------------------------------------------------------------
+    // WP25: Fokus-/Erledigt-Logik (Referenz GameScreen hintHL / hintDone)
+    // ------------------------------------------------------------------
+
+    private fun crossAction(): MurdokuHintAction {
+        val rowClues = listOf(
+            MurdokuClue(1, MurdokuClueType.IN_ROW, value = 0),
+            MurdokuClue(2, MurdokuClueType.IN_ROW, value = 0),
+            MurdokuClue(3, MurdokuClueType.IN_ROW, value = 2)
+        )
+        val action = nextAction(clues = rowClues)!!
+        assertEquals(MurdokuHintActionKind.CROSS, action.kind)
+        return action
+    }
+
+    @Test
+    fun `CROSS-Fokus schrumpft beim Durcharbeiten und ist erledigt wenn alle gekreuzt`() {
+        val action = crossAction()
+        val values = IntArray(cells)
+        val notes = List(cells) { 0 }
+        // noch nichts gekreuzt: volle Fokus-Menge, nicht erledigt
+        assertEquals(action.cells.toSet(), MurdokuHintActions.focusCells(action, values, List(cells) { 0 }, notes, size))
+        assertFalse(MurdokuHintActions.isDone(action, values, List(cells) { 0 }, notes, size))
+        // ein Kreuz gesetzt: Fokus um diese Zelle kleiner
+        var marks = MurdokuRules.toggleCross(List(cells) { 0 }, 12, size, cells)
+        assertEquals(setOf(13, 14, 15), MurdokuHintActions.focusCells(action, values, marks, notes, size))
+        assertFalse(MurdokuHintActions.isDone(action, values, marks, notes, size))
+        // alle gekreuzt: erledigt (Referenz hintDone)
+        for (c in 13..15) marks = MurdokuRules.toggleCross(marks, c, size, cells)
+        assertTrue(MurdokuHintActions.focusCells(action, values, marks, notes, size).isEmpty())
+        assertTrue(MurdokuHintActions.isDone(action, values, marks, notes, size))
+    }
+
+    @Test
+    fun `UNCROSS-Fokus sind die noch gesetzten Kreuze`() {
+        var marks = List(cells) { 0 }
+        marks = MurdokuRules.toggleCross(marks, 0, size, cells)   // falsch (Engine: p1@0)
+        marks = MurdokuRules.toggleCross(marks, 1, size, cells)   // ok (Engine-Loesung steht nirgends auf 1)
+        val action = nextAction(marks = marks)!!
+        assertEquals(MurdokuHintActionKind.UNCROSS, action.kind)
+        assertEquals(listOf(0), action.cells)
+        // noch gesetzt -> Fokus = {0}, nicht erledigt
+        assertEquals(setOf(0), MurdokuHintActions.focusCells(action, IntArray(cells), marks, List(cells) { 0 }, size))
+        assertFalse(MurdokuHintActions.isDone(action, IntArray(cells), marks, List(cells) { 0 }, size))
+        // Kreuz wieder entfernt -> erledigt
+        val cleared = MurdokuRules.toggleCross(marks, 0, size, cells)
+        assertTrue(MurdokuHintActions.isDone(action, IntArray(cells), cleared, List(cells) { 0 }, size))
+    }
+
+    @Test
+    fun `UNMARK-Fokus sind die Zellen mit stehender Notiz`() {
+        val notes = MurdokuRules.toggleMark(List(cells) { 0 }, 6, 2, cells) // falsch (Engine: p2@5)
+        val action = nextAction(notes = notes)!!
+        assertEquals(MurdokuHintActionKind.UNMARK, action.kind)
+        assertEquals(setOf(6), MurdokuHintActions.focusCells(action, IntArray(cells), List(cells) { 0 }, notes, size))
+        assertFalse(MurdokuHintActions.isDone(action, IntArray(cells), List(cells) { 0 }, notes, size))
+        val cleared = MurdokuRules.toggleMark(notes, 6, 2, cells)
+        assertTrue(MurdokuHintActions.isDone(action, IntArray(cells), List(cells) { 0 }, cleared, size))
+    }
+
+    @Test
+    fun `PLACE und UNPLACE werden ueber die Platzierung erledigt`() {
+        // PLACE p1@0: nicht erledigt auf leerem Brett, erledigt sobald p1@0 steht
+        val place = nextAction()!!
+        assertEquals(MurdokuHintActionKind.PLACE, place.kind)
+        assertFalse(MurdokuHintActions.isDone(place, IntArray(cells), List(cells) { 0 }, List(cells) { 0 }, size))
+        val placed = IntArray(cells).also { it[0] = 1 }
+        assertTrue(MurdokuHintActions.isDone(place, placed, List(cells) { 0 }, List(cells) { 0 }, size))
+
+        // UNPLACE p1@1 (falsch): Fokus = {1} solange p1 dort steht, danach erledigt
+        val unplace = nextAction(values = IntArray(cells).also { it[1] = 1 })!!
+        assertEquals(MurdokuHintActionKind.UNPLACE, unplace.kind)
+        val wrong = IntArray(cells).also { it[1] = 1 }
+        assertEquals(setOf(1), MurdokuHintActions.focusCells(unplace, wrong, List(cells) { 0 }, List(cells) { 0 }, size))
+        assertFalse(MurdokuHintActions.isDone(unplace, wrong, List(cells) { 0 }, List(cells) { 0 }, size))
+        assertTrue(MurdokuHintActions.isDone(unplace, IntArray(cells), List(cells) { 0 }, List(cells) { 0 }, size))
     }
 }

@@ -12,7 +12,8 @@ import de.example.sudoku.data.SavedMurdokuGame
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
-import de.example.sudoku.logic.murdoku.MurdokuHintEngine
+import de.example.sudoku.logic.murdoku.MurdokuHintActions
+import de.example.sudoku.logic.murdoku.StagedHintBuilder
 import de.example.sudoku.logic.murdoku.generator.GenerationProgress
 import de.example.sudoku.logic.murdoku.generator.MurdokuGenerator
 import de.example.sudoku.logic.murdoku.toState
@@ -220,7 +221,7 @@ class MurdokuViewModel(
         val s = _state.value
         // auch das Opfer ist wählbar (zum Positionieren bei versteckter Opfer-Karte)
         if (s.isLoading || s.size == 0 || person !in 1..s.size) return
-        _state.update { it.copy(selectedPerson = person, activeHint = null) }
+        _state.update { it.copy(selectedPerson = person) }
     }
 
     /**
@@ -232,7 +233,7 @@ class MurdokuViewModel(
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
         if (!s.canNote(i)) {
-            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            _state.update { it.copy(selectedCell = i) }
             return
         }
         pushUndo(s)
@@ -242,10 +243,9 @@ class MurdokuViewModel(
             notes = notes,
             selectedCell = i,
             undoDepth = undoStack.size,
-            activeHint = null,
             message = if (wasNoted) MurdokuMessage.NoteRemoved(s.selectedPerson)
             else MurdokuMessage.NoteSet(s.selectedPerson)
-        )
+        ).withHintSettled()
         save()
     }
 
@@ -259,7 +259,7 @@ class MurdokuViewModel(
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
         if (!s.canEdit(i)) {
-            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            _state.update { it.copy(selectedCell = i) }
             return
         }
         placeAt(i, s.selectedPerson)
@@ -276,7 +276,7 @@ class MurdokuViewModel(
         if (s.isLoading || s.finished || s.size == 0) return
         val i = index.coerceIn(0, s.cellCount - 1)
         if (!s.canMark(i)) {
-            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            _state.update { it.copy(selectedCell = i) }
             return
         }
         pushUndo(s)
@@ -291,9 +291,8 @@ class MurdokuViewModel(
             notes = notes,
             selectedCell = i,
             undoDepth = undoStack.size,
-            activeHint = null,
             message = if (wasCrossed) MurdokuMessage.Uncrossed else MurdokuMessage.Crossed
-        )
+        ).withHintSettled()
         save()
     }
 
@@ -309,10 +308,11 @@ class MurdokuViewModel(
         val s = _state.value
         val i = index.coerceIn(0, s.cellCount - 1)
         if (s.values[i] == 0 && s.marks.getOrElse(i) { 0 } == 0 && s.notes.getOrElse(i) { 0 } == 0) {
-            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            _state.update { it.copy(selectedCell = i) }
             return
         }
         pushUndo(s)
+        val removedFigure = s.canEdit(i) && s.values[i] != 0
         _state.value = s.copy(
             values = s.values.toMutableList().also { if (s.canEdit(i)) it[i] = 0 },
             marks = s.marks.toMutableList().also { it[i] = 0 },
@@ -320,9 +320,11 @@ class MurdokuViewModel(
             selectedCell = i,
             victimCell = if (s.canEdit(i) && s.values[i] == s.victimPerson) -1 else s.victimCell,
             undoDepth = undoStack.size,
-            activeHint = null,
+            // Referenz: Platzierungs-Aenderung invalidiert den Hint; nur X/Notiz
+            // entfernen laesst ihn stehen (erledigt wird er ueber withHintSettled).
+            activeHint = if (removedFigure) null else s.activeHint,
             message = MurdokuMessage.Removed
-        )
+        ).let { st -> if (removedFigure) st else st.withHintSettled() }
         save()
     }
 
@@ -333,7 +335,7 @@ class MurdokuViewModel(
         // Eine als Vorgabe platzierte Person darf nicht verschoben werden.
         val oldCell = s.values.indexOf(person)
         if (oldCell >= 0 && s.givens.getOrElse(oldCell) { 0 } != 0) {
-            _state.update { it.copy(selectedCell = i, activeHint = null) }
+            _state.update { it.copy(selectedCell = i) }
             return
         }
         pushUndo(s)
@@ -428,7 +430,7 @@ class MurdokuViewModel(
             else -> s.firstViolation()?.let { (_, offender) -> MurdokuMessage.CheckClue(offender) }
                 ?: MurdokuMessage.CheckOk
         }
-        _state.value = s.copy(message = message, activeHint = null)
+        _state.value = s.copy(message = message)
     }
 
     /** "Hinweise prüfen": öffnet den Dialog mit OK oder den verletzten Clues. Nur möglich, wenn alle Personen platziert sind. */
@@ -448,40 +450,59 @@ class MurdokuViewModel(
     }
 
     /**
-     * Gestufter Hinweis (Konzept §8.1): Stufe 1..5, zyklisch weitergeschaltet.
-     * Verwendet ausschließlich die Deduction Engine ([MurdokuHintEngine.nextStagedHint]) –
-     * derselbe logische Schritt wie Human Solver und Generator, nie die gespeicherte Lösung.
+     * Nächster Hinweis als Spieler-Aktion (Referenz DeductionEngine.nextHint /
+     * GameScreen.showHint): Korrekturen zuerst, dann die erste noch nicht
+     * ausgeführte Aktion des Ableitungslaufs vom Spieler-Brett – nie aus der
+     * gespeicherten Lösung. Der aktive Hinweis bleibt mit seinem Board-Highlight
+     * stehen, bis er erledigt ist ([MurdokuHintActions.isDone]) oder sich eine
+     * Platzierung ändert. Die gestufte Anzeige (Konzept §8.1) schaltet pro Klick
+     * eine Stufe weiter.
+     *
+     * Zählung wie Referenz: JEDE Anfrage, die einen Hinweis liefert, zählt
+     * (auch das Wiederholen desselben Hinweises); ohne Hinweis wird nicht gezählt.
      */
     fun requestHint() {
         val s = _state.value
         if (s.isLoading || s.finished || s.size == 0) return
-        val stage = ((s.stagedHint?.stage ?: 0) % 5) + 1
-        val hint = MurdokuHintEngine.nextStagedHint(
+        val action = MurdokuHintActions.nextAction(
             values = s.values.toIntArray(),
             size = s.size,
             regions = s.regions.toIntArray(),
             victimCell = s.victimCell,
             givens = s.givens.toIntArray(),
             clues = s.clues,
+            notes = s.notes,
+            marks = s.marks,
             objects = s.objects.toIntArray(),
             walkable = s.walkable.toSet(),
-            marks = s.marks,
             victimPerson = s.victimPerson,
             attributes = s.traitsArray,
-            features = s.boardFeatures,
-            stage = stage
+            features = s.boardFeatures
         )
-        // Issue #42: hints nur pro NEUEM logischem Schritt erhöhen (Identität über
-        // stepKey) – weitere Stufen desselben Schritts zählen nicht, auch der
-        // Zyklus-Wrap von Stufe 5 zurück auf 1 nicht.
+        if (action == null) {
+            _state.update { it.copy(activeHint = null, stagedHint = null, message = MurdokuMessage.NoHint) }
+            return
+        }
+        val stage = ((s.stagedHint?.stage ?: 0) % 5) + 1
         _state.update {
-            val isNewStep = s.stagedHint?.stepKey != hint?.stepKey
             it.copy(
-                stagedHint = hint,
-                hints = if (hint != null && isNewStep) it.hints + 1 else it.hints,
-                activeHint = null
+                activeHint = action,
+                stagedHint = StagedHintBuilder.build(action.step, stage),
+                hints = it.hints + 1,
+                message = MurdokuMessage.Select
             )
         }
+    }
+
+    /**
+     * Referenz GameScreen hintDone: ein aktiver Hinweis, dessen Fokus-Zellen alle
+     * erledigt sind (alle Kreuze gesetzt, Notizen/Kreuze entfernt, Figur gesetzt),
+     * wird abgeleitet auf null gesetzt – nach X-/Notiz-Aktionen des Spielers.
+     */
+    private fun MurdokuState.withHintSettled(): MurdokuState {
+        val a = activeHint ?: return this
+        return if (MurdokuHintActions.isDone(a, values.toIntArray(), marks, notes, size))
+            copy(activeHint = null) else this
     }
 
     // ---------------------------------------------------------------- Undo

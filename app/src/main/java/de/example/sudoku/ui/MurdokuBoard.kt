@@ -56,6 +56,11 @@ fun MurdokuBoard(
     debugStep: Int = -1,
     /** Personen mit verletztem Hinweis laut letzter "Hinweise prüfen"-Prüfung (Ring-Markierung). */
     violatedPersons: Set<Int> = emptySet(),
+    /**
+     * Zellen des aktiven Hinweises (Referenz: hintHL, schwarz über der blauen Auswahl).
+     * Schon erledigte Zellen (gekreuzt/besetzt) werden mit HIGHLIGHT_DIM abgeblendet.
+     */
+    hintCells: Set<Int> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val colors = MurdokuPalette
@@ -263,7 +268,7 @@ fun MurdokuBoard(
             val ink = Color(0xFF3A3A3A)
             val frame = Color(0xFF111111)
 
-            // Zell-Hervorhebungen (Auswahl/Opfer/Hinweise) – unter den Gitterlinien und
+            // Zell-Hervorhebungen (Auswahl/Opfer) – unter den Gitterlinien und
             // unter den Vordergrund-Objekten, damit z. B. das Bett nicht blau übermalt wird.
             if (debugStep < 0) {
                 for (i in 0 until n * n) {
@@ -276,6 +281,25 @@ fun MurdokuBoard(
                         else -> continue
                     }
                     drawRect(bg, Offset((i % n) * cell, (i / n) * cell), Size(cell, cell))
+                }
+                // Aktiver Hinweis (Referenz: primary highlight, HINT_BLACK) – über der
+                // Auswahl-Ebene, wash rgba(0,0,0,0.16) + schwarzer Ring; bereits
+                // ausgeschlossene/besetzte Zellen werden mit HIGHLIGHT_DIM 0.7 gezeichnet.
+                if (hintCells.isNotEmpty()) {
+                    val wash = Color(0f, 0f, 0f, 0.16f)
+                    val ring = Color(0xFF000000)
+                    val ringW = cell * 0.05f
+                    for (i in hintCells) {
+                        val ruledOut = i in xMarkedCells || state.values[i] != 0
+                        val alpha = if (ruledOut) 0.7f else 1f
+                        val x = (i % n) * cell
+                        val y = (i / n) * cell
+                        drawRect(wash.copy(alpha = wash.alpha * alpha), Offset(x, y), Size(cell, cell))
+                        drawRect(
+                            ring.copy(alpha = alpha), Offset(x, y), Size(cell, cell),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = ringW)
+                        )
+                    }
                 }
             }
 
