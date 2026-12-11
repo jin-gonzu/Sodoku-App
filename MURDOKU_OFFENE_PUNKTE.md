@@ -84,13 +84,10 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Lokal: Sieg automatisch, nur „Täter ist überführt“, kein Mörder-Dialog (`murdoku_win_title`
   existiert ungenutzt).
   Abnahme: ViewModel-Tests (Gewinn-Dialog-Inhalt aus State, Mörder-Name/Raum), Niederlage-Pfad.
-- **B5 Fehleranzeige bei Asset-Leveln fixen (WP32)**
-  Beobachtung aus dem Vergleich: Bei Asset-Leveln ist `solution` leer (Nullen), mit
-  aktivierter Fehleranzeige zählt `person != solution[i]` faktisch jede Platzierung als
-  Fehler. Referenz prüft nie gegen eine Lösung.
-  Umsetzung: `MurdokuViewModel.placeAt` — Fehlerprüfung nur, wenn `solution` vollständig
-  gefüllt (generierte Level); Asset-Leveln ohne Endverifikation gegen Lösung.
-  Abnahme: Unit-Test mit leerer solution → keine Fehlermeldung.
+- **B5 Fehleranzeige bei Asset-Leveln — ERLEDIGT (WP32)**
+  `MurdokuState.hasSolution` (volle Lösung vorhanden) guardet `isSolutionMismatch` in
+  ViewModel.placeAt und Board-Rendering; Asset-Level mit Null-Lösung werden nie gegen
+  eine Lösung geprüft (Referenz prüft nie gegen gespeicherte Lösung). Test: MurdokuErrorDisplayTest.
 
 ### Gruppe C – Persistenz & Levelverwaltung
 

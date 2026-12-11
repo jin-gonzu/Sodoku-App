@@ -495,7 +495,8 @@ fun MurdokuBoard(
                         val given = state.givens.getOrElse(i) { 0 } != 0
                         val isVictim = i == state.victimCell
                         val wrong = !given && person != 0 &&
-                            (i in state.conflicts || (showErrors && person != state.solution.getOrElse(i) { 0 }))
+                            (i in state.conflicts ||
+                                (showErrors && state.hasSolution && state.isSolutionMismatch(i, person)))
 
                         val dbg = debugStep >= 0
                         val showSingleObject = !dbg || i in visibleSingleCells

@@ -369,7 +369,7 @@ class MurdokuViewModel(
             activeHint = null
         )
         val conflict = i in placed.conflicts
-        val wrong = _showErrors.value && person != s.solution[i]
+        val wrong = _showErrors.value && s.hasSolution && s.isSolutionMismatch(i, person)
         val next = placed.copy(
             mistakes = s.mistakes + if (conflict || wrong) 1 else 0,
             message = when {

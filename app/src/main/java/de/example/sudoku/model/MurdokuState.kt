@@ -202,6 +202,19 @@ data class MurdokuState(
 
     fun objectAt(index: Int): Int = objects.getOrElse(index) { 0 }
 
+    /**
+     * Nur generierte Level tragen eine vollständige Lösung. Asset-Level (murdoku.com-
+     * Import) haben eine Null-Lösung – dort darf die Fehleranzeige nie gegen die
+     * „Lösung“ prüfen (jede Platzierung wäre sonst „falsch“, Referenz prüft nie
+     * gegen eine gespeicherte Lösung).
+     */
+    val hasSolution: Boolean
+        get() = solution.size == cellCount && solution.any { it != 0 }
+
+    /** true, wenn [person] auf [cell] laut Lösung falsch wäre (nur mit [hasSolution] prüfbar). */
+    fun isSolutionMismatch(cell: Int, person: Int): Boolean =
+        solution.getOrElse(cell) { 0 } != person
+
     fun isMarked(index: Int, person: Int): Boolean =
         (marks.getOrElse(index) { 0 } shr (person - 1)) and 1 == 1
 
