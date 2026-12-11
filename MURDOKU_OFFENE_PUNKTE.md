@@ -72,14 +72,13 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   persistiert und beim Laden wiederhergestellt (Roundtrip-Test in GameRepositoryTest);
   reset() setzt den Tippzähler zurück (Referenz „fresh attempt“); Reset-Halte-Button
   (700 ms Fortschrittsring, HoldToResetButton) in der Murdoku-Aktionsleiste.
-- **B4 Urteils-Dialoge (WP31)**
-  Referenz: „Lösen“ prüft das Placement direkt (nie gegen gespeicherte Lösung) und listet
-  alle verletzten Hinweise als Sätze; Gewinn-Dialog mit Mörder (Name, Raum, Avatar),
-  Tippzahl/Solo-Ehre, „Nächstes Level“; Niederlage „Das stimmt noch nicht“ + Retry;
-  Urteil weglegen und per Brett-Tap zurückholen.
-  Lokal: Sieg automatisch, nur „Täter ist überführt“, kein Mörder-Dialog (`murdoku_win_title`
-  existiert ungenutzt).
-  Abnahme: ViewModel-Tests (Gewinn-Dialog-Inhalt aus State, Mörder-Name/Raum), Niederlage-Pfad.
+- **B4 Urteils-Dialoge — TEILWEISE ERLEDIGT (WP31)**
+  Gewinn-Dialog wie Referenz ResultDialog: Mörder mit Name/Buchstabe und Opfer-Raum,
+  Tippzahl + Solo-Ehre bei 0 Hinweisen (`MurdokuRules.winSummary`, getestet in
+  MurdokuWinSummaryTest; `murdoku_win_title` wird jetzt genutzt). Niederlage-Pfad
+  existiert bereits als „Hinweise prüfen“-Dialog mit Verursacher-Liste.
+  Offen: „Nächstes Level“-Navigation im Gewinn-Dialog (kommt mit C2/WP34),
+  Urteil weglegen/zurückholen.
 - **B5 Fehleranzeige bei Asset-Leveln — ERLEDIGT (WP32)**
   `MurdokuState.hasSolution` (volle Lösung vorhanden) guardet `isSolutionMismatch` in
   ViewModel.placeAt und Board-Rendering; Asset-Level mit Null-Lösung werden nie gegen

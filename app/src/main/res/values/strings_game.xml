@@ -512,4 +512,7 @@
     <string name="murdoku_help_reduced">Kommissar – nur Referenzen der Hinweise markieren</string>
     <string name="murdoku_help_none">Meisterdetektiv – keine Hilfe</string>
     <string name="murdoku_help_mode_title">Ermittlungshilfe (Murdoku)</string>
+    <string name="murdoku_win_murderer">Der Mörder ist %1$s (%2$s) – allein mit dem Opfer in: %3$s.</string>
+    <string name="murdoku_win_hints">Hinweise verwendet: %1$d</string>
+    <string name="murdoku_win_solo">Ohne Hinweise gelöst – Solo!</string>
 </resources>

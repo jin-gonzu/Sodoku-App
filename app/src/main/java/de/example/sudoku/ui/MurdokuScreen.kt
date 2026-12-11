@@ -553,6 +553,50 @@ fun MurdokuContent(
                 if (tool != MurdokuTool.PLACE) onToolChange(MurdokuTool.PLACE)
                 block()
             }
+            // Gewinn-Dialog (Referenz ResultDialog): Mörder mit Name/Raum, Tippzahl/Solo
+            var winShownFor by remember { mutableStateOf(-1) }
+            LaunchedEffect(s.finished) { if (!s.finished) winShownFor = -1 }
+            if (s.finished && winShownFor != s.levelTitle.hashCode() * 31 + s.size) {
+                val key = s.levelTitle.hashCode() * 31 + s.size
+                val win = MurdokuRules.winSummary(
+                    s.values.toIntArray(), s.size, s.regions.toIntArray(),
+                    s.victimCell, s.victimPerson, s.hints
+                )
+                if (win != null) {
+                    AlertDialog(
+                        onDismissRequest = { },
+                        title = { Text(stringResource(R.string.murdoku_win_title), fontWeight = FontWeight.Bold) },
+                        text = {
+                            Column {
+                                val room = s.victimCell.let { c ->
+                                    if (c in s.regions.indices) regionLabels.getOrNull(s.regions[c]) ?: ""
+                                    else ""
+                                }
+                                Text(
+                                    stringResource(
+                                        R.string.murdoku_win_murderer,
+                                        nameOf(win.murderer),
+                                        personLabel(win.murderer, s.victimPerson),
+                                        room
+                                    )
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    if (win.solo) stringResource(R.string.murdoku_win_solo)
+                                    else stringResource(R.string.murdoku_win_hints, win.hints)
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = { winShownFor = key }) {
+                                Text(stringResource(android.R.string.ok))
+                            }
+                        },
+                        containerColor = Color(0xFFFBFAF4),
+                        shape = RoundedCornerShape(16.dp)
+                    )
+                }
+            }
             // Gestufter Hinweis (Stufe 1..5, Konzept §8.1) – Text aus dem DeductionStep der Engine
             s.stagedHint?.let { h ->
                 val hintText = when (h.stage) {

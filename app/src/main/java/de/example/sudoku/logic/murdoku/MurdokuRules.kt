@@ -60,6 +60,26 @@ internal object MurdokuRules {
      * Opfer-Zelle zurück (Spielkontext: das Opfer wird vom Spieler auf [victimCell]
      * platziert) und verhält sich exakt wie der frühere Zell-Ausschluss.
      */
+    /**
+     * Inhalt des Gewinn-Dialogs (Referenz ResultDialog): Mörder mit Gebiet des
+     * Opfers, Tippzahl und Solo-Ehre (0 Hinweise). null, wenn nicht eindeutig.
+     */
+    data class WinSummary(
+        val murderer: Int,
+        val victimRegion: Int,
+        val hints: Int,
+        val solo: Boolean
+    )
+
+    fun winSummary(
+        values: IntArray, size: Int, regions: IntArray,
+        victimCell: Int, victimPerson: Int, hints: Int
+    ): WinSummary? {
+        val murderer = culprit(values, size, regions, victimCell, victimPerson)
+        if (murderer <= 0 || victimCell !in 0 until size * size) return null
+        return WinSummary(murderer, regions[victimCell], hints, hints == 0)
+    }
+
     fun culprit(values: IntArray, size: Int, regions: IntArray, victimCell: Int, victimPerson: Int = 0): Int {
         if (size <= 0 || victimCell !in 0 until size * size) return -1
         val victimRegion = regions[victimCell]
