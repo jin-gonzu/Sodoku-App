@@ -182,6 +182,35 @@ class GameRepositoryTest {
     }
 
     @Test
+    fun `MurdokuRoundTrip - Undo-Historie überlebt den Trip (WP30, Referenz persistiert Undo)`() = runBlocking {
+        val repo = makeRepo()
+        val size = 4
+        val cells = size * size
+        val state = MurdokuState(
+            difficulty = Difficulty.EASY,
+            size = size,
+            regions = List(cells) { 0 },
+            victimCell = -1,
+            victimPerson = 4,
+            givens = List(cells) { 0 },
+            clues = listOf(de.example.sudoku.model.MurdokuClue(1, de.example.sudoku.model.MurdokuClueType.IN_ROW, value = 0)),
+            solution = List(cells) { 0 }.toMutableList().also { it[0] = 1; it[5] = 2; it[10] = 3; it[15] = 4 }.toList(),
+            values = List(cells) { 0 }.toMutableList().also { it[0] = 1 }.toList(),
+            isLoading = false
+        )
+        val undo = listOf(
+            SavedMurdokuUndo(List(cells) { 0 }, List(cells) { 0 }, List(cells) { 0 }, -1, 1, -1, 4),
+            SavedMurdokuUndo(List(cells) { 0 }.toMutableList().also { it[0] = 1 }.toList(), List(cells) { 0 }, List(cells) { 0 }, 0, 1, -1, 4)
+        )
+        repo.saveMurdokuGame(SavedMurdokuGame.from(state, 42, undo))
+        val loaded = repo.loadMurdokuGame()
+        assertNotNull(loaded)
+        assertEquals(undo, loaded!!.undo)
+        // alter Spielstand ohne Undo-Feld bleibt kompatibel (leer)
+        assertEquals(0, SavedMurdokuGame.from(state, 1).undo.size)
+    }
+
+    @Test
     fun `MurdokuRoundTrip - 4x4-Spielstand überlebt den Neustart (Issue 32)`() = runBlocking {
         // Generator und Generate-Dialog erlauben 4x4; toState() verlangte früher
         // 5..16 und warf beim App-Start – der Spielstand wurde still verworfen.

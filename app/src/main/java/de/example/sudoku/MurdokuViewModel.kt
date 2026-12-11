@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.data.SavedMurdokuGame
+import de.example.sudoku.data.SavedMurdokuUndo
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
@@ -39,15 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Nur das Brett samt Auswahl, Markierungen und Opfer – Zeit und Fehler sind bewusst NICHT Teil des Undo. */
-private class MurdokuSnapshot(
-    val values: List<Int>,
-    val marks: List<Int>,
-    val notes: List<Int>,
-    val selectedCell: Int,
-    val selectedPerson: Int,
-    val victimCell: Int,
-    val victimPerson: Int
-)
+private typealias MurdokuSnapshot = SavedMurdokuUndo
 
 /**
  * ViewModel für den Murdoku-Modus (eigenes Spiel neben dem Sudoku):
@@ -88,7 +81,8 @@ class MurdokuViewModel(
     private val _clueCheckPersons = MutableStateFlow<Set<Int>>(emptySet())
     val clueCheckPersons: StateFlow<Set<Int>> = _clueCheckPersons.asStateFlow()
 
-    private val undoStack = ArrayDeque<MurdokuSnapshot>()
+    /** Referenz: Undo ist UNBEGrenzt und wird mit dem Spielstand persistiert. */
+    private val undoStack = ArrayDeque<SavedMurdokuUndo>()
     private var loaded = false
     private var generationJob: Job? = null
 
@@ -110,7 +104,9 @@ class MurdokuViewModel(
             val restored = saved?.let { runCatching { it.toState() }.getOrNull() }
             if (restored != null) {
                 _elapsed.value = saved.elapsed
-                _state.value = restored
+                undoStack.clear()
+                undoStack.addAll(saved.undo)
+                _state.value = restored.copy(undoDepth = saved.undo.size)
             } else {
                 // Kein oder beschädigter Spielstand: neuer Fall statt leerem Brett.
                 startNewGame(Difficulty.EASY, size = MurdokuGenerator.DEFAULT_SIZE)
@@ -508,6 +504,8 @@ class MurdokuViewModel(
             victimCell = -1,
             undoDepth = undoStack.size,
             activeHint = null,
+            // Referenz: Reset startet den Tippzaehler neu („fresh attempt“)
+            hints = 0,
             message = MurdokuMessage.ResetDone
         )
         save()
@@ -637,20 +635,21 @@ class MurdokuViewModel(
     fun saveNowBlocking() {
         val s = _state.value
         if (!loaded || s.isLoading || s.size == 0) return
-        saveQueue.saveNow(SavedMurdokuGame.from(s, _elapsed.value))
+        saveQueue.saveNow(SavedMurdokuGame.from(s, _elapsed.value, undoStack.toList()))
     }
 
     private fun save() {
         val s = _state.value
         if (!loaded || s.isLoading || s.size == 0) return
-        saveQueue.enqueue(SavedMurdokuGame.from(s, _elapsed.value))
+        saveQueue.enqueue(SavedMurdokuGame.from(s, _elapsed.value, undoStack.toList()))
     }
 
     // ---------------------------------------------------------------- Hilfsfunktionen
 
     private fun pushUndo(s: MurdokuState) {
-        undoStack.addLast(MurdokuSnapshot(s.values, s.marks, s.notes, s.selectedCell, s.selectedPerson, s.victimCell, s.victimPerson))
-        while (undoStack.size > MAX_UNDO) undoStack.removeFirst()
+        undoStack.addLast(
+            SavedMurdokuUndo(s.values, s.marks, s.notes, s.selectedCell, s.selectedPerson, s.victimCell, s.victimPerson)
+        )
     }
 
     private fun onSolved(s: MurdokuState) {
@@ -682,7 +681,6 @@ class MurdokuViewModel(
     companion object {
 
         private const val TAG = "MurdokuViewModel"
-        private const val MAX_UNDO = 200
 
         fun factory(context: Context): ViewModelProvider.Factory {
             val appContext = context.applicationContext

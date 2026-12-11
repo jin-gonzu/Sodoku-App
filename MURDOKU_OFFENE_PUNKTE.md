@@ -67,12 +67,11 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   nicht gekreuzte Zelle übrig → Opfer landet dort; nach Platzieren und Kreuzen im
   ViewModel verdrahtet (mit derselben Undo-Stufe). Tests: MurdokuAutoVictimTest.
   Offen: Opfer-Karten-Aussage „war allein mit dem Mörder“ (Text-Cosmetik, siehe B4).
-- **B3 Unbegrenztes + persistiertes Undo, Reset-Haltetaste (WP30)**
-  Referenz: Undo unbegrenzt, komplette Undo-Historie wird pro Level persistiert;
-  Reset als Halte-Button (700 ms Fortschrittsring), löscht auch Tippzähler.
-  Lokal: max. 200 Schritte, nur im Speicher, kein Reset-Button in der Murdoku-Leiste.
-  Abnahme: Undo-Historie-Roundtrip im Save-Format (SavedMurdokuGame), Entfernen von
-  MAX_UNDO-Begrenzung.
+- **B3 Unbegrenztes + persistiertes Undo, Reset-Haltetaste — ERLEDIGT (WP30)**
+  MAX_UNDO entfernt (unbegrenztes Undo); `SavedMurdokuUndo`-Historie wird im Spielstand
+  persistiert und beim Laden wiederhergestellt (Roundtrip-Test in GameRepositoryTest);
+  reset() setzt den Tippzähler zurück (Referenz „fresh attempt“); Reset-Halte-Button
+  (700 ms Fortschrittsring, HoldToResetButton) in der Murdoku-Aktionsleiste.
 - **B4 Urteils-Dialoge (WP31)**
   Referenz: „Lösen“ prüft das Placement direkt (nie gegen gespeicherte Lösung) und listet
   alle verletzten Hinweise als Sätze; Gewinn-Dialog mit Mörder (Name, Raum, Avatar),

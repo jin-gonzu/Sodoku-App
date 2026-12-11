@@ -605,6 +605,12 @@ fun MurdokuContent(
                         modifier = Modifier.size(24.dp)
                     )
                 }
+                // Reset als Halte-Button (Referenz Toolbar.tsx: 700 ms mit Fortschrittsring)
+                HoldToResetButton(
+                    enabled = actionEnabled,
+                    onReset = { runOther(vm::reset) },
+                    contentDescription = stringResource(R.string.btn_reset)
+                )
                 MurdokuActionButton(
                     container = Color(0xFFBDBDBD),
                     contentColor = Color(0xFF1F1F1F),

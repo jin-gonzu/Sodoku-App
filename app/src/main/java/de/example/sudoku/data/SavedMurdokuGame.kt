@@ -8,6 +8,18 @@ import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.Serializable
 
+/** Ein Undo-Schritt (Referenz storage.ts: die komplette Undo-Historie wird persistiert). */
+@Serializable
+data class SavedMurdokuUndo(
+    val values: List<Int>,
+    val marks: List<Int>,
+    val notes: List<Int>,
+    val selectedCell: Int,
+    val selectedPerson: Int,
+    val victimCell: Int,
+    val victimPerson: Int
+)
+
 /** Serialisierbarer Murdoku-Spielstand (eigenes Spiel, eigene Schlüssel). */
 @Serializable
 data class SavedMurdokuGame(
@@ -53,7 +65,9 @@ data class SavedMurdokuGame(
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
     val personNames: List<String> = emptyList(),
     val roomNames: List<String> = emptyList(),
-    val roomLabelPositions: Map<Int, Pair<Float, Float>> = emptyMap()
+    val roomLabelPositions: Map<Int, Pair<Float, Float>> = emptyMap(),
+    /** Komplette Undo-Historie (Referenz: pro Level persistiert, überlebt Reload). */
+    val undo: List<SavedMurdokuUndo> = emptyList()
 ) {
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
     fun toState(): MurdokuState {
@@ -120,7 +134,7 @@ data class SavedMurdokuGame(
     }
 
     companion object {
-        fun from(s: MurdokuState, elapsed: Int) = SavedMurdokuGame(
+        fun from(s: MurdokuState, elapsed: Int, undo: List<SavedMurdokuUndo> = emptyList()) = SavedMurdokuGame(
             difficulty = s.difficulty,
             size = s.size,
             regions = s.regions,
@@ -152,7 +166,8 @@ data class SavedMurdokuGame(
             objectFrames = s.objectFrames,
             objectColors = s.objectColors,
             personNames = s.personNames,
-            roomNames = s.roomNames
+            roomNames = s.roomNames,
+            undo = undo
         )
     }
 }

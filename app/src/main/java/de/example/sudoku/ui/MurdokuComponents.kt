@@ -22,13 +22,23 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +46,66 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import de.example.sudoku.R
+
+/**
+ * Reset-Halte-Button (Referenz Toolbar.tsx): 700 ms gedrückt halten, der Ring füllt
+ * sich – erst beim vollständigen Durchlauf wird reset() ausgeführt.
+ */
+@Composable
+internal fun HoldToResetButton(
+    enabled: Boolean,
+    onReset: () -> Unit,
+    contentDescription: String
+) {
+    var pressing by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf(0f) }
+    LaunchedEffect(pressing) {
+        if (!pressing) {
+            progress = 0f
+            return@LaunchedEffect
+        }
+        val start = System.currentTimeMillis()
+        while (pressing) {
+            progress = ((System.currentTimeMillis() - start) / 700f).coerceIn(0f, 1f)
+            if (progress >= 1f) {
+                onReset()
+                pressing = false
+                break
+            }
+            delay(16)
+        }
+    }
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .pointerInput(enabled) {
+                if (enabled) {
+                    detectTapGestures(onPress = {
+                        pressing = true
+                        tryAwaitRelease()
+                        pressing = false
+                    })
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.size(34.dp),
+            color = Color(0xFF1F1F1F),
+            trackColor = Color(0xFFE0E0E0),
+            strokeWidth = 3.dp
+        )
+        Icon(
+            imageVector = Icons.Default.Delete,
+            contentDescription = contentDescription,
+            tint = if (enabled) Color(0xFF1F1F1F) else Color(0xFFBDBDBD),
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
 
 /** Charakterkarte: Buchstabe, Name, Hinweise, Auswahl- und Platziert-Status. */
 @Composable

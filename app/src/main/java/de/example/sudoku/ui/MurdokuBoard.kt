@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
  * -1 (Default) zeichnet alles wie bisher.
  */
 @Composable
-fun MurdokuBoard(
+internal fun MurdokuBoard(
     state: MurdokuState,
     showErrors: Boolean,
     onSelect: (Int) -> Unit,
