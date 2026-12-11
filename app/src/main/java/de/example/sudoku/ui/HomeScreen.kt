@@ -109,7 +109,8 @@ fun MurdokuModeMenu(
     onLevels: () -> Unit,
     onDebugClick: () -> Unit,
     onObjectDebugClick: () -> Unit,
-    onTutorial: () -> Unit = {}
+    onTutorial: () -> Unit = {},
+    onEditor: () -> Unit = {}
 ) {
     val colors = LocalSudokuColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -125,6 +126,10 @@ fun MurdokuModeMenu(
         }
         Button(onClick = onLevels, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.murdoku_levels_list_title))
+        }
+        // Level-Editor (WP36): eigene Fälle malen
+        OutlinedButton(onClick = onEditor, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_editor_menu))
         }
         OutlinedButton(onClick = onDebugClick, modifier = Modifier.fillMaxWidth()) {
             Text("Debug-Ansicht")
@@ -149,6 +154,7 @@ fun MurdokuLevelsPage(
     onGenerateClick: () -> Unit,
     onDeleteLevel: (BundledMurdokuLevel) -> Unit,
     onExportLevel: (BundledMurdokuLevel) -> Unit = {},
+    onEditLevel: ((BundledMurdokuLevel) -> Unit)? = null,
     onBack: () -> Unit,
     onFilterChange: (MurdokuLevelCatalog.Filter) -> Unit = {},
     initialFilter: MurdokuLevelCatalog.Filter = MurdokuLevelCatalog.Filter()
@@ -221,7 +227,8 @@ fun MurdokuLevelsPage(
                 bestHints = entry.bestHints,
                 isOwn = entry.level.generated,
                 onDelete = if (entry.level.generated) ({ pendingDelete = entry.level }) else null,
-                onExport = if (entry.level.generated) ({ onExportLevel(entry.level) }) else null
+                onExport = if (entry.level.generated) ({ onExportLevel(entry.level) }) else null,
+                onEdit = if (onEditLevel != null && entry.level.customLevelId.startsWith("custom:")) ({ onEditLevel(entry.level) }) else null
             )
         }
         Button(onClick = onGenerateClick, modifier = Modifier.fillMaxWidth()) {
@@ -257,7 +264,8 @@ private fun MurdokuLevelCard(
     bestHints: Int? = null,
     isOwn: Boolean = false,
     onDelete: (() -> Unit)? = null,
-    onExport: (() -> Unit)? = null
+    onExport: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null
 ) {
     val colors = LocalSudokuColors.current
     Card(
@@ -308,6 +316,11 @@ private fun MurdokuLevelCard(
                             color = colors.info
                         )
                     }
+                }
+            }
+            if (onEdit != null) {
+                TextButton(onClick = onEdit) {
+                    Text(stringResource(R.string.murdoku_editor_open_in_editor), fontSize = 11.sp, color = colors.info)
                 }
             }
             if (onExport != null) {

@@ -1,0 +1,169 @@
+package de.example.sudoku.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import de.example.sudoku.logic.murdoku.editor.ROOM_COLORS
+import de.example.sudoku.logic.murdoku.editor.EditorMode
+import de.example.sudoku.logic.murdoku.editor.EditorState
+import de.example.sudoku.logic.murdoku.editor.EdgeSide
+import de.example.sudoku.logic.murdoku.editor.WallEdge
+import de.example.sudoku.model.MurdokuObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Editor-Brett (Referenz: EditorBoard.tsx): Live-Vorschau des Editor-Zustands mit
+ * Klick/Drag zum Bemalen. Im Fenster/Tür-Modus toggelt ein Klick die KANTE, der
+ * (fx, fy) am nächsten liegt; sonst wird die Zelle bemalt (Drag malt weiter).
+ */
+@Composable
+internal fun EditorBoard(
+    state: EditorState,
+    mode: EditorMode,
+    onPaintCell: (cell: Int) -> Unit,
+    onToggleEdge: (cell: Int, fx: Float, fy: Float) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val n = state.size
+    if (n <= 0) return
+    val context = LocalContext.current
+
+    // Objekt-Sprites der Top-Ebene laden (nur verwendete Typen)
+    var objectBmps by remember { mutableStateOf<Map<Int, ImageBitmap>>(emptyMap()) }
+    LaunchedEffect(context, state.top) {
+        val types = state.top.filter { it != 0 }.toSet()
+        objectBmps = withContext(Dispatchers.Default) {
+            types.associateWith { t ->
+                SpriteCache.load(context, MurdokuObject.entries[t - 1].drawableRes, null)
+            }
+        }
+    }
+
+    val ink = Color(0xFF3A3A3A)
+    val frame = Color(0xFF111111)
+    val windowColor = Color(0xFF7FC4E8)
+    val doorColor = Color(0xFFC98A3D)
+
+    Box(
+        modifier.fillMaxWidth().aspectRatio(1f).background(Color(0xFF191722))
+            .pointerInput(mode) {
+                val cellPx = size.width.toFloat() / n
+                var lastCell = -1
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: continue
+                        val pos = change.position
+                        val col = (pos.x / cellPx).toInt()
+                        val row = (pos.y / cellPx).toInt()
+                        if (col !in 0 until n || row !in 0 until n) continue
+                        val cell = row * n + col
+                        val fx = pos.x / cellPx - col
+                        val fy = pos.y / cellPx - row
+                        val edgeMode = mode == EditorMode.WINDOW || mode == EditorMode.DOOR
+                        if (change.changedToDown()) {
+                            lastCell = cell
+                            if (edgeMode) onToggleEdge(cell, fx.coerceIn(0f, 1f), fy.coerceIn(0f, 1f))
+                            else onPaintCell(cell)
+                        } else if (!edgeMode && change.pressed && cell != lastCell) {
+                            lastCell = cell
+                            onPaintCell(cell)
+                        } else if (!change.pressed) {
+                            lastCell = -1
+                        }
+                    }
+                }
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cell = size.width / n
+            // Räume mit Slot-Farbe
+            for (i in 0 until n * n) {
+                val r = i / n; val c = i % n
+                val color = ROOM_COLORS[state.regions[i] % ROOM_COLORS.size]
+                drawRect(
+                    Color(color).copy(alpha = 0.85f),
+                    Offset(c * cell, r * cell), Size(cell, cell)
+                )
+                // Boden-Ebene (Teppich) als dunkle Tönung
+                if (state.ground.getOrElse(i) { 0 } != 0) {
+                    drawRect(
+                        Color(0x33000000),
+                        Offset(c * cell + cell * 0.08f, r * cell + cell * 0.08f),
+                        Size(cell * 0.84f, cell * 0.84f)
+                    )
+                }
+            }
+            // feine Gitterlinien
+            val thin = 2.dp.toPx()
+            for (k in 1 until n) {
+                val pos = k * cell
+                drawLine(ink, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thin)
+                drawLine(ink, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thin)
+            }
+            // dicke Wände an Gebietsgrenzen + Außenrahmen
+            val thick = 5.dp.toPx()
+            for (i in 0 until n * n) {
+                val r = i / n; val c = i % n
+                fun diff(rr: Int, cc: Int) =
+                    rr in 0 until n && cc in 0 until n && state.regions[rr * n + cc] != state.regions[i]
+                if (diff(r, c + 1)) drawLine(frame, Offset((c + 1) * cell, r * cell), Offset((c + 1) * cell, (r + 1) * cell), strokeWidth = thick)
+                if (diff(r + 1, c)) drawLine(frame, Offset(c * cell, (r + 1) * cell), Offset((c + 1) * cell, (r + 1) * cell), strokeWidth = thick)
+            }
+            val fw = 6.dp.toPx()
+            drawRect(frame, Offset(0f, 0f), Size(size.width, fw))
+            drawRect(frame, Offset(0f, size.height - fw), Size(size.width, fw))
+            drawRect(frame, Offset(0f, 0f), Size(fw, size.height))
+            drawRect(frame, Offset(size.width - fw, 0f), Size(fw, size.height))
+
+            // Objekte der Top-Ebene
+            for (i in 0 until n * n) {
+                val t = state.top.getOrElse(i) { 0 }
+                if (t == 0) continue
+                val bmp = objectBmps[t] ?: continue
+                drawImage(
+                    bmp,
+                    dstOffset = IntOffset((i % n) * cell.toInt(), (i / n) * cell.toInt()),
+                    dstSize = IntSize(cell.toInt(), cell.toInt())
+                )
+            }
+
+            // Fenster/Tür als Kanten-Markierung (kurzer Balken mittig auf der Kante)
+            fun drawEdge(e: WallEdge, color: Color) {
+                val c = e.c * cell; val r = e.r * cell
+                val w = cell * 0.7f
+                when (e.side) {
+                    EdgeSide.N -> drawRect(color, Offset(c + (cell - w) / 2, r - thick / 2), Size(w, thick))
+                    EdgeSide.S -> drawRect(color, Offset(c + (cell - w) / 2, r + cell - thick / 2), Size(w, thick))
+                    EdgeSide.W -> drawRect(color, Offset(c - thick / 2, r + (cell - w) / 2), Size(thick, w))
+                    EdgeSide.E -> drawRect(color, Offset(c + cell - thick / 2, r + (cell - w) / 2), Size(thick, w))
+                }
+            }
+            for (e in state.windows) drawEdge(e, windowColor)
+            for (e in state.doors) drawEdge(e, doorColor)
+        }
+
+    }
+}

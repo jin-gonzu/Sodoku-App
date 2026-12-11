@@ -194,6 +194,28 @@ class GameRepository(private val store: DataStore<Preferences>) {
         store.edit { it.remove(KEY_MURDOKU_TUTORIAL_PROGRESS) }
     }
 
+    /**
+     * Level-Editor-Entwurf (WP36): der komplette Editor-Zustand als JSON unter
+     * „murdoku_editor_draft“ – damit verliert der Editor beim Navigieren/Absturz
+     * keine Arbeit (Referenz: saveEditorDraft/loadEditorDraft).
+     */
+    suspend fun loadEditorDraft(): String? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_EDITOR_DRAFT]
+    }
+
+    suspend fun saveEditorDraft(draftJson: String) {
+        store.edit { it[KEY_MURDOKU_EDITOR_DRAFT] = draftJson }
+    }
+
+    suspend fun clearEditorDraft() {
+        store.edit { it.remove(KEY_MURDOKU_EDITOR_DRAFT) }
+    }
+
     suspend fun saveStats(stats: Stats) {
         store.edit { it[KEY_STATS] = json.encodeToString(stats) }
     }
@@ -247,6 +269,8 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_MURDOKU_FILTER_STATUS = stringPreferencesKey("murdoku_filter_status")
         // Tutorial-Fortschritt (WP35): eigener Slot für Phase/Schritt/aktiv
         private val KEY_MURDOKU_TUTORIAL_PROGRESS = stringPreferencesKey("murdoku_tutorial_progress")
+        // Level-Editor-Entwurf (WP36): kompletter Editor-Stand als JSON
+        private val KEY_MURDOKU_EDITOR_DRAFT = stringPreferencesKey("murdoku_editor_draft")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }

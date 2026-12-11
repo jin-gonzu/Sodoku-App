@@ -133,12 +133,28 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   gesteuert, Verdict als In-Composition-Overlay (Zurück in Phase 1 gesperrt),
   Einstellungs-Panel im Spiel, Einstieg „Tutorial starten" im Murdoku-Menü.
   Auto-Opfer, Timer, Stats und Gelöst-Stempel bleiben im Tutorial unangetastet.
-- **D2 Level-Editor (WP36)** – Räume/Boden/Objekte/Global-Ebenen, Wände/Fenster/Türen
-  kantenweise (Engine kann beides bereits: `MurdokuBoardFeatures`), Objekte begehbar/
-  blockiert pro Level, Verdächtigen-Editor mit Merkmalen, Clue-Builder,
-  "Prüfen" mit Eindeutigkeitssuche (Knoten-Budget, pure vs. contradiction,
-  Startabdeckung — Diagnose-API aus WP15/16 vorhanden), Export/Import eigener Level.
-  > Empfohlenes Modell: Mistral Large 4 Hoch – Extrem komplexes Feature mit neuer Architektur (kantenweise Bearbeitung), vielen UI-Komponenten (Editor für Räume, Objekte, Verdächtige, Clues), Logik (Eindeutigkeitsprüfung) und Datei-I/O (Export/Import). Höchste Fehlschlagskosten.
+- **D2 Level-Editor (WP36) — ERLEDIGT**
+  Neuer Editor unter `logic/murdoku/editor/` + `ui/EditorScreen.kt`/`EditorBoard.kt`:
+  - `EditorModel`: vier Ebenen (Räume/Boden/Objekte/Global), **kantenweise** Fenster/Türen
+    (kanonische Kanten, `toggleWallEdgeAt`; Umrechnung in die zellweisen Engine-Flags
+    zweiseitig wie Referenz `buildEdges`), `pruneWallEdges` beim Raum-Neuzeichnen,
+    `toBundledLevel`/`editorStateFromLevel` (Opfer = Person `size`).
+  - Objekte begehbar/blockiert pro Level über `MurdokuObject.walkable` (Top überdeckt Boden,
+    Teppich als Ground); Palette gruppiert begehbar/blockierend + Wände-Gruppe.
+  - `EditorClues`: flacher Clue-Builder (Condition/ClueGroup, UND/ODER, NICHT) mit
+    Roundtrip zu `MurdokuClue` (alle 13 Bedingungsarten), Live-Textvorschau via `asText`.
+  - Verdächtigen-Editor mit Merkmalen (Geschlecht/Bart/Brille/Glatze/Haarfarbe →
+    `MurdokuTraits.pack`), Opfer-Karte, globale Brett-Clues (countOnObject/emptyRooms/
+    everyRoomCount).
+  - `EditorCheck`: "Prüfen" mit Eindeutigkeitssuche (`MurdokuSolver`, Knoten-Budget
+    500.000, aborted/none/multi/ok), Täter via `MurdokuRules.culprit`, pure vs.
+    contradiction via `HumanSolver`, Startabdeckung via `startCoverage` (WP15/16).
+  - Export/Import eigener Level: `CustomLevelStore` (JSON-Dateien, kompletter Editor-Stand,
+    verlustfreies „Im Editor öffnen“), Share-Sheet-Export, Datei-Import (SAF),
+    Editor-Entwurf persistiert (`murdoku_editor_draft`), eigene Level in der
+    Level-Liste mit Löschen/Export/Bearbeiten. Einstieg: Murdoku-Menü „Level-Editor“.
+  - Tests: `EditorModelTest`, `EditorCluesTest`, `EditorCheckTest`, `CustomLevelStoreTest`
+    (32 Tests); Gesamt: 586 Tests grün, `assembleDebug` grün.
 - **D3 Englische Lokalisierung (WP37)** – `values-en/`, Sprachumschalter, generierte
   Clue-Texte zweisprachig; Referenz rendert Clues aus sprachneutralen Erklärungen.
   > Empfohlenes Modell: GLM 5.3 Hoch – Feature-Arbeit über viele Dateien (alle String-Ressourcen duplizieren, Sprachumschalter UI, Clue-Generierung anpassen). Klar strukturiert, aber hoher Umfang.

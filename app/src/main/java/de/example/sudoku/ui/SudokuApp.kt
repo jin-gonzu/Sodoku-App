@@ -51,6 +51,7 @@ import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
 import de.example.sudoku.logic.murdoku.murdokuFilterFromMap
 import de.example.sudoku.logic.murdoku.MurdokuLevelJson
+import de.example.sudoku.logic.murdoku.editor.CustomLevelStore
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.personLabel
@@ -61,7 +62,7 @@ import kotlinx.coroutines.withContext
 
 private enum class AppScreen {
     HOME, GAME, MURDOKU_LEVELS, MURDOKU_LEVELS_LIST,
-    STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG
+    STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG, MURDOKU_EDITOR
 }
 
 /** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
@@ -83,9 +84,11 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var murdokuFilter by remember { mutableStateOf(MurdokuLevelCatalog.Filter()) }
     LaunchedEffect(context, murdokuLevelsVersion) {
         murdokuLevels = withContext(Dispatchers.Default) {
-            // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher).
+            // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher)
+            // und eigene Editor-Level (WP36).
             MurdokuLevelJson.loadFromAssetsAsync(context) +
-                GeneratedLevelStore.loadAll(context).map { it.toBundled() }
+                GeneratedLevelStore.loadAll(context).map { it.toBundled() } +
+                CustomLevelStore.loadAll(context).map { it.toBundled() }
         }
     }
 
@@ -102,6 +105,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     /** Tutorial-Phase (WP35): 0 = aus, 1 = Demo 4×4, 2 = Tutorial Wohnung 6×6. */
     var tutorialPhase by rememberSaveable { mutableStateOf(0) }
     var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
+    /** Level, das im Editor geöffnet werden soll („Im Editor öffnen“), null = Entwurf/neu. */
+    var editorInitialLevel by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
     /** Anstehender Modus-Wechsel mit Bestätigungsfrage (Issue #37), null = kein Dialog. */
     var pendingModeSwitch by rememberSaveable { mutableStateOf<String?>(null) }
@@ -255,7 +260,8 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         onLevels = { currentScreen = AppScreen.MURDOKU_LEVELS_LIST },
                         onDebugClick = { murdokuDebugLevel = -1; currentScreen = AppScreen.MURDOKU_DEBUG },
                         onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG },
-                        onTutorial = { startTutorial(1) }
+                        onTutorial = { startTutorial(1) },
+                        onEditor = { editorInitialLevel = null; currentScreen = AppScreen.MURDOKU_EDITOR }
                     )
                 }
                 AppScreen.MURDOKU_LEVELS_LIST -> {
@@ -299,12 +305,20 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                                 showMurdokuGenerateDialog = true
                             },
                             onDeleteLevel = { level ->
-                                if (level.generatedSeed >= 0) {
+                                if (level.customLevelId.startsWith("custom:")) {
+                                    // Eigenes Editor-Level (WP36)
+                                    CustomLevelStore.delete(context, level.customLevelId.removePrefix("custom:"))
+                                    murdokuLevelsVersion++
+                                } else if (level.generatedSeed >= 0) {
                                     GeneratedLevelStore.delete(context, level.generatedSeed, level.size)
                                     murdokuLevelsVersion++
                                 }
                             },
                             onExportLevel = { level -> shareLevelJson(context, level) },
+                            onEditLevel = { level ->
+                                editorInitialLevel = level
+                                currentScreen = AppScreen.MURDOKU_EDITOR
+                            },
                             onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
                             onFilterChange = { newFilter -> murdokuFilter = newFilter },
                             initialFilter = initialFilter
@@ -327,6 +341,15 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     } else MurdokuObjectDebugScreen(
                         levels = murdokuLevels,
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
+                    )
+                }
+                AppScreen.MURDOKU_EDITOR -> {
+                    // Level-Editor (WP36): Entwurf bzw. „Im Editor öffnen“, eigene Level in der Liste
+                    EditorScreen(
+                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
+                        onPlay = { level -> startMurdokuLevel(level) },
+                        initialLevel = editorInitialLevel,
+                        onLevelsChanged = { murdokuLevelsVersion++ }
                     )
                 }
                 AppScreen.GAME -> {
@@ -493,6 +516,17 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
  * Clues sind enthalten). Nicht-generierte Level haben kein JSON im App-Speicher.
  */
 private fun shareLevelJson(context: Context, level: BundledMurdokuLevel) {
+    // Eigenes Editor-Level (WP36): komplettes Editor-JSON aus dem Custom-Store
+    if (level.customLevelId.startsWith("custom:")) {
+        val json = CustomLevelStore.readJson(context, level.customLevelId.removePrefix("custom:")) ?: return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_SUBJECT, level.title)
+            putExtra(Intent.EXTRA_TEXT, json)
+        }
+        context.startActivity(Intent.createChooser(send, null))
+        return
+    }
     if (level.generatedSeed < 0) return
     val json = GeneratedLevelStore.readJson(context, level.generatedSeed, level.size) ?: return
     val send = Intent(Intent.ACTION_SEND).apply {
