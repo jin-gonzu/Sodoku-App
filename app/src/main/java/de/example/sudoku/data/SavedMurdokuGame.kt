@@ -6,6 +6,7 @@ import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.VOID_REGION
+import de.example.sudoku.model.splitGroundLayer
 import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.Serializable
 
@@ -35,8 +36,10 @@ data class SavedMurdokuGame(
     val victimPerson: Int,
     val givens: List<Int>,
     val clues: List<MurdokuClue>,
-    /** Objekt pro Feld (0 = keins); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
+    /** Top-Objekt pro Feld (0 = keins; Referenz Tile.top); fehlt die Liste (alter Spielstand), gibt es keine Objekte. */
     val objects: List<Int> = emptyList(),
+    /** Boden-Objekt pro Feld (0 = keins; Referenz Tile.ground, praktisch nur CARPET); alt = leer. */
+    val ground: List<Int> = emptyList(),
     /** Zellen mit begehbarem Objekt; fehlt die Liste, ist nichts begehbar. */
     val walkable: List<Int> = emptyList(),
     val solution: List<Int>,
@@ -88,6 +91,8 @@ data class SavedMurdokuGame(
         require(regions.size == cells && givens.size == cells && solution.size == cells && values.size == cells)
         require(objects.isEmpty() || objects.size == cells)
         require(objects.all { it in 0..MurdokuObject.entries.size })
+        require(ground.isEmpty() || ground.size == cells)
+        require(ground.all { it in 0..MurdokuObject.entries.size })
         // VOID_REGION (-1) ist erlaubt (Zelle ohne Raum, E2).
         require(regions.all { it >= VOID_REGION })
         require(walkable.all { it in 0 until cells })
@@ -104,6 +109,14 @@ data class SavedMurdokuGame(
         require(regionNames.isEmpty() || regionNames.all { it >= 0 })
         require(selectedCell in -1 until cells)
         require(selectedPerson in 1..size)
+        // Migration alter Spielstände (vor E3): Der Teppich lag noch in objects
+        // gemischt – auf die zwei Ebenen trennen (CARPET gehört auf den Boden).
+        val (topObjects, groundObjects) = if (ground.isEmpty() && objects.isNotEmpty()) {
+            splitGroundLayer(objects)
+        } else {
+            (if (objects.isEmpty()) List(cells) { 0 } else objects) to
+                (if (ground.isEmpty()) List(cells) { 0 } else ground)
+        }
         return MurdokuState(
             difficulty = difficulty,
             size = size,
@@ -115,10 +128,11 @@ data class SavedMurdokuGame(
             victimPerson = victimPerson,
             givens = givens,
             clues = clues,
-            objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
+            objects = topObjects,
+            ground = groundObjects,
             // Alte Spielstände haben walkable leer persistiert – aus den Objekten neu
             // ableiten (Void-Zellen sind nie begehbar, Referenz isOccupiable).
-            walkable = walkable.ifEmpty { walkableCellsOf(objects, regions) },
+            walkable = walkable.ifEmpty { walkableCellsOf(objects = topObjects, ground = groundObjects, regions = regions) },
             solution = solution,
             values = values,
             marks = if (marks.isEmpty()) List(cells) { 0 } else marks,
@@ -160,6 +174,7 @@ data class SavedMurdokuGame(
             givens = s.givens,
             clues = s.clues,
             objects = s.objects,
+            ground = s.ground,
             walkable = s.walkable,
             solution = s.solution,
             values = s.values,

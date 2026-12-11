@@ -78,7 +78,9 @@ internal object CandidateSets {
         objects: IntArray,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): Boolean {
         val trial = values.copyOf()
         val personCell = IntArray(size + 1) { -1 }
@@ -87,7 +89,7 @@ internal object CandidateSets {
         personCell[person] = cell
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         return clues.none {
-            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes, features)
+            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes, features, ground = ground)
         }
     }
 
@@ -127,7 +129,9 @@ internal object CandidateSets {
         attributes: IntArray = IntArray(0),
         features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
         width: Int = size,
-        height: Int = size
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): List<Int> {
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         val personCell = IntArray(size + 1) { -1 }
@@ -137,7 +141,7 @@ internal object CandidateSets {
             personCell[person] = cell
             val ok = try {
                 clues.none {
-                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes, features, width, height)
+                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes, features, width, height, ground)
                 }
             } finally {
                 values[cell] = 0

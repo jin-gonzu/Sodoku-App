@@ -94,7 +94,7 @@ internal fun MurdokuBoard(
     // X-Markierung: eine einzelne kleine PNG, synchron über den Cache (1 ms, danach gecacht).
     val xBmp = remember(context) { SpriteCache.load(context, R.drawable.obj_x, null) }
 
-    LaunchedEffect(context, state.objects, state.carpetFrames, state.objectFrames, state.objectColors) {
+    LaunchedEffect(context, state.objects, state.ground, state.carpetFrames, state.objectFrames, state.objectColors) {
         val s = state
         val carpetFramesUsed = s.carpetFrames.filter { it in carpetTileDrawables.indices }.toSet()
         val tableFramesUsed = s.objectFrames.filter { it in tableTileDrawables.indices }.toSet()
@@ -150,10 +150,10 @@ internal fun MurdokuBoard(
     // zwei nebeneinanderstehende Sessel bleiben zwei einzelne Sessel.
     // Teppiche sind besonders: Sie werden immer prozedural als zusammenhängender
     // Teppich gezeichnet (auch einzeln), siehe Draw-Schleife.
-    val multiGroups = remember(state.objects, w) { murdokuMultiGroups(state) }
+    val multiGroups = remember(state.objects, state.ground, w) { murdokuMultiGroups(state) }
     val multiCells = remember(multiGroups) { multiGroups.flatMap { it.cells }.toSet() }
     // Debug-Ansicht: sichtbare Objekt-Ebenen in Zeichenreihenfolge.
-    val layers = remember(state.objects, w) { murdokuObjectLayers(state) }
+    val layers = remember(state.objects, state.ground, w) { murdokuObjectLayers(state) }
     val visibleObjectCount = if (debugStep < 0) layers.size else (debugStep - 1).coerceIn(0, layers.size)
     val visibleMultiGroups = remember(layers, visibleObjectCount) {
         layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.Multi>().map { it.group }.toSet()

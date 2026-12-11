@@ -68,7 +68,8 @@ fun checkEditorLevel(level: BundledMurdokuLevel, budget: Long = EDITOR_CHECK_BUD
     val cells = level.width * level.height
     val regions = level.regions.toIntArray()
     val objects = IntArray(cells) { level.objects.getOrElse(it) { 0 } }
-    val walkable = walkableCellsOf(objects.toList(), level.regions).toSet()
+    val ground = IntArray(cells) { level.ground.getOrElse(it) { 0 } }
+    val walkable = walkableCellsOf(objects = objects.toList(), ground = ground.toList(), regions = level.regions).toSet()
     // begehbare Zellen insgesamt (Referenz: board.occupiableCells – total der
     // Coverage); Void-Zellen sind nie begehbar (Referenz isOccupiable).
     val occupiable = (0 until cells)
@@ -92,7 +93,8 @@ fun checkEditorLevel(level: BundledMurdokuLevel, budget: Long = EDITOR_CHECK_BUD
         walkable = walkable,
         victimPerson = victimPerson,
         attributes = attributes,
-        features = features
+        features = features,
+        ground = ground
     )
     solver.nodeLimit = budget
     val solutions = solver.findSolutions(2)
@@ -113,13 +115,14 @@ fun checkEditorLevel(level: BundledMurdokuLevel, budget: Long = EDITOR_CHECK_BUD
         walkable = walkable,
         victimPerson = victimPerson,
         attributes = attributes,
-        features = features
+        features = features,
+        ground = ground
     )
     val pure = human.result == HumanSolveResult.FULLY_SOLVABLE
     val cov = startCoverage(
         size, regions, -1, clues, objects, occupiable,
         victimPerson = victimPerson, attributes = attributes, features = features,
-        width = level.width, height = level.height
+        width = level.width, height = level.height, ground = ground
     )
     val culpritName = if (culprit in 1..size) {
         level.personNames.getOrElse(culprit - 1) { "" }.ifBlank { personLabel(culprit, victimPerson) }

@@ -30,8 +30,10 @@ data class BundledMurdokuLevel(
     val regions: List<Int>,
     /** Index pro Region (0..max) in R.array.murdoku_area_names. */
     val regionNames: List<Int>,
-    /** Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1). */
+    /** Top-Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1; Referenz Tile.top). */
     val objects: List<Int>,
+    /** Boden-Objekt pro Feld (0 = keins; Referenz Tile.ground, praktisch nur CARPET). */
+    val ground: List<Int> = emptyList(),
     /** Frame-Variante pro Zelle (carpet_objects_frame), -1 = keine; siehe Mapping im Board. */
     val carpetFrames: List<Int> = emptyList(),
     /** Frame-Variante pro Objekt-Zelle (room_objects_frame), -1 = keine; wählt die Kachel des Tisches. */
@@ -121,9 +123,11 @@ fun BundledMurdokuLevel.requireValid() {
     val cells = width * height
     require(regions.size == cells) { "regions braucht $cells Einträge, hat ${regions.size}" }
     require(objects.size == cells) { "objects braucht $cells Einträge, hat ${objects.size}" }
+    require(ground.isEmpty() || ground.size == cells) { "ground braucht $cells Einträge, hat ${ground.size}" }
     // VOID_REGION (-1) ist erlaubt (Zelle ohne Raum); echte Räume laufen ab 0.
     require(regions.all { it >= VOID_REGION })
     require(objects.all { it in 0..MurdokuObject.entries.size })
+    require(ground.all { it in 0..MurdokuObject.entries.size })
     require(names.isEmpty() || names.size == size)
     require(regionNames.all { it >= 0 })
     require(carpetFrames.isEmpty() || carpetFrames.size == cells)
@@ -165,7 +169,8 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     regions = regions,
     regionNames = regionNames,
     objects = objects,
-    walkable = walkableCellsOf(objects, regions),
+    ground = ground,
+    walkable = walkableCellsOf(objects = objects, ground = ground, regions = regions),
     carpetFrames = carpetFrames,
     objectFrames = objectFrames,
     givens = startGivens,

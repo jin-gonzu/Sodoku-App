@@ -74,6 +74,7 @@ internal object ClueEliminationRule : DeductionRule {
 
     override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
         val obj = if (state.objects.size == state.cellCount) state.objects else IntArray(state.cellCount)
+        val ground = if (state.ground.size == state.cellCount) state.ground else IntArray(state.cellCount)
         for (p in 1..state.size) {
             if (state.isPlaced(p)) continue
             // alle Kandidatenzellen, deren Trial-Placement einen Clue verletzt, auf einen Schlag
@@ -90,7 +91,7 @@ internal object ClueEliminationRule : DeductionRule {
                     state.clues.withIndex()
                         .sortedBy { if (it.value.suspect == p) 0 else 1 }
                         .firstOrNull {
-                            MurdokuClueEval.violated(it.value, trial, state.size, state.regions, state.victimCell, obj, personCell, state.victimPerson, attributes = state.attributes, features = state.features, width = state.width, height = state.height)
+                            MurdokuClueEval.violated(it.value, trial, state.size, state.regions, state.victimCell, obj, personCell, state.victimPerson, attributes = state.attributes, features = state.features, width = state.width, height = state.height, ground = ground)
                         }
                 } finally {
                     trial[cell] = 0

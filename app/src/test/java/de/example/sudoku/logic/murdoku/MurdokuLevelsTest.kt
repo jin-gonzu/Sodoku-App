@@ -39,12 +39,15 @@ class MurdokuLevelsTest {
     @Test
     fun `toState leitet begehbare Zellen aus den Objekten ab - Bett Stuhl Teppich begehbar, Tisch Pflanze TV blockiert`() {
         val state = level.toState()
-        val expected = level.objects.withIndex()
-            .filter { (_, o) -> o != 0 && MurdokuObject.entries[o - 1].walkable }
-            .map { it.index }
+        // Begehbar ist das OBERSTE Objekt (Referenz Tile.occupiable, E3): Top vor Boden.
+        val expected = level.objects.indices
+            .filter { i ->
+                val o = if (level.objects[i] != 0) level.objects[i] else level.ground.getOrElse(i) { 0 }
+                o != 0 && MurdokuObject.entries[o - 1].walkable
+            }
         assertEquals(expected, state.walkable)
         for (i in level.objects.indices) {
-            val o = level.objects[i]
+            val o = if (level.objects[i] != 0) level.objects[i] else level.ground.getOrElse(i) { 0 }
             if (o == 0) continue
             // begehbare Objekte (Bett, Stuhl, Teppich, ...) blockieren nicht,
             // nicht-begehbare (Tisch, Pflanze, TV, ...) schon

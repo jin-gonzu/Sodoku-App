@@ -311,8 +311,8 @@ internal object RelationalCluePredicates {
 
         /** Instanz-IDs des Clue-Typs, neben denen [cell] steht. */
         private fun instancesBesideOf(cell: Int, clue: MurdokuClue, ctx: EvalContext): Set<Int> {
-            val instances = MurdokuInstances.instancesOf(ctx.objects, ctx.width, ctx.height, ctx.regions)
-            return MurdokuInstances.instancesBeside(cell, ctx.objects, instances, ctx.width, ctx.regions, clue.value)
+            val instances = MurdokuInstances.instancesOf(ctx.objects, ctx.width, ctx.height, ctx.regions, ctx.ground)
+            return MurdokuInstances.instancesBeside(cell, ctx.objects, instances, ctx.width, ctx.regions, clue.value, ctx.ground)
         }
 
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean {

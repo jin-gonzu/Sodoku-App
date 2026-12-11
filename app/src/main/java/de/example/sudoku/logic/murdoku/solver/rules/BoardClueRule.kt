@@ -48,7 +48,9 @@ internal object BoardClueRule : DeductionRule {
     private fun personsOnObject(state: DeductionState, clue: MurdokuClue, stepIndex: Int): DeductionStep? {
         val type = clue.other
         val n = clue.value
-        val cells = (0 until state.cellCount).filter { state.objects.getOrElse(it) { 0 } == type }.toSet()
+        val cells = (0 until state.cellCount).filter {
+            state.objects.getOrElse(it) { 0 } == type || state.ground.getOrElse(it) { 0 } == type
+        }.toSet()
         if (cells.isEmpty()) return null
         val unplaced = (1..state.size).filter { !state.isPlaced(it) }
         var placedOn = 0

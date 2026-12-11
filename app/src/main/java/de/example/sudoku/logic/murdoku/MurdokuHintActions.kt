@@ -228,10 +228,12 @@ object MurdokuHintActions {
         attributes: IntArray = IntArray(0),
         features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
         width: Int = size,
-        height: Int = size
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): MurdokuHintAction? {
         if (values.size != width * height) return null
-        val sol = engineSolution(size, width, height, regions, victimCell, givens, clues, objects, walkable, victimPerson, attributes, features)
+        val sol = engineSolution(size, width, height, regions, victimCell, givens, clues, objects, walkable, victimPerson, attributes, features, ground)
 
         // (0) falsch platzierte Figur -> entfernen (Referenz removableReason-Vorstufe)
         if (sol != null) {
@@ -291,7 +293,7 @@ object MurdokuHintActions {
         // nicht jede blosse Kandidaten-Entfernung einer einzelnen Person.
         var state = engine.initialState(
             size, regions, victimCell, givens, clues, objects, walkable,
-            values.copyOf(), marks, victimPerson, attributes, features, width, height
+            values.copyOf(), marks, victimPerson, attributes, features, width, height, ground
         )
         var live = liveCells(state)
         var seq = 0
@@ -375,14 +377,15 @@ object MurdokuHintActions {
     private fun engineSolution(
         size: Int, width: Int, height: Int, regions: IntArray, victimCell: Int, givens: IntArray,
         clues: List<MurdokuClue>, objects: IntArray, walkable: Set<Int>,
-        victimPerson: Int, attributes: IntArray, features: MurdokuBoardFeatures
+        victimPerson: Int, attributes: IntArray, features: MurdokuBoardFeatures,
+        ground: IntArray = IntArray(0)
     ): Map<Int, Int>? {
         val outcome = HumanSolver.solve(
             size = size, regions = regions, victimCell = victimCell, givens = givens,
             clues = clues, objects = objects, walkable = walkable,
             values = IntArray(0), marks = emptyList(),
             victimPerson = victimPerson, attributes = attributes, features = features,
-            width = width, height = height
+            width = width, height = height, ground = ground
         )
         if (outcome.result != HumanSolveResult.FULLY_SOLVABLE) return null
         val sol = HashMap<Int, Int>()

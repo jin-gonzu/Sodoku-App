@@ -66,11 +66,13 @@ internal object HumanSolver {
         attributes: IntArray = IntArray(0),
         features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
         width: Int = size,
-        height: Int = size
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): HumanSolveOutcome {
         val cells = width * height
         val vals = if (values.size == cells) values else IntArray(cells)
-        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, vals, marks, victimPerson, attributes, features, width, height)
+        var state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, vals, marks, victimPerson, attributes, features, width, height, ground)
         val steps = mutableListOf<DeductionStep>()
         while (steps.size < stepLimit) {
             val step = engine.nextStep(state, steps.size) ?: break
@@ -94,7 +96,7 @@ internal object HumanSolver {
                     MurdokuClueEval.holds(
                         it, state.values, size, state.regions, state.victimCell, state.objects,
                         victimPerson = state.victimPerson, features = state.features,
-                        width = state.width, height = state.height
+                        width = state.width, height = state.height, ground = state.ground
                     )
                 } &&
                 MurdokuRules.culprit(state.values, size, state.regions, effectiveVictimCell, state.victimPerson) >= 0 ->

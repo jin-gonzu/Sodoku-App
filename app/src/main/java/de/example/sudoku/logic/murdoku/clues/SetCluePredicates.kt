@@ -22,10 +22,12 @@ internal object SetCluePredicates {
     private fun bound(inner: MurdokuClue, suspect: Int): MurdokuClue =
         if (inner.suspect == suspect) inner else inner.copy(suspect = suspect)
 
-    /** Begehbar wie in der Referenz (occupiable): leer oder begehbares Objekt. */
-    private fun occupiable(ctx: EvalContext, cell: Int): Boolean =
-        !ctx.objectsPresent ||
-            ctx.objects[cell] == 0 || MurdokuObject.entries[ctx.objects[cell] - 1].walkable
+    /** Begehbar wie in der Referenz (occupiable): leer oder begehbar – entschieden
+     *  vom OBERSTEN Objekt (Top vor Boden, Referenz Tile.occupiable, E3). */
+    private fun occupiable(ctx: EvalContext, cell: Int): Boolean {
+        val t = ctx.topOrGroundAt(cell)
+        return !ctx.objectsPresent || t == 0 || MurdokuObject.entries[t - 1].walkable
+    }
 
     /** ALONE_IN_AREA: der Verdächtige ist die einzige Person in seinem Gebiet. */
     object AloneInArea : CluePredicate {
@@ -119,12 +121,12 @@ internal object SetCluePredicates {
         override fun holds(clue: MurdokuClue, ctx: EvalContext): Boolean =
             ctx.objectsPresent &&
                 (0 until ctx.values.size)
-                    .count { ctx.regions[it] == clue.other && ctx.objects[it] == clue.value } >= clue.value2.coerceAtLeast(1)
+                    .count { ctx.regions[it] == clue.other && ctx.hasObjectType(it, clue.value) } >= clue.value2.coerceAtLeast(1)
 
         override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean =
             ctx.objectsPresent &&
                 (0 until ctx.values.size)
-                    .count { ctx.regions[it] == clue.other && ctx.objects[it] == clue.value } < clue.value2.coerceAtLeast(1)
+                    .count { ctx.regions[it] == clue.other && ctx.hasObjectType(it, clue.value) } < clue.value2.coerceAtLeast(1)
 
         /** Mengen-Clue: hängt nicht von der Zelle des Verdächtigen ab. */
         override fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> =
@@ -181,9 +183,9 @@ internal object SetCluePredicates {
             }
             if (types.isEmpty()) return null
             return (0 until ctx.cellCount).filterTo(HashSet()) { cell ->
-                ctx.objects[cell] == 0 || MurdokuObject.entries[ctx.objects[cell] - 1].walkable
+                occupiable(ctx, cell)
             }.filterTo(HashSet()) { cell ->
-                types.any { t -> besideObjectOfType(cell, t, ctx.width, ctx.height, ctx.regions, ctx.objects) }
+                types.any { t -> besideObjectOfType(cell, t, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground) }
             }
         }
 

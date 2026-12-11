@@ -58,8 +58,20 @@ data class MurdokuState(
     val victimPerson: Int = -1,
     val givens: List<Int> = emptyList(),
     val clues: List<MurdokuClue> = emptyList(),
-    /** Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1). Nicht-begehbare Objekt-Felder sind blockiert. */
+    /**
+     * Top-Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1;
+     * Referenz Tile {ground, top} – die „top“-Ebene). Nicht-begehbare
+     * Top-Objekt-Felder sind blockiert; der Teppich liegt darunter in [ground].
+     */
     val objects: List<Int> = emptyList(),
+    /**
+     * Ground-Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1;
+     * Referenz Tile {ground, top} – die „ground“-Ebene, praktisch nur CARPET).
+     * Ein Stuhl auf einem Teppich bleibt begehbar, der Teppich geht nicht
+     * verloren: Begehbarkeit entscheidet das OBERSTE Objekt ([objects] vor
+     * [ground], leerer Boden ist begehbar – Referenz Tile.occupiable).
+     */
+    val ground: List<Int> = emptyList(),
     /** Zellen mit Objekt, die trotzdem betreten werden dürfen. */
     val walkable: List<Int> = emptyList(),
     val carpetFrames: List<Int> = emptyList(),
@@ -147,8 +159,24 @@ data class MurdokuState(
 
     val walkableSet: Set<Int> get() = walkable.toSet()
 
-    /** Zellen mit nicht-begehendem Objekt sind blockiert; Void-Zellen immer. */
-    fun isBlocked(index: Int): Boolean = isVoid(index) || (objectAt(index) != 0 && index !in walkableSet)
+    /** Top-Objekt der Zelle (0 = keins). */
+    fun objectAt(index: Int): Int = objects.getOrElse(index) { 0 }
+
+    /** Ground-Objekt der Zelle (0 = keins, praktisch nur CARPET). */
+    fun groundAt(index: Int): Int = ground.getOrElse(index) { 0 }
+
+    /** Referenz Tile.hasObjectType: der Typ liegt auf der Top- ODER der Ground-Ebene. */
+    fun hasObjectType(index: Int, type: Int): Boolean =
+        objectAt(index) == type || groundAt(index) == type
+
+    /**
+     * Blockiert: Void-Zellen immer; sonst entscheidet das OBERSTE Objekt
+     * (Referenz Tile.occupiable): ein nicht-begehbares Top-Objekt blockiert
+     * auch über einem Teppich, ohne Top-Objekt entscheidet der Boden.
+     * Beide Objektebenen müssen begehbar in [walkable] stehen.
+     */
+    fun isBlocked(index: Int): Boolean =
+        isVoid(index) || ((objectAt(index) != 0 || groundAt(index) != 0) && index !in walkableSet)
 
     /** Zellen mit doppelter Person in einer Zeile oder Spalte. */
     val conflicts: Set<Int> by lazy(LazyThreadSafetyMode.NONE) {
@@ -189,7 +217,8 @@ data class MurdokuState(
             MurdokuClueEval.holds(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
                 objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray,
-                features = boardFeatures, width = width, height = height
+                features = boardFeatures, width = width, height = height,
+                ground = ground.toIntArray()
             )
         }
     }
@@ -204,7 +233,8 @@ data class MurdokuState(
             MurdokuClueEval.violated(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
                 objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray,
-                features = boardFeatures, width = width, height = height
+                features = boardFeatures, width = width, height = height,
+                ground = ground.toIntArray()
             )
         }
 
@@ -214,15 +244,14 @@ data class MurdokuState(
             val v = values.toIntArray()
             val r = regions.toIntArray()
             val o = objects.toIntArray()
-            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson, features = boardFeatures, width = width, height = height)) {
+            val g = ground.toIntArray()
+            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson, features = boardFeatures, width = width, height = height, ground = g)) {
                 clue to MurdokuClueEval.offender(clue, v, size, r, o)
             } else null
         }
 
     /** Erster verletzter Clue samt meldender Person (immer der Verdächtige des Clues). */
     fun firstViolation(): Pair<MurdokuClue, Int>? = violations().firstOrNull()
-
-    fun objectAt(index: Int): Int = objects.getOrElse(index) { 0 }
 
     /**
      * Nur generierte Level tragen eine vollständige Lösung. Asset-Level (murdoku.com-
@@ -278,14 +307,30 @@ data class MurdokuState(
 
 /**
  * Zellen mit begehbarem Objekt (Bett, Stuhl, Teppich, Auto, Ölspur) – dort darf
- * eine Person stehen. Void-Zellen sind nie begehbar (Referenz Board: „occupiable
- * && roomId !== VOID_ROOM“), egal was auf ihnen steht.
+ * eine Person stehen. Begehbar ist das OBERSTE Objekt ([objects] = Top-Ebene,
+ * [ground] = Boden-Ebene, Referenz Tile.occupiable): ein Stuhl über einem
+ * Teppich ist begehbar, ein Tisch darüber blockiert. Void-Zellen sind nie
+ * begehbar (Referenz Board: „occupiable && roomId !== VOID_ROOM“).
  */
-fun walkableCellsOf(objects: List<Int>, regions: List<Int> = emptyList()): List<Int> =
-    objects.withIndex()
-        .filter { (i, o) ->
-            o != 0 &&
-                (regions.isEmpty() || regions.getOrElse(i) { -2 } != VOID_REGION) &&
-                MurdokuObject.entries[o - 1].walkable
-        }
-        .map { it.index }
+fun walkableCellsOf(
+    objects: List<Int>,
+    ground: List<Int> = emptyList(),
+    regions: List<Int> = emptyList()
+): List<Int> =
+    objects.indices.filter { i ->
+        val top = objects[i]
+        val obj = if (top != 0) top else ground.getOrElse(i) { 0 }
+        obj != 0 &&
+            (regions.isEmpty() || regions.getOrElse(i) { -2 } != VOID_REGION) &&
+            MurdokuObject.entries[obj - 1].walkable
+    }
+
+/**
+ * Migration alter Daten (vor E3): Der Teppich lag als CARPET in der Top-Ebene
+ * ([objects]) gemischt – CARPET gehört immer auf den Boden. Liefert (Top, Boden).
+ */
+fun splitGroundLayer(objects: List<Int>): Pair<List<Int>, List<Int>> {
+    val carpet = MurdokuObject.CARPET.ordinal + 1
+    return objects.map { if (it == carpet) 0 else it } to
+        objects.map { if (it == carpet) carpet else 0 }
+}

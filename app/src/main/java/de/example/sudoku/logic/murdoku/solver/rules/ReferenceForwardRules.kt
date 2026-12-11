@@ -117,11 +117,12 @@ internal object UniqueConstraintRule : DeductionRule {
 
     override fun findStep(state: DeductionState, stepIndex: Int): DeductionStep? {
         val obj = if (state.objects.size == state.cellCount) state.objects else IntArray(state.cellCount)
+        val ground = if (state.ground.size == state.cellCount) state.ground else IntArray(state.cellCount)
         val personCell = IntArray(state.size + 1) { -1 }
         for (i in state.values.indices) if (state.values[i] != 0) personCell[state.values[i]] = i
         val ctx = EvalContext(
             state.values, state.size, state.regions, state.width, state.height, state.victimCell, obj,
-            state.attributes, personCell, state.victimPerson, state.features
+            state.attributes, personCell, state.victimPerson, state.features, ground
         )
         for ((idx, clue) in state.clues.withIndex()) {
             if (clue.isBoardClue) continue
@@ -488,13 +489,15 @@ internal object SameObjectRule : DeductionRule {
 
     /** Zellen neben jeder Instanz des Objekt-Typs (Referenz besideCells). */
     private fun besideSets(state: DeductionState, type: Int): List<Set<Int>> {
-        val instances = MurdokuInstances.instancesOf(state.objects, state.width, state.height, state.regions)
+        val instances = MurdokuInstances.instancesOf(state.objects, state.width, state.height, state.regions, state.ground)
         val out = mutableListOf<Set<Int>>()
         val maxId = instances.maxOrNull() ?: return out
         for (id in 1..maxId) {
             val cells = MurdokuInstances.cellsOf(instances, id)
             if (cells.isEmpty()) continue
-            val cellType = state.objects[cells.first()]
+            val cellType = state.objects.getOrElse(cells.first()) { 0 }.let {
+                if (it != 0) it else state.ground.getOrElse(cells.first()) { 0 }
+            }
             if (cellType == 0 || MurdokuInstances.mergeKeyOf(cellType) != MurdokuInstances.mergeKeyOf(type)) continue
             val beside = mutableSetOf<Int>()
             for (c in cells) {

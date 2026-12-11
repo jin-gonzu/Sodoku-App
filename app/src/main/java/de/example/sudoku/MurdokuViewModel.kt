@@ -627,7 +627,8 @@ class MurdokuViewModel(
             attributes = s.traitsArray,
             features = s.boardFeatures,
             width = s.width,
-            height = s.height
+            height = s.height,
+            ground = s.ground.toIntArray()
         )
         if (action == null) {
             _state.update { it.copy(activeHint = null, stagedHint = null, message = MurdokuMessage.NoHint) }
@@ -669,6 +670,7 @@ class MurdokuViewModel(
         override val victimPerson get() = _state.value.victimPerson
         override val regions get() = _state.value.regions
         override val objects get() = _state.value.objects
+        override val ground get() = _state.value.ground
         override val features get() = _state.value.boardFeatures
         override val finished get() = _state.value.finished
         override fun solutionCellOf(person: Int): Int = tutorialSolution?.indexOf(person) ?: -1
@@ -704,7 +706,8 @@ class MurdokuViewModel(
                 objects = fresh.objects.toIntArray(),
                 walkable = fresh.walkable.toSet(),
                 victimPerson = fresh.victimPerson,
-                features = fresh.boardFeatures
+                features = fresh.boardFeatures,
+                ground = fresh.ground.toIntArray()
             ).firstSolution()
         }.getOrNull()
         val flow = TutorialFlow(phase, TutorialFlow.steps(phase), env = tutorialEnv)

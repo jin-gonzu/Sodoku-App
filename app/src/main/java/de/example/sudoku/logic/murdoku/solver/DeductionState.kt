@@ -26,6 +26,8 @@ internal data class DeductionState(
     val givens: IntArray,
     val clues: List<MurdokuClue>,
     val objects: IntArray,
+    /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3; leer = keine Boden-Objekte). */
+    val ground: IntArray = IntArray(0),
     val walkable: Set<Int>,
     /** Merkmale pro Person (Index = Person, gepackt via MurdokuTraits), leer = keine. */
     val attributes: IntArray = IntArray(0),
@@ -55,7 +57,8 @@ internal data class DeductionState(
             attributes = attributes,
             features = features,
             width = width,
-            height = height
+            height = height,
+            ground = ground
         )
     }
 
@@ -73,6 +76,7 @@ internal data class DeductionState(
         givens = givens,
         clues = clues,
         objects = objects,
+        ground = ground,
         walkable = walkable,
         attributes = attributes.copyOf(),
         features = features,
@@ -90,6 +94,7 @@ internal data class DeductionState(
             victimPerson == other.victimPerson &&
             regions.contentEquals(other.regions) && givens.contentEquals(other.givens) &&
             clues == other.clues && objects.contentEquals(other.objects) &&
+            ground.contentEquals(other.ground) &&
             walkable == other.walkable && attributes.contentEquals(other.attributes) &&
             values.contentEquals(other.values) &&
             candidates.contentEquals(other.candidates) && marks == other.marks &&
@@ -108,6 +113,7 @@ internal data class DeductionState(
         h = 31 * h + givens.contentHashCode()
         h = 31 * h + clues.hashCode()
         h = 31 * h + objects.contentHashCode()
+        h = 31 * h + ground.contentHashCode()
         h = 31 * h + walkable.hashCode()
         h = 31 * h + attributes.contentHashCode()
         h = 31 * h + values.contentHashCode()

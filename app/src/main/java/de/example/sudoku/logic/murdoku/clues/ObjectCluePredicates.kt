@@ -103,9 +103,9 @@ internal object ObjectCluePredicates {
     /** NEXT_TO_OBJECT – Typ-Semantik wie angezeigt: jedes gleichartige Objekt zählt. */
     object NextToObject : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            besideObjectOfType(cell, ctx.objects[clue.other], ctx.width, ctx.height, ctx.regions, ctx.objects)
+            besideObjectOfType(cell, ctx.objects[clue.other], ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            !besideObjectOfType(cell, ctx.objects[clue.other], ctx.width, ctx.height, ctx.regions, ctx.objects)
+            !besideObjectOfType(cell, ctx.objects[clue.other], ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_next_to_object,
             listOf(personLabel(clue.suspect, ctx.victimPerson), ctx.objectNameOf(ctx.objects.getOrElse(clue.other) { 0 }))
@@ -114,9 +114,9 @@ internal object ObjectCluePredicates {
 
     object NextToObjectType : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects)
+            nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            !nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects)
+            !nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
             val s = personLabel(clue.suspect, ctx.victimPerson)
             return when {
@@ -134,8 +134,10 @@ internal object ObjectCluePredicates {
     }
 
     object OnObject : ObjectPredicate {
-        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] == clue.other
-        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] != clue.other
+        // Referenz Tile.hasObjectType: „auf dem Teppich“ gilt auch für die Zelle
+        // eines Stuhls ÜBER dem Teppich (E3, Top- oder Boden-Ebene).
+        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.hasObjectType(cell, clue.other)
+        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !ctx.hasObjectType(cell, clue.other)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             onObjectTemplate(
                 clue,
@@ -147,8 +149,8 @@ internal object ObjectCluePredicates {
     }
 
     object NotOnObject : ObjectPredicate {
-        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] != clue.other
-        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.objects[cell] == clue.other
+        override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !ctx.hasObjectType(cell, clue.other)
+        override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = ctx.hasObjectType(cell, clue.other)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             onObjectTemplate(
                 clue,
@@ -161,12 +163,12 @@ internal object ObjectCluePredicates {
 
     object AloneOnObject : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            ctx.objects[cell] == clue.other &&
-                ClueSemantics.personsOnObjectType(ctx.values, ctx.objects, clue.other)
+            ctx.hasObjectType(cell, clue.other) &&
+                ClueSemantics.personsOnObjectType(ctx.values, ctx.objects, clue.other, ctx.ground)
                     .count { it != clue.suspect } == 0
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            ctx.objects[cell] != clue.other ||
-                ClueSemantics.personsOnObjectType(ctx.values, ctx.objects, clue.other)
+            !ctx.hasObjectType(cell, clue.other) ||
+                ClueSemantics.personsOnObjectType(ctx.values, ctx.objects, clue.other, ctx.ground)
                     .any { it != clue.suspect }
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             onObjectTemplate(
@@ -181,15 +183,17 @@ internal object ObjectCluePredicates {
         override fun forbiddenForOthers(clue: MurdokuClue, ctx: EvalContext): Set<Int>? =
             if (!ctx.objectsPresent) null
             else (0 until ctx.cellCount).filterTo(HashSet()) {
-                ctx.objects[it] == clue.other && MurdokuObject.entries[ctx.objects[it] - 1].walkable
+                // Typ auf Top- oder Boden-Ebene, begehbar ist das OBERSTE Objekt (E3).
+                ctx.hasObjectType(it, clue.other) &&
+                    MurdokuObject.entries[ctx.topOrGroundAt(it) - 1].walkable
             }
     }
 
     object NotNextToObjectType : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            !nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects)
+            !nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects)
+            nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
             val s = personLabel(clue.suspect, ctx.victimPerson)
             return when {
@@ -209,7 +213,7 @@ internal object ObjectCluePredicates {
     /** Anker-Clue (Issue #61): konkretes Objekt mit sichtbarer Koordinate. */
     object NextToObjectAt : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            ctx.objects[clue.other] != 0 && MurdokuGeometry.beside(cell, clue.other, ctx.width, ctx.regions)
+            ctx.topOrGroundAt(clue.other) != 0 && MurdokuGeometry.beside(cell, clue.other, ctx.width, ctx.regions)
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
             !MurdokuGeometry.beside(cell, clue.other, ctx.width, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext): ClueDisplay {
@@ -241,7 +245,7 @@ internal object ObjectCluePredicates {
             val c = MurdokuGeometry.colOf(cell, ctx.width)
             val myRegion = ctx.regions[cell]
             return (0 until ctx.values.size).any { i ->
-                ctx.objects[i] == clue.other &&
+                ctx.hasObjectType(i, clue.other) &&
                     (clue.value == 3 && (MurdokuGeometry.rowOf(i, ctx.width) == r || MurdokuGeometry.colOf(i, ctx.width) == c) ||
                         clue.value == 2 && MurdokuGeometry.rowOf(i, ctx.width) == r ||
                         clue.value == 1 && MurdokuGeometry.colOf(i, ctx.width) == c) &&
@@ -285,7 +289,7 @@ internal object ObjectCluePredicates {
             val myRegion = ctx.regions[cell]
             val anchor = clue.value3 - 1
             val instances = (0 until ctx.values.size).filter {
-                ctx.objects[it] == clue.other && (anchor < 0 || it == anchor)
+                ctx.hasObjectType(it, clue.other) && (anchor < 0 || it == anchor)
             }
             if (instances.isEmpty()) return false
             fun ok(i: Int) = inDirection8(clue.value, i, cell, ctx.width) &&
@@ -381,7 +385,7 @@ internal object ObjectCluePredicates {
      */
     object SameAreaAsObject : ObjectPredicate {
         private fun regionHasType(ctx: EvalContext, region: Int, type: Int) =
-            (0 until ctx.values.size).any { ctx.regions[it] == region && ctx.objects[it] == type }
+            (0 until ctx.values.size).any { ctx.regions[it] == region && ctx.hasObjectType(it, type) }
 
         private fun aloneInRegion(ctx: EvalContext, region: Int, suspect: Int) =
             (0 until ctx.values.size).none { ctx.values[it] != 0 && ctx.values[it] != suspect && ctx.regions[it] == region }
@@ -411,7 +415,7 @@ internal object ObjectCluePredicates {
     /** NOT_SAME_AREA_AS_OBJECT (Referenz: not(sameRoomAsObject)) – kein Objekt des Typs im Gebiet. */
     object NotSameAreaAsObject : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            (0 until ctx.values.size).none { ctx.regions[it] == ctx.regions[cell] && ctx.objects[it] == clue.other }
+            (0 until ctx.values.size).none { ctx.regions[it] == ctx.regions[cell] && ctx.hasObjectType(it, clue.other) }
 
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !holdsObject(clue, ctx, cell)
 
@@ -423,10 +427,10 @@ internal object ObjectCluePredicates {
 
     object NextToEveryObject : ObjectPredicate {
         override fun holdsObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            besideEveryObjectOfType(cell, clue.other, ctx.width, ctx.regions, ctx.objects)
+            besideEveryObjectOfType(cell, clue.other, ctx.width, ctx.regions, ctx.objects, ctx.ground)
         override fun violatedObject(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
             (0 until ctx.values.size).any {
-                ctx.objects[it] == clue.other && !MurdokuGeometry.beside(cell, it, ctx.width, ctx.regions)
+                ctx.hasObjectType(it, clue.other) && !MurdokuGeometry.beside(cell, it, ctx.width, ctx.regions)
             }
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_next_to_every_object,

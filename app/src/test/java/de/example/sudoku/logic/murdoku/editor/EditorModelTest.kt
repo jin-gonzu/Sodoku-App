@@ -102,9 +102,11 @@ class EditorModelTest {
         assertEquals("hard", level.difficulty)
         assertEquals("custom:test", level.customLevelId)
         assertEquals(4, level.bundledVictimPerson)
-        // Top überdeckt Boden
+        // Top-Ebene und Boden-Ebene getrennt (Referenz Tile {ground, top}, E3):
+        // Der Teppich bleibt neben dem Stuhl auf der Boden-Ebene erhalten.
         assertEquals(MurdokuObject.CHAIR.ordinal + 1, level.objects[0])
-        assertEquals(MurdokuObject.CARPET.ordinal + 1, level.objects[1 * 4 + 1])
+        assertEquals(MurdokuObject.CARPET.ordinal + 1, level.ground[1 * 4 + 1])
+        assertEquals(0, level.objects[1 * 4 + 1])
         // Fenster-Kante (0,1)-E: Zellen (0,1) und (0,2)
         assertTrue(level.windows[1])
         assertTrue(level.windows[2])

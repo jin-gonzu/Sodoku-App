@@ -44,7 +44,9 @@ internal class MurdokuSolver(
     /** Breite des Bretts in Spalten (Default quadratisch = [size]); [size] bleibt Personenzahl. */
     val width: Int = size,
     /** Hoehe des Bretts in Zeilen (Default quadratisch = [size]). */
-    val height: Int = size
+    val height: Int = size,
+    /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3; leer = keine Boden-Objekte). */
+    ground: IntArray = IntArray(0)
 ) {
     var nodeLimit: Long = 1_000_000L
     var aborted: Boolean = false
@@ -55,6 +57,7 @@ internal class MurdokuSolver(
         private set
 
     private val objects: IntArray = if (objects.size == width * height) objects else IntArray(width * height)
+    private val ground: IntArray = if (ground.size == width * height) ground else IntArray(width * height)
     private val blocked: BooleanArray = BooleanArray(width * height) { i ->
         regions[i] == VOID_REGION || (this.objects[i] != 0 && i !in walkable)
     }
@@ -135,7 +138,7 @@ internal class MurdokuSolver(
         var allowed = cells.toIntArray()
         for (clue in myClues) {
             val candidates = MurdokuClueEval.candidateCells(
-                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height
+                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground
             )
             allowed = allowed.filter { it in candidates }.toIntArray()
         }
@@ -253,13 +256,13 @@ internal class MurdokuSolver(
      * Filtering, nur nach der Platzierung statt in einem Vorlauf.
      */
     private fun anyViolated(): Boolean = clues.any {
-        MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height)
+        MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground)
     }
 
     /** Vollständige Belegung: alle Clues halten, und im beweglichen Opfer-Modell steht genau ein Verdächtiger beim Opfer. */
     private fun leafHolds(): Boolean =
         clues.all {
-            MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height)
+            MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground)
         } && (victimPerson !in 1..size ||
             MurdokuRules.culprit(values, size, regions, personCell[victimPerson], victimPerson) >= 0)
 
@@ -380,7 +383,7 @@ internal class MurdokuSolver(
             values[candidate] = person
             personCell[person] = candidate
             val broken = cluesToCheck.any {
-                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height)
+                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground)
             }
             values[candidate] = 0
             personCell[person] = -1

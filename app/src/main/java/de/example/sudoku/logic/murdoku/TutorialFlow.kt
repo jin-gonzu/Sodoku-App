@@ -83,6 +83,8 @@ class TutorialFlow(
         val victimPerson: Int
         val regions: List<Int>
         val objects: List<Int>
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        val ground: List<Int>
         val features: MurdokuBoardFeatures
         /** true, sobald das Level gelöst ist (Referenz: won). */
         val finished: Boolean
@@ -130,6 +132,7 @@ class TutorialFlow(
         EvalContext(
             values = values, size = env.size, regions = env.regions.toIntArray(),
             victimCell = -1, objects = env.objects.toIntArray(), attributes = IntArray(0),
+            ground = env.ground.toIntArray(),
             personCell = null, victimPerson = env.victimPerson, features = env.features
         )
 

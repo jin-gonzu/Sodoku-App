@@ -86,11 +86,12 @@ object TutorialLevels {
             else -> 0
         }
         val objects = IntArray(cells)
+        val ground = IntArray(cells)
         for (r in 0 until n) {
             for (c in 0 until n) {
                 val idx = r * n + c
-                val top = objType(topMap[r][c])
-                objects[idx] = if (top != 0) top else objType(groundMap[r][c])
+                objects[idx] = objType(topMap[r][c])
+                ground[idx] = objType(groundMap[r][c])
             }
         }
         val kitchen = 1 // Region-ID der Küche (roomMap '1')
@@ -100,6 +101,7 @@ object TutorialLevels {
             regions = regions,
             regionNames = List(5) { 0 },
             objects = objects.toList(),
+            ground = ground.toList(),
             names = emptyList(),
             personNames = listOf("Armin", "Bella", "Caro", "Diana", "Emil", "Opfer"),
             roomNames = listOf("Wohnzimmer", "Küche", "Kinderzimmer 1", "Badezimmer", "Kinderzimmer 2"),

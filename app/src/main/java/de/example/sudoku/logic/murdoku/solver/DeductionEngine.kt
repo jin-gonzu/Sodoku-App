@@ -63,10 +63,13 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
         attributes: IntArray = IntArray(0),
         features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
         width: Int = size,
-        height: Int = size
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): DeductionState {
         val cellCount = width * height
         val obj = if (objects.size == cellCount) objects else IntArray(cellCount)
+        val grnd = if (ground.size == cellCount) ground else IntArray(cellCount)
         val giv = if (givens.size == cellCount) givens else IntArray(cellCount)
         val vals = if (values.size == cellCount) values.copyOf() else IntArray(cellCount)
         // Vorgaben sind feste Platzierungen
@@ -81,6 +84,7 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
             givens = giv,
             clues = clues,
             objects = obj,
+            ground = grnd,
             walkable = walkable,
             attributes = attributes,
             features = features,

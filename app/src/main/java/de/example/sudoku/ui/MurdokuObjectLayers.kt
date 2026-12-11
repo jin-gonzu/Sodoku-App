@@ -77,13 +77,46 @@ private fun objectGroups(objects: List<Int>, width: Int, height: Int): List<Obje
     return groups
 }
 
-/** Mehrzellen-Gruppen des Boards (Teppiche und über mehrere Zellen reichende Objekte). */
+/**
+ * Mehrzellen-Gruppen des Boards: Teppiche (Boden-Ebene, Referenz Tile.ground –
+ * auch unter einem Top-Objekt, E3) und über mehrere Zellen reichende Top-Objekte.
+ */
 internal fun murdokuMultiGroups(state: MurdokuState): List<ObjectGroup> {
-    val groups = objectGroups(state.objects, state.width, state.height)
-    return groups.filter { g ->
-        g.type == MurdokuObject.CARPET.ordinal + 1 ||
-            (g.cells.size > 1 && MurdokuObject.entries[g.type - 1].maxCells > 1)
+    val carpetType = MurdokuObject.CARPET.ordinal + 1
+    val top = objectGroups(state.objects, state.width, state.height)
+        .filter { g -> g.type != carpetType && g.cells.size > 1 && MurdokuObject.entries[g.type - 1].maxCells > 1 }
+    // Teppich-Gruppen aus der Boden-Ebene (auch einzellige, immer prozedural);
+    // zusammenhängende Teppich-Zellen bilden EINE Gruppe, Top-Objekte stören nicht.
+    val carpetSet = state.ground.withIndex().filter { it.value == carpetType }.map { it.index }.toSet()
+    val carpet = mutableListOf<ObjectGroup>()
+    val visited = mutableSetOf<Int>()
+    for (start in carpetSet) {
+        if (start in visited) continue
+        val cells = mutableListOf<Int>()
+        val stack = ArrayDeque<Int>()
+        stack.addLast(start)
+        visited.add(start)
+        while (stack.isNotEmpty()) {
+            val i = stack.removeLast()
+            cells.add(i)
+            val r = i / state.width
+            val c = i % state.width
+            val neighbours = listOfNotNull(
+                if (r > 0) i - state.width else null,
+                if (r < state.height - 1) i + state.width else null,
+                if (c > 0) i - 1 else null,
+                if (c < state.width - 1) i + 1 else null
+            )
+            for (nb in neighbours) {
+                if (nb in carpetSet && nb !in visited) {
+                    visited.add(nb)
+                    stack.addLast(nb)
+                }
+            }
+        }
+        carpet.add(ObjectGroup(carpetType, cells))
     }
+    return carpet + top
 }
 
 /** Eine Objekt-Ebene in Zeichenreihenfolge: Teppiche, Mehrzellen-Objekte, Ein-Zellen-Objekte (+ deren Hintergründe). */

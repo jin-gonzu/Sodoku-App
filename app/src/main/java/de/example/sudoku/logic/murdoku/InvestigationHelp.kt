@@ -174,8 +174,8 @@ internal object InvestigationHelp {
             MurdokuClueType.DIRECTION_FROM_OBJECT, MurdokuClueType.NOT_DIRECTION_FROM_OBJECT ->
                 ring(n).addAll(objectCellsOf(ctx, clue.other))
             MurdokuClueType.NEXT_TO_OBJECT -> {
-                // other = Objekt-Zelle; nur deren Typ zählt
-                val type = ctx.objects.getOrElse(clue.other) { 0 }
+                // other = Objekt-Zelle; nur deren Typ zählt (Top vor Boden, E3)
+                val type = ctx.topOrGroundAt(clue.other)
                 if (type != 0) ring(n).addAll(objectCellsOf(ctx, type))
             }
             MurdokuClueType.NEXT_TO_OBJECT_AT ->
@@ -235,10 +235,11 @@ internal object InvestigationHelp {
         return out
     }
 
-    /** ALLE Zellen des Objekttyps (auch blockierte – Referenz objectRef). */
+    /** ALLE Zellen des Objekttyps (auch blockierte – Referenz objectRef,
+     *  Top- oder Boden-Ebene, Referenz Tile.hasObjectType, E3). */
     private fun objectCellsOf(ctx: EvalContext, type: Int): Set<Int> {
         val out = HashSet<Int>()
-        for (i in ctx.objects.indices) if (ctx.objects[i] == type) out.add(i)
+        for (i in ctx.objects.indices) if (ctx.hasObjectType(i, type)) out.add(i)
         return out
     }
 

@@ -189,9 +189,26 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Tests: `MurdokuRectangularBoardTest` (Parser 4 rechteckige Level, conflicts/auto-
   Kreuz/Notizen rechteckig, Solver 4×6 mit eigenen Zeilen/Spalten, Void blockiert,
   Editor-Void-Roundtrip, Spielstand-Roundtrip inkl. Legacy); Gesamt 595 grün.
-- **E3** Kein Ground+Top-Layer: Teppich unter einem Objekt geht im Zellenmodell verloren
-  (Referenz: `Tile {ground, top}`, Begehbarkeit vom obersten Objekt).
-  > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Ground+Top-Layer) erfordert Refactoring des Board-/Tile-Modells und Begehbarkeitslogik.
+- **E3 Ground+Top-Layer — ERLEDIGT (WP40)**
+  Tile-Modell wie Referenz `Tile {ground, top}`: `MurdokuState`/`BundledMurdokuLevel`
+  führen `ground` (Boden-Ebene, praktisch nur CARPET) neben `objects` (Top-Ebene);
+  Begehbarkeit entscheidet das OBERSTE Objekt (Referenz Tile.occupiable: Top vor
+  Boden, leerer Boden begehbar), `walkableCellsOf(objects, ground, regions)` neu.
+  Parser: `room_objects` → Top, `carpet_objects` → Boden – der Teppich unter einem
+  Objekt wird nicht mehr verworfen (vorher z. B. in Book Club verloren; „on a
+  carpet“-Clues existieren real in Asset-Leveln). Clue-Auswertung über BEIDE
+  Ebenen (Referenz Tile.hasObjectType): EvalContext.ground + hasObjectType durch
+  alle Predicates/Semantics/Instances, Solver/HumanSolver/DeductionState/
+  HintEngine/Validator/Diagnostics/EditorCheck parametrisiert (Default leer =
+  altes Verhalten). Editor baut/zurücklädt zweischichtig (toBundledLevel/
+  editorStateFromLevel), Generator legt carpetCells als eigene Boden-Ebene
+  (GeneratedMurdokuLevel.toBundled), Rendering zeichnet Teppich-Gruppen aus der
+  Boden-Ebene (auch unter Stuhl/Bett). Persistenz: `SavedMurdokuGame.ground`,
+  Legacy-Spielstände migrieren per `splitGroundLayer` (CARPET aus objects).
+  Tests: `MurdokuGroundTopLayerTest` (11: Parser-Split Book Club/24h Delivery,
+  Begehbarkeit oberstes Objekt, on-carpet-Clue über beide Ebenen, walkableCellsOf,
+  Legacy-Migration + Roundtrip, Editor- und Generator-Roundtrip);
+  Gesamt 606 grün, `assembleDebug` grün.
 - **E4** Referenz-Extras ohne lokales Pendant: Ctrl+B-Konsolen-Deduktions-Dump
   (lokal: Dev-Render-Screens), Deep-Links/URL-Hash-Navigation (Web-Konzept),
   Geheim-Autor-Toggle, n/p-Tastaturnavigation (Desktop).

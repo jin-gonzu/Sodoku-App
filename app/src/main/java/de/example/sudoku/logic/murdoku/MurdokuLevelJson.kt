@@ -239,13 +239,11 @@ object MurdokuLevelJson {
             }
         }
         require(roomCodeCount == cells) { "room_code fehlt für nicht alle $cells Zellen" }
-        val objects = IntArray(cells) { i ->
-            when {
-                objIds[i] != 0 -> spriteToType(objIds[i])
-                carpetIds[i] != 0 -> MurdokuObject.CARPET.ordinal + 1
-                else -> 0
-            }
-        }
+        // Zwei Ebenen wie die Referenz Tile {ground, top}: room_objects ist die
+        // Top-Ebene, carpet_objects die Boden-Ebene – ein Objekt ÜBER einem
+        // Teppich verwirft den Teppich nicht mehr (E3).
+        val objects = IntArray(cells) { i -> if (objIds[i] != 0) spriteToType(objIds[i]) else 0 }
+        val ground = IntArray(cells) { i -> if (carpetIds[i] != 0) MurdokuObject.CARPET.ordinal + 1 else 0 }
 
         // 2-Zellen-Objekte mit Anker-Sprite (Bett = Sprite 6, Auto = Sprite 22): immer genau
         // 2 Zellen – Ankerzelle + eine Nachbarzelle. BED_TOP (Sprite 7, obj_bed_top) immer
@@ -414,6 +412,7 @@ object MurdokuLevelJson {
             regions = regions.toList(),
             regionNames = List(maxRegionIndex(regions) + 1) { 0 },
             objects = objects.toList(),
+            ground = ground.toList(),
             carpetFrames = carpetFrames.toList(),
             objectFrames = objectFrames.toList(),
             names = emptyList(), // JSON-Level führen Eigennamen in personNames

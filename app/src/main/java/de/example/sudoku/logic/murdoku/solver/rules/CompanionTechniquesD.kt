@@ -21,8 +21,9 @@ private fun matchesWho(state: DeductionState, clue: MurdokuClue, p: Int): Boolea
 
 /** Qualifiziert Zelle [cell] die Positions-Relation des ROOM_EXISTS-Clues? */
 private fun roomExistsCellOk(state: DeductionState, clue: MurdokuClue, cell: Int): Boolean = when (clue.value2) {
-    0 -> state.objects.getOrElse(cell) { 0 } == clue.value3
-    1 -> besideObjectOfType(cell, clue.value3, state.width, state.height, state.regions, state.objects)
+    0 -> state.objects.getOrElse(cell) { 0 } == clue.value3 ||
+            state.ground.getOrElse(cell) { 0 } == clue.value3
+    1 -> besideObjectOfType(cell, clue.value3, state.width, state.height, state.regions, state.objects, state.ground)
     2 -> MurdokuGeometry.isCorner(cell, state.width, state.height, state.regions)
     3 -> MurdokuGeometry.isAtWall(cell, state.width, state.height, state.regions)
     4 -> state.features.hasWindow(cell)
@@ -255,7 +256,9 @@ internal object ObjectPigeonholeRule : DeductionRule {
     }
 
     private fun applyType(state: DeductionState, cache: DomainCache, type: Int, stepIndex: Int): DeductionStep? {
-        val objCells = (0 until state.cellCount).filter { state.objects.getOrElse(it) { 0 } == type }
+        val objCells = (0 until state.cellCount).filter {
+            state.objects.getOrElse(it) { 0 } == type || state.ground.getOrElse(it) { 0 } == type
+        }
         if (objCells.isEmpty()) return null
 
         val demands = mutableListOf<List<Int>>()

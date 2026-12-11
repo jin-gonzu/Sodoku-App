@@ -39,12 +39,16 @@ internal object MurdokuInstances {
      * an Gebietsgrenzen (Referenz: „an instance NEVER crosses a room border –
      * two adjacent table tiles in different rooms are TWO tables“).
      */
-    fun instancesOf(objects: IntArray, width: Int, height: Int, regions: IntArray): IntArray {
+    fun instancesOf(objects: IntArray, width: Int, height: Int, regions: IntArray, ground: IntArray = IntArray(0)): IntArray {
+        // Effektiver Typ einer Zelle: Top-Objekt vor Boden (Referenz Tile.occupiable;
+        // der Boden ist praktisch nur CARPET, E3).
+        fun typeAt(i: Int): Int =
+            if (objects.getOrElse(i) { 0 } != 0) objects[i] else ground.getOrElse(i) { 0 }
         val n = objects.size
         val instances = IntArray(n)
         var nextId = 1
         for (start in 0 until n) {
-            val type = objects[start]
+            val type = typeAt(start)
             if (type == 0 || instances[start] != 0) continue
             if (!isMergeType(type)) {
                 instances[start] = nextId++
@@ -59,7 +63,7 @@ internal object MurdokuInstances {
                 val cell = queue.removeFirst()
                 for (nb in MurdokuGeometry.neighbors(cell, width, height)) {
                     if (nb in 0 until n && instances[nb] == 0 &&
-                        mergeKeyOf(objects[nb]) == mergeKeyOf(type) && regions[nb] == regions[start]
+                        mergeKeyOf(typeAt(nb)) == mergeKeyOf(type) && regions[nb] == regions[start]
                     ) {
                         instances[nb] = nextId
                         queue.add(nb)
@@ -95,11 +99,14 @@ internal object MurdokuInstances {
         instances: IntArray,
         width: Int,
         regions: IntArray,
-        type: Int = 0
+        type: Int = 0,
+        ground: IntArray = IntArray(0)
     ): Set<Int> {
+        fun typeAt(i: Int): Int =
+            if (objects.getOrElse(i) { 0 } != 0) objects[i] else ground.getOrElse(i) { 0 }
         val out = mutableSetOf<Int>()
         for (id in 1..instances.maxOrNull()!!) {
-            if (type != 0 && mergeKeyOf(objects[cellsOf(instances, id).first()]) != mergeKeyOf(type)) continue
+            if (type != 0 && mergeKeyOf(typeAt(cellsOf(instances, id).first())) != mergeKeyOf(type)) continue
             if (besideInstanceOf(cell, id, instances, width, regions)) out.add(id)
         }
         return out

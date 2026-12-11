@@ -285,7 +285,10 @@ fun toBundledLevel(
     val size = state.size
     val cells = size * size
     require(regionsOk(state)) { "regions muss $cells Einträge haben" }
-    val objects = IntArray(cells) { i -> if (state.top[i] != 0) state.top[i] else state.ground[i] }
+    // Zwei Ebenen wie die Referenz Tile {ground, top}: Der Boden (Teppich) bleibt
+    // unter einem Top-Objekt erhalten (E3) – vorher ging er beim Flachenieren verloren.
+    val objects = IntArray(cells) { i -> state.top[i] }
+    val ground = IntArray(cells) { i -> state.ground[i] }
     val windows = edgesToCellFlags(size, state.windows)
     val doors = edgesToCellFlags(size, state.doors)
     val maxRegion = state.regions.maxOrNull() ?: 0
@@ -306,6 +309,7 @@ fun toBundledLevel(
         regions = state.regions.toList(),
         regionNames = List(maxRegion + 1) { 0 },
         objects = objects.toList(),
+        ground = ground.toList(),
         names = emptyList(),
         personNames = personNames,
         roomNames = List(maxRegion + 1) { r -> state.roomNames.getOrElse(r) { "Raum ${r + 1}" } },
@@ -353,8 +357,18 @@ fun editorStateFromLevel(level: BundledMurdokuLevel): EditorState {
         if (level.regions[i] == VOID_REGION) VOID_REGION else slotOf[level.regions[i]] ?: (ROOM_SLOTS - 1)
     }
     val carpet = MurdokuObject.CARPET.ordinal + 1
-    val ground = IntArray(cells) { i -> if (level.objects.getOrElse(i) { 0 } == carpet) carpet else 0 }
-    val top = IntArray(cells) { i -> level.objects.getOrElse(i) { 0 }.let { if (it == carpet) 0 else it } }
+    // Neue Level führen die Boden-Ebene separat (Referenz Tile.ground, E3);
+    // ältere eigene Level haben den Teppich noch in objects gemischt.
+    val levelGround = level.ground
+    val ground = if (levelGround.isNotEmpty()) {
+        IntArray(cells) { i -> levelGround.getOrElse(i) { 0 } }
+    } else {
+        IntArray(cells) { i -> if (level.objects.getOrElse(i) { 0 } == carpet) carpet else 0 }
+    }
+    val top = IntArray(cells) { i ->
+        if (levelGround.isNotEmpty()) level.objects.getOrElse(i) { 0 }
+        else level.objects.getOrElse(i) { 0 }.let { if (it == carpet) 0 else it }
+    }
 
     fun flagsToEdges(flags: List<Boolean>): List<WallEdge> {
         if (flags.size < cells) return emptyList()

@@ -43,7 +43,7 @@ internal fun violatedAtPair(
     return MurdokuClueEval.violated(
         clue, trial, state.size, state.regions, state.victimCell, state.objects,
         personCell, state.victimPerson, attributes = state.attributes, features = state.features,
-        width = state.width, height = state.height
+        width = state.width, height = state.height, ground = state.ground
     )
 }
 

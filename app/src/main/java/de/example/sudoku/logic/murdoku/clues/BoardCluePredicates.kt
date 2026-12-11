@@ -24,12 +24,12 @@ internal object BoardCluePredicates {
         private fun countOn(ctx: EvalContext, type: Int): Int {
             var n = 0
             for (cell in ctx.values.indices) {
-                if (ctx.values[cell] != 0 && ctx.objects.getOrElse(cell) { 0 } == type) n++
+                if (ctx.values[cell] != 0 && ctx.hasObjectType(cell, type)) n++
             }
             // Fix-Modell: Das Opfer liegt fest auf victimCell und zaehlt mit –
             // die Referenz zaehlt ALLE Solution-Eintraege inklusive Opfer.
             if (ctx.victimPerson == 0 && ctx.victimCell in ctx.values.indices &&
-                ctx.objects.getOrElse(ctx.victimCell) { 0 } == type
+                ctx.hasObjectType(ctx.victimCell, type)
             ) n++
             return n
         }

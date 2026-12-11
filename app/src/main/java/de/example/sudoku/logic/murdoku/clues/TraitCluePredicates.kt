@@ -349,8 +349,8 @@ internal object TraitCluePredicates {
         private fun relationOk(clue: MurdokuClue, ctx: EvalContext, pc: Int): Boolean {
             if (pc !in ctx.objects.indices) return false
             return when (clue.value2) {
-                0 -> ctx.objects[pc] == clue.value3
-                1 -> ClueSemantics.besideObjectOfType(pc, clue.value3, ctx.width, ctx.height, ctx.regions, ctx.objects)
+                0 -> ctx.hasObjectType(pc, clue.value3)
+                1 -> ClueSemantics.besideObjectOfType(pc, clue.value3, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
                 2 -> MurdokuGeometry.isCorner(pc, ctx.width, ctx.height, ctx.regions)
                 3 -> MurdokuGeometry.isAtWall(pc, ctx.width, ctx.height, ctx.regions)
                 // Referenz: RoomExistsClue.positionCells – Fenster/Tuer (Board-Features)
@@ -367,13 +367,14 @@ internal object TraitCluePredicates {
          */
         override fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> {
             if (!ctx.objectsPresent) return super.candidateCells(clue, ctx)
-            fun occupiable(c: Int) =
-                ctx.objects[c] == 0 || MurdokuObject.entries[ctx.objects[c] - 1].walkable
+            fun occupiable(c: Int) = ctx.topOrGroundAt(c).let { t ->
+                t == 0 || MurdokuObject.entries[t - 1].walkable
+            }
             val spots: List<Int> = when (clue.value2) {
-                0 -> ctx.objects.indices.filter { ctx.objects[it] == clue.value3 && occupiable(it) }
+                0 -> ctx.objects.indices.filter { ctx.hasObjectType(it, clue.value3) && occupiable(it) }
                 1 -> ctx.objects.indices.filter {
                     occupiable(it) &&
-                        ClueSemantics.besideObjectOfType(it, clue.value3, ctx.width, ctx.height, ctx.regions, ctx.objects)
+                        ClueSemantics.besideObjectOfType(it, clue.value3, ctx.width, ctx.height, ctx.regions, ctx.objects, ctx.ground)
                 }
                 else -> ctx.objects.indices.filter { occupiable(it) && relationOk(clue, ctx, it) }
             }

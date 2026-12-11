@@ -32,6 +32,7 @@ class TutorialFlowTest {
         override val victimPerson: Int get() = st.victimPerson
         override val regions: List<Int> get() = st.regions
         override val objects: List<Int> get() = st.objects
+        override val ground: List<Int> get() = st.ground
         override val features: MurdokuBoardFeatures get() = st.boardFeatures
         override val finished: Boolean get() = finishedMut
         override fun solutionCellOf(person: Int): Int = solution?.indexOf(person) ?: -1

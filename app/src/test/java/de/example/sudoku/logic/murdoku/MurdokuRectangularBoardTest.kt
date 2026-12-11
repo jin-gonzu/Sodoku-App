@@ -157,7 +157,7 @@ class MurdokuRectangularBoardTest {
         val regions = level.regions.toIntArray()
         val chair = MurdokuObject.CHAIR.ordinal + 1
         val objects = level.objects.toIntArray()
-        val walkable = walkableCellsOf(level.objects, level.regions).toSet()
+        val walkable = walkableCellsOf(objects = level.objects, ground = level.ground, regions = level.regions).toSet()
         assertEquals(setOf(0, 18), walkable)
         // blockedCells: Void schlaegt Objekt-Begehbarkeit
         val blocked = de.example.sudoku.logic.murdoku.rules.CandidateSets.blockedCells(objects, 25, walkable, regions)

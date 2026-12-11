@@ -44,9 +44,25 @@ internal class EvalContext(
     /** Bewegliches Opfer (Issue #57): > 0 wertet opfer-relative Clues gegen die aktuelle Opferzelle aus. */
     val victimPerson: Int,
     /** Brett-Features (Fenster/Türen/Außen-Gebiete, Referenz: Board windows/doors + Room.outside). */
-    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+    /**
+     * Boden-Ebene pro Zelle (Referenz Tile.ground, E3): praktisch nur CARPET –
+     * ein Objekt ÜBER einem Teppich verwirft den Teppich nicht. Leer = kein
+     * Boden-Objekt (alte Daten); [objects] bleibt die Top-Ebene.
+     */
+    val ground: IntArray = IntArray(0)
 ) {
     fun cellOf(person: Int): Int = personCell?.get(person) ?: values.indexOf(person)
+
+    /** Referenz Tile.hasObjectType: der Typ liegt auf der Top- ODER der Ground-Ebene. */
+    fun hasObjectType(cell: Int, type: Int): Boolean =
+        objects.getOrElse(cell) { 0 } == type || ground.getOrElse(cell) { 0 } == type
+
+    /** Oberstes Objekt der Zelle: Top vor Boden (Referenz Tile.occupiable). */
+    fun topOrGroundAt(cell: Int): Int {
+        val top = objects.getOrElse(cell) { 0 }
+        return if (top != 0) top else ground.getOrElse(cell) { 0 }
+    }
 
     /** Liegt die Zelle in einem Außen-Gebiet (Referenz: Board.isOutside)? */
     fun isOutside(cell: Int): Boolean =
@@ -155,7 +171,7 @@ internal interface CluePredicate {
             val oldCell = personCell[suspect]
             trial[cell] = suspect
             personCell[suspect] = cell
-            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.width, ctx.height, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson, ctx.features))) {
+            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.width, ctx.height, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson, ctx.features, ctx.ground))) {
                 out.add(cell)
             }
             trial[cell] = previous

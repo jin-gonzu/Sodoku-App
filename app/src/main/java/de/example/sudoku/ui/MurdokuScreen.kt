@@ -160,11 +160,12 @@ fun MurdokuContent(
 
     // Ermittlungshilfe (Referenz settings.helpMode): FULL = Kandidaten-Schnittmenge
     // blau, REDUCED = nur Clue-Referenzen gestrichelt, related cards pulsieren.
-    val helpCtx = remember(s.size, s.regions, s.objects, s.traitsArray, s.boardFeatures) {
+    val helpCtx = remember(s.size, s.regions, s.objects, s.ground, s.traitsArray, s.boardFeatures) {
         EvalContext(
             values = IntArray(s.cellCount), size = s.size, regions = s.regions.toIntArray(),
             victimCell = -1, objects = s.objects.toIntArray(), attributes = s.traitsArray,
-            personCell = null, victimPerson = 0, features = s.boardFeatures
+            personCell = null, victimPerson = 0, features = s.boardFeatures,
+            ground = s.ground.toIntArray()
         )
     }
     val selectionCells = remember(s.selectedPerson, helpMode, helpCtx, s.clues) {
