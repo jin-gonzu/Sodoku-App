@@ -23,7 +23,7 @@ internal fun placeOnClone(state: DeductionState, person: Int, cell: Int): Deduct
     val next = state.copyState()
     next.values[cell] = person
     next.candidates[person] = mutableSetOf(cell)
-    stripLineOf(state.size, next.candidates, person, cell)
+    stripLineOf(state.width, next.candidates, person, cell)
     return next
 }
 

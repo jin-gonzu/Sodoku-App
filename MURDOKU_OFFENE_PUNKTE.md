@@ -171,9 +171,24 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Blatt- und Ennummerierungs-Semantik unverändert (funktional parität).
   `nodes`/`aborted` werden pro Suche zurückgesetzt wie in der Referenz.
   Verifiziert: `testDebugUnitTest` gesamt grün (509 Murdoku-Tests).
-- **E2** Quadratische Bretter, keine Void-Zellen, keine rechteckigen Layouts
-  (`width × height` in der Referenz).
-  > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Unterstützung für rechteckige Layouts, Void-Zellen) betrifft viele Teile des Board-Modells und Rendering.
+- **E2 Rechteckige Bretter + Void-Zellen — ERLEDIGT (WP39)**
+  Board-Modell wie Referenz `Board.ts`/`VOID_ROOM`: `MurdokuState`/`BundledMurdokuLevel`
+  führen `width`/`height` (Default quadratisch = `size`); `size` bleibt die PERSONENZAHL
+  (Asset-Level: `min(width, height)`, verifiziert an allen 4 rechteckigen murdoku.com-
+  Leveln 9×10/11×9/12×14). Void-Zellen = `regions[i] == VOID_REGION` (-1): nie betretbar
+  (isBlocked/blockedCells/Solver/walkableCellsOf), kein Raum für Clues, Rendering wie
+  Referenz (kein Fill, kein Innen-Grid, keine Umrandung, Außenrahmen nur entlang echter
+  Räume). Parser liest `grid_h` (Default `grid_w`), `w×h`-Zellen und Bounds; die 4
+  rechteckigen Asset-Level laden jetzt (vorher still übersprungen). Alle Geometrie-
+  Stellen (EvalContext/Predicates, ClueSemantics, MurdokuInstances, Geometry, Rules,
+  CandidateSets, Solver, Deduction-Regeln, Hint-Engine/-Actions, InvestigationHelp,
+  ViewModel/Board/Screen/Editor/Persistenz) laufen mit Breite `width`, Zeilen `height`.
+  Editor bekommt ein „Kein Raum“-Malwerkzeug (Referenz editor.roomEmpty), bleibt sonst
+  quadratisch wie die Referenz („Im Editor öffnen“ rechteckiger Level scheitert sauber).
+  Persistenz: `SavedMurdokuGame.width/height` (-1 = alter quadratischer Stand).
+  Tests: `MurdokuRectangularBoardTest` (Parser 4 rechteckige Level, conflicts/auto-
+  Kreuz/Notizen rechteckig, Solver 4×6 mit eigenen Zeilen/Spalten, Void blockiert,
+  Editor-Void-Roundtrip, Spielstand-Roundtrip inkl. Legacy); Gesamt 595 grün.
 - **E3** Kein Ground+Top-Layer: Teppich unter einem Objekt geht im Zellenmodell verloren
   (Referenz: `Tile {ground, top}`, Begehbarkeit vom obersten Objekt).
   > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Ground+Top-Layer) erfordert Refactoring des Board-/Tile-Modells und Begehbarkeitslogik.

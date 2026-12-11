@@ -142,8 +142,8 @@ internal object SetCluePredicates {
             val cell = suspectCell(clue, ctx)
             if (cell < 0) return false
             if (!ctx.objectsPresent) return false
-            return nextToObjectType(cell, clue, ctx.size, ctx.regions, ctx.objects) &&
-                personsNextToObjectType(ctx.values, ctx.objects, clue, ctx.size, ctx.regions)
+            return nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects) &&
+                personsNextToObjectType(ctx.values, ctx.objects, clue, ctx.width, ctx.height, ctx.regions)
                     .count { it != clue.suspect } == 0
         }
 
@@ -154,20 +154,20 @@ internal object SetCluePredicates {
          */
         override fun violated(clue: MurdokuClue, ctx: EvalContext): Boolean {
             if (!ctx.objectsPresent) return false
-            if (personsNextToObjectType(ctx.values, ctx.objects, clue, ctx.size, ctx.regions)
+            if (personsNextToObjectType(ctx.values, ctx.objects, clue, ctx.width, ctx.height, ctx.regions)
                     .any { it != clue.suspect }) return true
             val cell = suspectCell(clue, ctx)
-            return cell >= 0 && !nextToObjectType(cell, clue, ctx.size, ctx.regions, ctx.objects)
+            return cell >= 0 && !nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects)
         }
 
         /** Mengen-Semantik: keine Zelle, wenn schon eine andere Person daneben steht;
          *  sonst nur Zellen neben dem Objekt-Typ. */
         override fun candidateCells(clue: MurdokuClue, ctx: EvalContext): Set<Int> {
             if (!ctx.objectsPresent) return ClueSemantics.openCells(clue, ctx)
-            if (personsNextToObjectType(ctx.values, ctx.objects, clue, ctx.size, ctx.regions)
+            if (personsNextToObjectType(ctx.values, ctx.objects, clue, ctx.width, ctx.height, ctx.regions)
                     .any { it != clue.suspect }) return emptySet()
             return ClueSemantics.openCells(clue, ctx).filterTo(HashSet()) { cell ->
-                nextToObjectType(cell, clue, ctx.size, ctx.regions, ctx.objects)
+                nextToObjectType(cell, clue, ctx.width, ctx.height, ctx.regions, ctx.objects)
             }
         }
 
@@ -183,7 +183,7 @@ internal object SetCluePredicates {
             return (0 until ctx.cellCount).filterTo(HashSet()) { cell ->
                 ctx.objects[cell] == 0 || MurdokuObject.entries[ctx.objects[cell] - 1].walkable
             }.filterTo(HashSet()) { cell ->
-                types.any { t -> besideObjectOfType(cell, t, ctx.size, ctx.regions, ctx.objects) }
+                types.any { t -> besideObjectOfType(cell, t, ctx.width, ctx.height, ctx.regions, ctx.objects) }
             }
         }
 

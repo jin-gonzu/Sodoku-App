@@ -136,11 +136,11 @@ internal object PointingRule : DeductionRule {
             for (region in requiredRegions) {
                 val inArea = cp.filter { state.regions[it] == region }
                 if (inArea.size < 2) continue // ein Kandidat in A übernimmt ClueEliminationRule
-                val rows = inArea.map { MurdokuGeometry.rowOf(it, state.size) }.toSet()
+                val rows = inArea.map { MurdokuGeometry.rowOf(it, state.width) }.toSet()
                 if (rows.size == 1) {
                     val row = rows.first()
                     val hit = cp.filter {
-                        MurdokuGeometry.rowOf(it, state.size) == row && state.regions[it] != region
+                        MurdokuGeometry.rowOf(it, state.width) == row && state.regions[it] != region
                     }.toSortedSet()
                     if (hit.isNotEmpty()) {
                         return DeductionStep(
@@ -153,11 +153,11 @@ internal object PointingRule : DeductionRule {
                         )
                     }
                 }
-                val cols = inArea.map { MurdokuGeometry.colOf(it, state.size) }.toSet()
+                val cols = inArea.map { MurdokuGeometry.colOf(it, state.width) }.toSet()
                 if (cols.size == 1) {
                     val col = cols.first()
                     val hit = cp.filter {
-                        MurdokuGeometry.colOf(it, state.size) == col && state.regions[it] != region
+                        MurdokuGeometry.colOf(it, state.width) == col && state.regions[it] != region
                     }.toSortedSet()
                     if (hit.isNotEmpty()) {
                         return DeductionStep(

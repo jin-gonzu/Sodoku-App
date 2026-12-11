@@ -228,14 +228,14 @@ fun MurdokuContent(
     fun clueTextsOf(person: Int): List<String> {
         val custom = s.customClueTexts.getOrElse(person - 1) { "" }
         return if (custom.isNotBlank()) listOf(custom)
-        else s.clues.filter { it.suspect == person }.map { it.asText(s.size, s.victimPerson, s.objects, regionLabels) }
+        else s.clues.filter { it.suspect == person }.map { it.asText(s.size, s.victimPerson, s.objects, regionLabels, width = s.width) }
     }
 
     // Brett-Clues (Referenz: boardClues) gelten brettweit – eigenes Panel über den
     // Verdächtigen-Karten, sie gehören zu keinem Verdächtigen.
     @Composable
     fun boardClueTexts(): List<String> =
-        s.clues.filter { it.isBoardClue }.map { it.asText(s.size, s.victimPerson, s.objects, regionLabels) }
+        s.clues.filter { it.isBoardClue }.map { it.asText(s.size, s.victimPerson, s.objects, regionLabels, width = s.width) }
 
     var showSolutionHints by rememberSaveable { mutableStateOf(false) }
     var showHelp by remember { mutableStateOf(false) }
@@ -431,9 +431,10 @@ fun MurdokuContent(
                             var paintOn = true
                             detectDragGestures(
                                 onDragStart = { offset ->
-                                    val n = s.size
+                                    val n = s.width
+                                    val m = s.height
                                     val cellW = size.width / n.toFloat()
-                                    val row = (offset.y / cellW).toInt().coerceIn(0, n - 1)
+                                    val row = (offset.y / (size.height / m.toFloat())).toInt().coerceIn(0, m - 1)
                                     val col = (offset.x / cellW).toInt().coerceIn(0, n - 1)
                                     val idx = row * n + col
                                     vm.beginPaint()
@@ -448,9 +449,10 @@ fun MurdokuContent(
                                     else vm.paintCross(idx, paintOn)
                                 },
                                 onDrag = { change, _ ->
-                                    val n = s.size
+                                    val n = s.width
+                                    val m = s.height
                                     val cellW = size.width / n.toFloat()
-                                    val row = (change.position.y / cellW).toInt().coerceIn(0, n - 1)
+                                    val row = (change.position.y / (size.height / m.toFloat())).toInt().coerceIn(0, m - 1)
                                     val col = (change.position.x / cellW).toInt().coerceIn(0, n - 1)
                                     val idx = row * n + col
                                     if (tutActive) {
@@ -733,7 +735,7 @@ fun MurdokuContent(
                 }
                 // Issue #56: Zellen als Zeile/Spalte auflösen (vgl. Stufe 4).
                 val cellsText = a.cells.joinToString(", ") { c ->
-                    "Z" + (c / s.size + 1) + "/S" + (c % s.size + 1)
+                    "Z" + (c / s.width + 1) + "/S" + (c % s.width + 1)
                 }
                 Card(
                     Modifier
@@ -780,14 +782,14 @@ fun MurdokuContent(
                     2 -> buildString {
                         appendLine(stringResource(R.string.murdoku_hint_stage2))
                         h.clueIndices.mapNotNull { s.clues.getOrNull(it) }
-                            .forEach { appendLine("• " + it.asText(s.size, s.victimPerson, s.objects, regionLabels)) }
+                            .forEach { appendLine("• " + it.asText(s.size, s.victimPerson, s.objects, regionLabels, width = s.width)) }
                     }
                     3 -> h.explanation
                     // Issue #56: Zellen als Zeile/Spalte auflösen – rohe Indizes sind
                     // auf dem Brett nicht auffindbar (vgl. RxCy-Notation im Sudoku-Teil).
                     4 -> stringResource(R.string.murdoku_hint_stage4) + " " +
                         h.cells.joinToString(", ") { c ->
-                            "Z" + (c / s.size + 1) + "/S" + (c % s.size + 1)
+                            "Z" + (c / s.width + 1) + "/S" + (c % s.width + 1)
                         }
                     else -> stringResource(R.string.murdoku_hint_stage5, h.ruleId, h.difficultyWeight) +
                         "\n" + h.explanation

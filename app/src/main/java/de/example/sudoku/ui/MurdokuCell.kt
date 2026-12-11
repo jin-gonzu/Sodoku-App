@@ -72,6 +72,8 @@ internal fun MurdokuCell(
     index: Int,
     size: Int,
     person: Int,
+    /** Void-Zelle (kein Raum, E2): nackter Hintergrund, ohne Inhalt und ohne Interaktion. */
+    isVoid: Boolean = false,
     isGiven: Boolean,
     isVictim: Boolean,
     victimPerson: Int,
@@ -100,6 +102,12 @@ internal fun MurdokuCell(
     val haptic = LocalHapticFeedback.current
     val row = index / size + 1
     val col = index % size + 1
+    if (isVoid) {
+        // Leeres Außen (Referenz VOID_ROOM): kein Fill, kein Grid, keine Umrandung –
+        // nur der nackte Brett-Hintergrund; nicht anwählbar.
+        Box(modifier.fillMaxSize())
+        return
+    }
     val description = when {
         isVictim -> stringResource(R.string.murdoku_cd_cell_victim, row, col)
         person != 0 -> stringResource(R.string.murdoku_cd_cell_person, row, col, personLabel(person, victimPerson))

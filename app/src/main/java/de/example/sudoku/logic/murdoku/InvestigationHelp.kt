@@ -137,21 +137,21 @@ internal object InvestigationHelp {
         when (clue.type) {
             // Zeilen/Spalten und Brett-Positionen: eigene Kontur (Referenz: areas.push)
             MurdokuClueType.IN_ROW ->
-                areas.add(AreaMark(lineCells(ctx.size, row = clue.value, col = -1), n))
+                areas.add(AreaMark(lineCells(ctx.width, ctx.height, row = clue.value, col = -1), n))
             MurdokuClueType.IN_COL ->
-                areas.add(AreaMark(lineCells(ctx.size, row = -1, col = clue.value), n))
+                areas.add(AreaMark(lineCells(ctx.width, ctx.height, row = -1, col = clue.value), n))
             MurdokuClueType.TOP_ROW ->
-                areas.add(AreaMark(lineCells(ctx.size, row = 0, col = -1), n))
+                areas.add(AreaMark(lineCells(ctx.width, ctx.height, row = 0, col = -1), n))
             MurdokuClueType.BOTTOM_ROW ->
-                areas.add(AreaMark(lineCells(ctx.size, row = ctx.size - 1, col = -1), n))
+                areas.add(AreaMark(lineCells(ctx.width, ctx.height, row = ctx.height - 1, col = -1), n))
             MurdokuClueType.FIRST_COL ->
-                areas.add(AreaMark(lineCells(ctx.size, row = -1, col = 0), n))
+                areas.add(AreaMark(lineCells(ctx.width, ctx.height, row = -1, col = 0), n))
             MurdokuClueType.LAST_COL ->
-                areas.add(AreaMark(lineCells(ctx.size, row = -1, col = ctx.size - 1), n))
+                areas.add(AreaMark(lineCells(ctx.width, ctx.height, row = -1, col = ctx.width - 1), n))
             MurdokuClueType.CORNER, MurdokuClueType.NOT_CORNER ->
-                areas.add(AreaMark(cornerCells(ctx.size), n))
+                areas.add(AreaMark(cornerCells(ctx.width, ctx.height), n))
             MurdokuClueType.EDGE ->
-                areas.add(AreaMark(edgeCells(ctx.size), n))
+                areas.add(AreaMark(edgeCells(ctx.width, ctx.height), n))
             MurdokuClueType.OUTSIDE, MurdokuClueType.UNIQUE_OUTSIDE ->
                 areas.add(AreaMark(outsideCells(ctx), n))
             // same line as object: Kontur der Zeile(n)/Spalte(n) + Ring auf dem Objekt
@@ -159,10 +159,10 @@ internal object InvestigationHelp {
                 val objCells = objectCellsOf(ctx, clue.other)
                 val line = HashSet<Int>()
                 for (c in objCells) {
-                    val r = c / ctx.size
-                    val col = c % ctx.size
-                    if (clue.value == 2 || clue.value == 3) line.addAll(lineCells(ctx.size, row = r, col = -1))
-                    if (clue.value == 1 || clue.value == 3) line.addAll(lineCells(ctx.size, row = -1, col = col))
+                    val r = c / ctx.width
+                    val col = c % ctx.width
+                    if (clue.value == 2 || clue.value == 3) line.addAll(lineCells(ctx.width, ctx.height, row = r, col = -1))
+                    if (clue.value == 1 || clue.value == 3) line.addAll(lineCells(ctx.width, ctx.height, row = -1, col = col))
                 }
                 areas.add(AreaMark(line, n))
                 ring(n).addAll(objCells)
@@ -206,23 +206,25 @@ internal object InvestigationHelp {
         }
     }
 
-    private fun lineCells(size: Int, row: Int, col: Int): Set<Int> {
+    private fun lineCells(width: Int, height: Int, row: Int, col: Int): Set<Int> {
         val out = HashSet<Int>()
-        if (row >= 0) for (c in 0 until size) out.add(row * size + c)
-        if (col >= 0) for (r in 0 until size) out.add(r * size + col)
+        if (row >= 0) for (c in 0 until width) out.add(row * width + c)
+        if (col >= 0) for (r in 0 until height) out.add(r * width + col)
         return out
     }
 
-    private fun cornerCells(size: Int): Set<Int> =
-        setOf(0, size - 1, size * (size - 1), size * size - 1)
+    private fun cornerCells(width: Int, height: Int): Set<Int> =
+        setOf(0, width - 1, (height - 1) * width, width * height - 1)
 
-    private fun edgeCells(size: Int): Set<Int> {
+    private fun edgeCells(width: Int, height: Int): Set<Int> {
         val out = HashSet<Int>()
-        for (i in 0 until size) {
+        for (i in 0 until width) {
             out.add(i)
-            out.add(size * (size - 1) + i)
-            out.add(i * size)
-            out.add(i * size + size - 1)
+            out.add((height - 1) * width + i)
+        }
+        for (r in 0 until height) {
+            out.add(r * width)
+            out.add(r * width + width - 1)
         }
         return out
     }

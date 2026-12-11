@@ -5,6 +5,7 @@ import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
+import de.example.sudoku.model.VOID_REGION
 import de.example.sudoku.model.walkableCellsOf
 import kotlinx.serialization.Serializable
 
@@ -25,6 +26,10 @@ data class SavedMurdokuUndo(
 data class SavedMurdokuGame(
     val difficulty: Difficulty = Difficulty.EASY,
     val size: Int,
+    /** Breite des Bretts in Spalten (E2); -1 = alter Spielstand = quadratisch ([size]). */
+    val width: Int = -1,
+    /** Hoehe des Bretts in Zeilen (E2); -1 = alter Spielstand = quadratisch ([size]). */
+    val height: Int = -1,
     val regions: List<Int>,
     val victimCell: Int,
     val victimPerson: Int,
@@ -73,14 +78,18 @@ data class SavedMurdokuGame(
 ) {
     /** Wirft bei beschädigten Daten eine Exception – der Aufrufer fängt sie ab. */
     fun toState(): MurdokuState {
-        val cells = size * size
+        // Rechteckige Bretter (E2): -1 = alter Spielstand -> quadratisch.
+        val w = if (width > 0) width else size
+        val h = if (height > 0) height else size
+        val cells = w * h
         // Generator und Generate-Dialog erlauben 4..16 (MurdokuGenerator/MurdokuGenerateDefaults) –
         // alles Schmalere hier verwirft Spielstände still beim App-Start (Issue #32).
         require(size in 4..16)
         require(regions.size == cells && givens.size == cells && solution.size == cells && values.size == cells)
         require(objects.isEmpty() || objects.size == cells)
         require(objects.all { it in 0..MurdokuObject.entries.size })
-        require(regions.all { it >= 0 })
+        // VOID_REGION (-1) ist erlaubt (Zelle ohne Raum, E2).
+        require(regions.all { it >= VOID_REGION })
         require(walkable.all { it in 0 until cells })
         require(marks.isEmpty() || marks.size == cells)
         require(notes.isEmpty() || notes.size == cells)
@@ -98,6 +107,8 @@ data class SavedMurdokuGame(
         return MurdokuState(
             difficulty = difficulty,
             size = size,
+            width = w,
+            height = h,
             regions = regions,
             regionNames = regionNames,
             victimCell = victimCell,
@@ -105,8 +116,9 @@ data class SavedMurdokuGame(
             givens = givens,
             clues = clues,
             objects = if (objects.isEmpty()) List(cells) { 0 } else objects,
-            // Alte Spielstände haben walkable leer persistiert – aus den Objekten neu ableiten.
-            walkable = walkable.ifEmpty { walkableCellsOf(objects) },
+            // Alte Spielstände haben walkable leer persistiert – aus den Objekten neu
+            // ableiten (Void-Zellen sind nie begehbar, Referenz isOccupiable).
+            walkable = walkable.ifEmpty { walkableCellsOf(objects, regions) },
             solution = solution,
             values = values,
             marks = if (marks.isEmpty()) List(cells) { 0 } else marks,
@@ -140,6 +152,8 @@ data class SavedMurdokuGame(
         fun from(s: MurdokuState, elapsed: Int, undo: List<SavedMurdokuUndo> = emptyList()) = SavedMurdokuGame(
             difficulty = s.difficulty,
             size = s.size,
+            width = s.width,
+            height = s.height,
             regions = s.regions,
             victimCell = s.victimCell,
             victimPerson = s.victimPerson,

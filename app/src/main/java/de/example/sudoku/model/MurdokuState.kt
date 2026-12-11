@@ -24,8 +24,18 @@ fun personLabel(person: Int, victimPerson: Int): String {
 }
 
 /**
- * Spielstand eines Murdoku-Rätsels. Das Brett hat [size] x [size] Felder;
- * [values] hält pro Feld eine Person (1..size) oder 0.
+ * Regions-ID einer Void-Zelle (Referenz: VOID_ROOM '.'): Die Zelle gehört zu
+ * keinem Raum – sie ist nie betretbar, zählt für keinen Clue als Raum und wird
+ * als nackter Brett-Hintergrund gerendert (kein Fill, kein Grid, keine Wand).
+ * Echte Räume laufen ab 0 (murdoku.com: Raum-Code 0 ist ein echter Raum).
+ */
+const val VOID_REGION = -1
+
+/**
+ * Spielstand eines Murdoku-Rätsels. Das Brett hat [width] x [height] Felder
+ * (rechteckige Layouts, E2; Default quadratisch [size] x [size]);
+ * [values] hält pro Feld eine Person (1..size) oder 0. [size] ist die
+ * PERSONENZAHL (Opfer + Verdächtige) — bei Asset-Leveln min(width, height).
  * [marks] hält pro Feld eine Bitmaske (Bit p-1 = Person p ist dort ausgeschlossen, ✕).
  * [notes] hält pro Feld eine Bitmaske (Bit p-1 = Notiz: kleiner Buchstabe der Person p).
  * [names] / [regionNames] sind Indizes in R.array.murdoku_names bzw. R.array.murdoku_area_names.
@@ -34,6 +44,10 @@ fun personLabel(person: Int, victimPerson: Int): String {
 data class MurdokuState(
     val difficulty: Difficulty = Difficulty.EASY,
     val size: Int = 0,
+    /** Breite des Bretts in Spalten (Index = Zeile * width + Spalte); Default quadratisch = [size]. */
+    val width: Int = size,
+    /** Hoehe des Bretts in Zeilen; Default quadratisch = [size]. */
+    val height: Int = size,
     val regions: List<Int> = emptyList(),
     val regionNames: List<Int> = emptyList(),
     /**
@@ -120,7 +134,10 @@ data class MurdokuState(
             outsideRegions = outsideRegions.toBooleanArray()
         )
 
-    val cellCount: Int get() = size * size
+    val cellCount: Int get() = width * height
+
+    /** Void-Zelle (kein Raum, Referenz VOID_ROOM): nie betretbar, kein Raum für Clues. */
+    fun isVoid(index: Int): Boolean = regions.getOrElse(index) { VOID_REGION } == VOID_REGION
 
     /** Verdächtige = alle Personen außer dem Opfer (Opfer noch ungesetzt: alle). */
     val suspects: List<Int> get() = (1..size).filter { it != victimPerson }
@@ -130,12 +147,12 @@ data class MurdokuState(
 
     val walkableSet: Set<Int> get() = walkable.toSet()
 
-    /** Zellen mit nicht-begehendem Objekt sind blockiert. */
-    fun isBlocked(index: Int): Boolean = objectAt(index) != 0 && index !in walkableSet
+    /** Zellen mit nicht-begehendem Objekt sind blockiert; Void-Zellen immer. */
+    fun isBlocked(index: Int): Boolean = isVoid(index) || (objectAt(index) != 0 && index !in walkableSet)
 
     /** Zellen mit doppelter Person in einer Zeile oder Spalte. */
     val conflicts: Set<Int> by lazy(LazyThreadSafetyMode.NONE) {
-        MurdokuRules.conflicts(values.toIntArray(), size)
+        MurdokuRules.conflicts(values.toIntArray(), width, height)
     }
 
     /** Alle size Personen sind genau einmal platziert. */
@@ -172,7 +189,7 @@ data class MurdokuState(
             MurdokuClueEval.holds(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
                 objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray,
-                features = boardFeatures
+                features = boardFeatures, width = width, height = height
             )
         }
     }
@@ -187,7 +204,7 @@ data class MurdokuState(
             MurdokuClueEval.violated(
                 it, values.toIntArray(), size, regions.toIntArray(), victimCell,
                 objects.toIntArray(), victimPerson = victimPerson, attributes = traitsArray,
-                features = boardFeatures
+                features = boardFeatures, width = width, height = height
             )
         }
 
@@ -197,7 +214,7 @@ data class MurdokuState(
             val v = values.toIntArray()
             val r = regions.toIntArray()
             val o = objects.toIntArray()
-            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson, features = boardFeatures)) {
+            if (MurdokuClueEval.violated(clue, v, size, r, victimCell, o, victimPerson = victimPerson, features = boardFeatures, width = width, height = height)) {
                 clue to MurdokuClueEval.offender(clue, v, size, r, o)
             } else null
         }
@@ -242,11 +259,11 @@ data class MurdokuState(
      * das Kreuz wieder (nur die ANZEIGE folgt der Belegung, nichts gespeichert).
      */
     fun isAutoCrossed(index: Int): Boolean {
-        if (size <= 0 || index !in 0 until cellCount) return false
-        val r = index / size
-        val c = index % size
+        if (width <= 0 || index !in 0 until cellCount) return false
+        val r = index / width
+        val c = index % width
         for (i in values.indices) {
-            if (values[i] != 0 && (i / size == r || i % size == c)) return true
+            if (values[i] != 0 && (i / width == r || i % width == c)) return true
         }
         return false
     }
@@ -259,6 +276,16 @@ data class MurdokuState(
     fun canNote(index: Int): Boolean = canMark(index) && !isCrossed(index)
 }
 
-/** Zellen mit begehbarem Objekt (Bett, Stuhl, Teppich, Auto, Ölspur) – dort darf eine Person stehen. */
-fun walkableCellsOf(objects: List<Int>): List<Int> =
-    objects.withIndex().filter { (_, o) -> o != 0 && MurdokuObject.entries[o - 1].walkable }.map { it.index }
+/**
+ * Zellen mit begehbarem Objekt (Bett, Stuhl, Teppich, Auto, Ölspur) – dort darf
+ * eine Person stehen. Void-Zellen sind nie begehbar (Referenz Board: „occupiable
+ * && roomId !== VOID_ROOM“), egal was auf ihnen steht.
+ */
+fun walkableCellsOf(objects: List<Int>, regions: List<Int> = emptyList()): List<Int> =
+    objects.withIndex()
+        .filter { (i, o) ->
+            o != 0 &&
+                (regions.isEmpty() || regions.getOrElse(i) { -2 } != VOID_REGION) &&
+                MurdokuObject.entries[o - 1].walkable
+        }
+        .map { it.index }

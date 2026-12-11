@@ -81,13 +81,14 @@ fun MurdokuObjectDebugScreen(
      */
     fun autoTransform(entry: ObjectEntry): Triple<Float, Float, Float>? {
         if (boardPx <= 0f) return null
-        val n = state.size
+        val n = state.width
+        val m = state.height
         val rows = entry.cells.map { it / n }
         val cols = entry.cells.map { it % n }
         val x0 = cols.minOrNull()!! / n.toFloat()
-        val y0 = rows.minOrNull()!! / n.toFloat()
+        val y0 = rows.minOrNull()!! / m.toFloat()
         val x1 = (cols.maxOrNull()!! + 1) / n.toFloat()
-        val y1 = (rows.maxOrNull()!! + 1) / n.toFloat()
+        val y1 = (rows.maxOrNull()!! + 1) / m.toFloat()
         val rw = (x1 - x0) * boardPx
         val rh = (y1 - y0) * boardPx
         val s = ((0.94f * boardPx) / maxOf(rw, rh)).coerceIn(1f, 10f)
@@ -101,7 +102,7 @@ fun MurdokuObjectDebugScreen(
         "Keine Objekte in diesem Level"
     } else {
         val typeName = stringResource(MurdokuObject.entries[current.type - 1].labelRes)
-        val cellNames = current.cells.joinToString(" ") { "R${it / state.size + 1}C${it % state.size + 1}" }
+        val cellNames = current.cells.joinToString(" ") { "R${it / state.width + 1}C${it % state.width + 1}" }
         "Objekt ${objIndex + 1}/${objects.size}: $typeName – ${current.cells.size} Zelle(n): $cellNames"
     }
 

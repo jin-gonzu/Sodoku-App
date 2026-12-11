@@ -38,9 +38,9 @@ internal object AbsoluteCluePredicates {
 
     object InRow : AbsolutePredicate {
         override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) == clue.value
+            MurdokuGeometry.rowOf(cell, ctx.width) == clue.value
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) != clue.value
+            MurdokuGeometry.rowOf(cell, ctx.width) != clue.value
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_in_row, listOf(personLabel(clue.suspect, ctx.victimPerson), clue.value + 1)
         )
@@ -48,9 +48,9 @@ internal object AbsoluteCluePredicates {
 
     object InCol : AbsolutePredicate {
         override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) == clue.value
+            MurdokuGeometry.colOf(cell, ctx.width) == clue.value
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) != clue.value
+            MurdokuGeometry.colOf(cell, ctx.width) != clue.value
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_in_col, listOf(personLabel(clue.suspect, ctx.victimPerson), clue.value + 1)
         )
@@ -58,9 +58,9 @@ internal object AbsoluteCluePredicates {
 
     object TopRow : AbsolutePredicate {
         override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) == 0
+            MurdokuGeometry.rowOf(cell, ctx.width) == 0
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) != 0
+            MurdokuGeometry.rowOf(cell, ctx.width) != 0
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_top_row, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
@@ -68,9 +68,9 @@ internal object AbsoluteCluePredicates {
 
     object BottomRow : AbsolutePredicate {
         override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) == ctx.size - 1
+            MurdokuGeometry.rowOf(cell, ctx.width) == ctx.height - 1
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) != ctx.size - 1
+            MurdokuGeometry.rowOf(cell, ctx.width) != ctx.height - 1
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_bottom_row, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
@@ -78,9 +78,9 @@ internal object AbsoluteCluePredicates {
 
     object FirstCol : AbsolutePredicate {
         override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) == 0
+            MurdokuGeometry.colOf(cell, ctx.width) == 0
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) != 0
+            MurdokuGeometry.colOf(cell, ctx.width) != 0
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_first_col, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
@@ -88,9 +88,9 @@ internal object AbsoluteCluePredicates {
 
     object LastCol : AbsolutePredicate {
         override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) == ctx.size - 1
+            MurdokuGeometry.colOf(cell, ctx.width) == ctx.width - 1
         override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) != ctx.size - 1
+            MurdokuGeometry.colOf(cell, ctx.width) != ctx.width - 1
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_last_col, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
@@ -135,24 +135,24 @@ internal object AbsoluteCluePredicates {
     }
 
     object Corner : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
-        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.width, ctx.height, ctx.regions)
+        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.width, ctx.height, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_corner, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
     }
 
     object Edge : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isAtWall(cell, ctx.size, ctx.regions)
-        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isAtWall(cell, ctx.size, ctx.regions)
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isAtWall(cell, ctx.width, ctx.height, ctx.regions)
+        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isAtWall(cell, ctx.width, ctx.height, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_edge, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
     }
 
     object NotCorner : AbsolutePredicate {
-        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
-        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.size, ctx.regions)
+        override fun holdsAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = !MurdokuGeometry.isCorner(cell, ctx.width, ctx.height, ctx.regions)
+        override fun violatedAt(clue: MurdokuClue, ctx: EvalContext, cell: Int) = MurdokuGeometry.isCorner(cell, ctx.width, ctx.height, ctx.regions)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_not_corner, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
@@ -186,9 +186,9 @@ internal object AbsoluteCluePredicates {
 
     object NotInRowOfVictim : VictimPredicate {
         override fun holdsVictimKnown(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) != MurdokuGeometry.rowOf(ctx.vc, ctx.size)
+            MurdokuGeometry.rowOf(cell, ctx.width) != MurdokuGeometry.rowOf(ctx.vc, ctx.width)
         override fun violatedVictimKnown(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.rowOf(cell, ctx.size) == MurdokuGeometry.rowOf(ctx.vc, ctx.size)
+            MurdokuGeometry.rowOf(cell, ctx.width) == MurdokuGeometry.rowOf(ctx.vc, ctx.width)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_not_in_row_victim, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )
@@ -196,9 +196,9 @@ internal object AbsoluteCluePredicates {
 
     object NotInColOfVictim : VictimPredicate {
         override fun holdsVictimKnown(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) != MurdokuGeometry.colOf(ctx.vc, ctx.size)
+            MurdokuGeometry.colOf(cell, ctx.width) != MurdokuGeometry.colOf(ctx.vc, ctx.width)
         override fun violatedVictimKnown(clue: MurdokuClue, ctx: EvalContext, cell: Int) =
-            MurdokuGeometry.colOf(cell, ctx.size) == MurdokuGeometry.colOf(ctx.vc, ctx.size)
+            MurdokuGeometry.colOf(cell, ctx.width) == MurdokuGeometry.colOf(ctx.vc, ctx.width)
         override fun display(clue: MurdokuClue, ctx: ClueTextContext) = ClueDisplay(
             R.string.murdoku_clue_not_in_col_victim, listOf(personLabel(clue.suspect, ctx.victimPerson))
         )

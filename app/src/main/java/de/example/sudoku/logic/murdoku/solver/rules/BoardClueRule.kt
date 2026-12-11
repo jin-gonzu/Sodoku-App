@@ -101,12 +101,12 @@ internal object BoardClueRule : DeductionRule {
             }
             for (isRow in listOf(true, false)) {
                 val lines = reachable.mapTo(HashSet()) { c ->
-                    if (isRow) c / state.size else c % state.size
+                    if (isRow) c / state.width else c % state.width
                 }
                 if (lines.size != need) continue
                 for (q in unplaced) {
                     val hit = state.candidates[q].filter { c ->
-                        val line = if (isRow) c / state.size else c % state.size
+                        val line = if (isRow) c / state.width else c % state.width
                         line in lines && c !in cells
                     }.toSortedSet()
                     if (hit.isNotEmpty()) {
@@ -210,13 +210,13 @@ internal object BoardClueRule : DeductionRule {
                 }
                 if (inRoom.isEmpty()) continue
                 for (isRow in listOf(true, false)) {
-                    val lineSet = inRoom.mapTo(HashSet()) { c -> if (isRow) c / state.size else c % state.size }
+                    val lineSet = inRoom.mapTo(HashSet()) { c -> if (isRow) c / state.width else c % state.width }
                     if (lineSet.size != 1) continue
                     val line = lineSet.first()
                     val unplacedAll = (1..state.size).filter { !state.isPlaced(it) }
                     for (q in unplacedAll) {
                         val hit = state.candidates[q].filter { c ->
-                            val l = if (isRow) c / state.size else c % state.size
+                            val l = if (isRow) c / state.width else c % state.width
                             l == line && state.regions[c] != area
                         }.toSortedSet()
                         if (hit.isNotEmpty()) {

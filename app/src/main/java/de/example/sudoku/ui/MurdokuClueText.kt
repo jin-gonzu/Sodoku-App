@@ -22,12 +22,14 @@ internal fun MurdokuClue.asText(
     size: Int,
     victimPerson: Int,
     objects: List<Int>,
-    regionLabels: List<String>
+    regionLabels: List<String>,
+    width: Int = size
 ): String {
     // Objektnamen vorab auflösen (stringResource nur im Composable-Kontext)
     val objectNames = MurdokuObject.entries.map { stringResource(it.labelRes) }
     val ctx = object : ClueTextContext {
         override val size = size
+        override val width = width
         override val victimPerson = victimPerson
         override val objects = objects
         override fun objectNameOf(type: Int): String =

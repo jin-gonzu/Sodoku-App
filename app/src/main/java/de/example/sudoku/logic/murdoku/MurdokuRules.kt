@@ -27,12 +27,16 @@ internal object MurdokuRules {
         }
 
 
-    /** Alle befüllten Felder, die an einem Regelverstoß beteiligt sind (doppelte Person in Zeile/Spalte). */
-    fun conflicts(values: IntArray, size: Int): Set<Int> {
+    /**
+     * Alle befüllten Felder, die an einem Regelverstoß beteiligt sind (doppelte
+     * Person in Zeile/Spalte). Rechteckige Bretter: [width] Spalten, [height]
+     * Zeilen (Default quadratisch).
+     */
+    fun conflicts(values: IntArray, width: Int, height: Int = width): Set<Int> {
         val result = HashSet<Int>()
-        if (size <= 0 || values.size != size * size) return result
-        for (r in 0 until size) markDuplicates(r * size, r * size + size, 1, values, result)
-        for (c in 0 until size) markDuplicates(c, size * size + c, size, values, result)
+        if (width <= 0 || values.size != width * height) return result
+        for (r in 0 until height) markDuplicates(r * width, r * width + width, 1, values, result)
+        for (c in 0 until width) markDuplicates(c, height * width + c, width, values, result)
         return result
     }
 
@@ -76,15 +80,15 @@ internal object MurdokuRules {
         victimCell: Int, victimPerson: Int, hints: Int
     ): WinSummary? {
         val murderer = culprit(values, size, regions, victimCell, victimPerson)
-        if (murderer <= 0 || victimCell !in 0 until size * size) return null
+        if (murderer <= 0 || victimCell !in values.indices) return null
         return WinSummary(murderer, regions[victimCell], hints, hints == 0)
     }
 
     fun culprit(values: IntArray, size: Int, regions: IntArray, victimCell: Int, victimPerson: Int = 0): Int {
-        if (size <= 0 || victimCell !in 0 until size * size) return -1
+        if (size <= 0 || victimCell !in values.indices) return -1
         val victimRegion = regions[victimCell]
         val vp = if (victimPerson in 1..size) victimPerson else values[victimCell]
-        val others = (0 until size * size).filter {
+        val others = values.indices.filter {
             values[it] != 0 && values[it] != vp && regions[it] == victimRegion
         }
         return if (others.size == 1) values[others[0]] else -1
@@ -151,13 +155,13 @@ internal object MurdokuRules {
      * Referenz place: Eine Platzierung kreuzt automatisch die ganze Zeile und
      * Spalte und loescht dort ALLE Notizen (inkl. der gesetzten Zelle).
      */
-    fun notesClearedAround(notes: List<Int>, cell: Int, size: Int, cellCount: Int): List<Int> {
+    fun notesClearedAround(notes: List<Int>, cell: Int, width: Int, cellCount: Int): List<Int> {
         val m = notes.toMutableList()
         while (m.size < cellCount) m.add(0)
-        val r = cell / size
-        val c = cell % size
+        val r = cell / width
+        val c = cell % width
         for (i in m.indices) {
-            if (i / size == r || i % size == c) m[i] = 0
+            if (i / width == r || i % width == c) m[i] = 0
         }
         return m
     }

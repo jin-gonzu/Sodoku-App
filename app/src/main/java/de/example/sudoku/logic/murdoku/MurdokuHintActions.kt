@@ -226,10 +226,12 @@ object MurdokuHintActions {
         walkable: Set<Int> = emptySet(),
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size
     ): MurdokuHintAction? {
-        if (values.size != size * size) return null
-        val sol = engineSolution(size, regions, victimCell, givens, clues, objects, walkable, victimPerson, attributes, features)
+        if (values.size != width * height) return null
+        val sol = engineSolution(size, width, height, regions, victimCell, givens, clues, objects, walkable, victimPerson, attributes, features)
 
         // (0) falsch platzierte Figur -> entfernen (Referenz removableReason-Vorstufe)
         if (sol != null) {
@@ -246,7 +248,7 @@ object MurdokuHintActions {
                 }
             }
             // (0b) falsches manuelles ✕: die Engine-Lösung steht genau dort
-            val wrongCrosses = (0 until size * size).filter {
+            val wrongCrosses = (0 until width * height).filter {
                 MurdokuRules.isCrossedCell(marks, it, size) && sol.values.contains(it)
             }
             if (wrongCrosses.isNotEmpty()) {
@@ -261,7 +263,7 @@ object MurdokuHintActions {
             for (p in 1..size) {
                 if (p == victimPerson && victimPerson in 1..size) continue
                 if (values.indexOf(p) >= 0) continue
-                val noted = (0 until size * size).filter { MurdokuRules.isMarked(notes, it, p) }
+                val noted = (0 until width * height).filter { MurdokuRules.isMarked(notes, it, p) }
                 if (noted.size != 1) continue
                 val cell = noted.first()
                 if (sol[p] == cell) {
@@ -289,7 +291,7 @@ object MurdokuHintActions {
         // nicht jede blosse Kandidaten-Entfernung einer einzelnen Person.
         var state = engine.initialState(
             size, regions, victimCell, givens, clues, objects, walkable,
-            values.copyOf(), marks, victimPerson, attributes, features
+            values.copyOf(), marks, victimPerson, attributes, features, width, height
         )
         var live = liveCells(state)
         var seq = 0
@@ -371,15 +373,16 @@ object MurdokuHintActions {
      * Human-Solver-Lauf vom leeren Brett – NIE die gespeicherte Lösung.
      */
     private fun engineSolution(
-        size: Int, regions: IntArray, victimCell: Int, givens: IntArray,
+        size: Int, width: Int, height: Int, regions: IntArray, victimCell: Int, givens: IntArray,
         clues: List<MurdokuClue>, objects: IntArray, walkable: Set<Int>,
         victimPerson: Int, attributes: IntArray, features: MurdokuBoardFeatures
     ): Map<Int, Int>? {
         val outcome = HumanSolver.solve(
             size = size, regions = regions, victimCell = victimCell, givens = givens,
             clues = clues, objects = objects, walkable = walkable,
-            values = IntArray(size * size), marks = emptyList(),
-            victimPerson = victimPerson, attributes = attributes, features = features
+            values = IntArray(0), marks = emptyList(),
+            victimPerson = victimPerson, attributes = attributes, features = features,
+            width = width, height = height
         )
         if (outcome.result != HumanSolveResult.FULLY_SOLVABLE) return null
         val sol = HashMap<Int, Int>()

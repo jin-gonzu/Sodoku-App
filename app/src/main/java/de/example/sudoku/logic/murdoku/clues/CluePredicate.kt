@@ -31,6 +31,10 @@ internal class EvalContext(
     val values: IntArray,
     val size: Int,
     val regions: IntArray,
+    /** Breite des Bretts in Spalten (Index = Zeile * width + Spalte); Default quadratisch = [size]. */
+    val width: Int = size,
+    /** Hoehe des Bretts in Zeilen; Default quadratisch = [size]. */
+    val height: Int = size,
     /** Fixe Opferzelle des Levels (Fix-Modell, victimPerson = 0). */
     val victimCell: Int,
     val objects: IntArray,
@@ -67,6 +71,8 @@ internal class EvalContext(
 /** Anzeigekontext: löst Objekt-/Raumnamen auf (UI: Android-Ressourcen, Tests: Klartext). */
 internal interface ClueTextContext {
     val size: Int
+    /** Breite des Bretts in Spalten (fuer Koordinat-Anzeigen); Default quadratisch = [size]. */
+    val width: Int get() = size
     /** Opfer-Person für die Buchstaben-Symbole (A, B, C …, V), -1 = unbekannt. */
     val victimPerson: Int
     /** Objekte des Levels (Index = Zelle, 0 = keins, sonst ordinal+1). */
@@ -149,7 +155,7 @@ internal interface CluePredicate {
             val oldCell = personCell[suspect]
             trial[cell] = suspect
             personCell[suspect] = cell
-            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson, ctx.features))) {
+            if (!violated(clue, EvalContext(trial, ctx.size, ctx.regions, ctx.width, ctx.height, ctx.victimCell, ctx.objects, ctx.attributes, personCell, ctx.victimPerson, ctx.features))) {
                 out.add(cell)
             }
             trial[cell] = previous

@@ -12,9 +12,9 @@ import de.example.sudoku.logic.murdoku.solver.DeductionState
  */
 internal object CaseSplitChain {
 
-    /** Zellenname wie im Hinweis-Kasten der UI (Zr/Ss, Issue #56). */
-    internal fun cellName(size: Int, cell: Int): String =
-        "Z" + (cell / size + 1) + "/S" + (cell % size + 1)
+    /** Zellenname wie im Hinweis-Kasten der UI (Zr/Ss, Issue #56); [width] = Brettbreite. */
+    internal fun cellName(width: Int, cell: Int): String =
+        "Z" + (cell / width + 1) + "/S" + (cell % width + 1)
 
     /**
      * Tight-Kette (Referenz: kurzer Widerspruch): „Angenommen Person p steht
@@ -23,11 +23,11 @@ internal object CaseSplitChain {
      */
     internal fun tight(state: DeductionState, p: Int, cell: Int, trial: DeductionState): String {
         val size = state.size
-        val lines = mutableListOf("Wenn Person $p auf ${cellName(size, cell)} stünde:")
+        val lines = mutableListOf("Wenn Person $p auf ${cellName(state.width, cell)} stünde:")
         for (q in 1..size) {
             val c = trial.values.indexOf(q)
             if (q != p && c >= 0 && state.values.indexOf(q) < 0) {
-                lines.add("→ müsste Person $q auf ${cellName(size, c)} stehen.")
+                lines.add("→ müsste Person $q auf ${cellName(state.width, c)} stehen.")
             }
         }
         val starved = starvedPersons(trial)
@@ -37,7 +37,7 @@ internal object CaseSplitChain {
         if (starved.isEmpty() && !murderPossible(DomainCache(trial), trial)) {
             lines.add("→ ließe sich der Mord nicht mehr aufklären.")
         }
-        lines.add("→ Widerspruch – ${cellName(size, cell)} ist für Person $p unmöglich.")
+        lines.add("→ Widerspruch – ${cellName(state.width, cell)} ist für Person $p unmöglich.")
         return lines.joinToString("\n")
     }
 
@@ -53,22 +53,22 @@ internal object CaseSplitChain {
         blockedCells: Collection<Int>,
         other: Int
     ): String {
-        val size = state.size
+        val width = state.width
         val lines = mutableListOf("Wo kann Person $p stehen?")
         for ((cell, trial) in cases) {
             val forced = forcedPlacements(state, p, trial)
             lines.add(
                 if (forced.isEmpty()) {
-                    val row = MurdokuGeometry.rowOf(cell, size) + 1
-                    val col = MurdokuGeometry.colOf(cell, size) + 1
-                    "Wäre Person $p auf ${cellName(size, cell)} → sperrte sie Zeile $row und Spalte $col."
+                    val row = MurdokuGeometry.rowOf(cell, width) + 1
+                    val col = MurdokuGeometry.colOf(cell, width) + 1
+                    "Wäre Person $p auf ${cellName(width, cell)} → sperrte sie Zeile $row und Spalte $col."
                 } else {
-                    "Wäre Person $p auf ${cellName(size, cell)} → müsste " +
-                        forced.joinToString(", ") { (q, c) -> "Person $q auf ${cellName(size, c)}" } + "."
+                    "Wäre Person $p auf ${cellName(width, cell)} → müsste " +
+                        forced.joinToString(", ") { (q, c) -> "Person $q auf ${cellName(width, c)}" } + "."
                 }
             )
         }
-        val names = blockedCells.sorted().joinToString(", ") { cellName(size, it) }
+        val names = blockedCells.sorted().joinToString(", ") { cellName(state.width, it) }
         val verb = if (blockedCells.size == 1) "bleibt" else "bleiben"
         lines.add("→ In jedem Fall $verb $names für Person $other blockiert.")
         return lines.joinToString("\n")

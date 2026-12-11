@@ -26,10 +26,10 @@ internal object ClueSemantics {
      * NEXT_TO_OBJECT_TYPE: Neben der Zelle [cell] liegt (orthogonal, dasselbe Gebiet)
      * ein Objekt, dessen Typ in {clue.other, clue.value} ist (value 0 = nur other).
      */
-    fun nextToObjectType(cell: Int, clue: MurdokuClue, size: Int, regions: IntArray, objects: IntArray): Boolean =
-        (clue.types.isNotEmpty() && clue.types.any { besideObjectOfType(cell, it, size, regions, objects) }) ||
-            besideObjectOfType(cell, clue.other, size, regions, objects) ||
-            (clue.value != 0 && besideObjectOfType(cell, clue.value, size, regions, objects))
+    fun nextToObjectType(cell: Int, clue: MurdokuClue, width: Int, height: Int, regions: IntArray, objects: IntArray): Boolean =
+        (clue.types.isNotEmpty() && clue.types.any { besideObjectOfType(cell, it, width, height, regions, objects) }) ||
+            besideObjectOfType(cell, clue.other, width, height, regions, objects) ||
+            (clue.value != 0 && besideObjectOfType(cell, clue.value, width, height, regions, objects))
 
     /**
      * „Neben einem Objekt des Typs [type]“ (Referenz: Board.cellsNearObject):
@@ -37,9 +37,9 @@ internal object ClueSemantics {
      * Gebiet – die Person darf dabei NICHT selbst auf einem gleichartigen
      * Objekt stehen („on the object ⇒ not beside it“).
      */
-    fun besideObjectOfType(cell: Int, type: Int, size: Int, regions: IntArray, objects: IntArray): Boolean =
+    fun besideObjectOfType(cell: Int, type: Int, width: Int, height: Int, regions: IntArray, objects: IntArray): Boolean =
         objects[cell] != type &&
-            MurdokuGeometry.neighbors(cell, size).any { nb ->
+            MurdokuGeometry.neighbors(cell, width, height).any { nb ->
                 objects[nb] != 0 && objects[nb] == type && regions[nb] == regions[cell]
             }
 
@@ -48,21 +48,22 @@ internal object ClueSemantics {
         values: IntArray,
         objects: IntArray,
         clue: MurdokuClue,
-        size: Int,
+        width: Int,
+        height: Int,
         regions: IntArray
     ): List<Int> =
         (0 until values.size).mapNotNull { c ->
             val p = values[c]
-            if (p != 0 && nextToObjectType(c, clue, size, regions, objects)) p else null
+            if (p != 0 && nextToObjectType(c, clue, width, height, regions, objects)) p else null
         }
 
     /**
      * „Neben jedem Objekt des Typs“ (Universal-Clue): Die Zelle [cell] liegt neben
      * JEDER Zelle mit Objekttyp [type]. Ohne Instanz des Typs nicht erfüllt.
      */
-    fun besideEveryObjectOfType(cell: Int, type: Int, size: Int, regions: IntArray, objects: IntArray): Boolean =
+    fun besideEveryObjectOfType(cell: Int, type: Int, width: Int, regions: IntArray, objects: IntArray): Boolean =
         (0 until objects.size).any { objects[it] == type } &&
-            (0 until objects.size).all { objects[it] != type || MurdokuGeometry.beside(cell, it, size, regions) }
+            (0 until objects.size).all { objects[it] != type || MurdokuGeometry.beside(cell, it, width, regions) }
 
     /**
      * „Neben demselben Objekt“ (Instanz-Semantik, Issue #60): Es gibt eine Instanz
@@ -72,14 +73,15 @@ internal object ClueSemantics {
         cellA: Int,
         cellB: Int,
         type: Int,
-        size: Int,
+        width: Int,
+        height: Int,
         regions: IntArray,
         objects: IntArray
     ): Boolean {
-        val instances = MurdokuInstances.instancesOf(objects, size, regions)
-        val besideA = MurdokuInstances.instancesBeside(cellA, objects, instances, size, regions, type)
+        val instances = MurdokuInstances.instancesOf(objects, width, height, regions)
+        val besideA = MurdokuInstances.instancesBeside(cellA, objects, instances, width, regions, type)
         if (besideA.isEmpty()) return false
-        val besideB = MurdokuInstances.instancesBeside(cellB, objects, instances, size, regions, type)
+        val besideB = MurdokuInstances.instancesBeside(cellB, objects, instances, width, regions, type)
         return besideA.any { it in besideB }
     }
 }

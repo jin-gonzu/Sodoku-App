@@ -27,6 +27,10 @@ import de.example.sudoku.model.MurdokuTraits
 internal const val AXIS_ROW = 0
 internal const val AXIS_COL = 1
 
+/** Anzahl der Linien einer Achse: Zeilen = height, Spalten = width (rechteckige Bretter, E2). */
+internal fun axisCount(state: DeductionState, axis: Int): Int =
+    if (axis == AXIS_ROW) state.height else state.width
+
 internal fun axisOf(cell: Int, axis: Int, size: Int): Int =
     if (axis == AXIS_ROW) MurdokuGeometry.rowOf(cell, size) else MurdokuGeometry.colOf(cell, size)
 
@@ -49,8 +53,8 @@ internal class DomainCache(private val state: DeductionState) {
     /** Zeilen/Spalten, die die Person noch belegen kann (platziert: ihre Zeile/Spalte). */
     fun linesOf(p: Int, axis: Int): Set<Int> {
         val cell = cellOf(p)
-        if (cell >= 0) return setOf(axisOf(cell, axis, state.size))
-        return domain(p).mapTo(HashSet()) { axisOf(it, axis, state.size) }
+        if (cell >= 0) return setOf(axisOf(cell, axis, state.width))
+        return domain(p).mapTo(HashSet()) { axisOf(it, axis, state.width) }
     }
 
     /** Gebiete, die die Person noch belegen kann (platziert: ihres). */
@@ -75,10 +79,10 @@ internal class DomainCache(private val state: DeductionState) {
     fun usedLines(axis: Int): Set<Int> {
         val out = HashSet<Int>()
         for (i in state.values.indices) {
-            if (state.values[i] != 0) out.add(axisOf(i, axis, state.size))
+            if (state.values[i] != 0) out.add(axisOf(i, axis, state.width))
         }
         if (state.victimPerson == 0 && state.victimCell >= 0) {
-            out.add(axisOf(state.victimCell, axis, state.size))
+            out.add(axisOf(state.victimCell, axis, state.width))
         }
         return out
     }
@@ -116,7 +120,7 @@ internal object UniqueConstraintRule : DeductionRule {
         val personCell = IntArray(state.size + 1) { -1 }
         for (i in state.values.indices) if (state.values[i] != 0) personCell[state.values[i]] = i
         val ctx = EvalContext(
-            state.values, state.size, state.regions, state.victimCell, obj,
+            state.values, state.size, state.regions, state.width, state.height, state.victimCell, obj,
             state.attributes, personCell, state.victimPerson, state.features
         )
         for ((idx, clue) in state.clues.withIndex()) {
@@ -157,12 +161,12 @@ internal abstract class HiddenSingleRule(
         val cache = DomainCache(state)
         val used = cache.usedLines(axis)
         val unplaced = cache.unplaced()
-        for (line in 0 until state.size) {
+        for (line in 0 until axisCount(state, axis)) {
             if (line in used) continue
-            val fitting = unplaced.filter { p -> cache.domain(p).any { axisOf(it, axis, state.size) == line } }
+            val fitting = unplaced.filter { p -> cache.domain(p).any { axisOf(it, axis, state.width) == line } }
             if (fitting.size != 1) continue
             val p = fitting[0]
-            val outside = state.candidates[p].filter { axisOf(it, axis, state.size) != line }
+            val outside = state.candidates[p].filter { axisOf(it, axis, state.width) != line }
             val step = eliminationStep(
                 state, id, difficultyWeight, p, outside,
                 state.clueIndicesOf(p),
@@ -193,19 +197,19 @@ internal object ForcedCellRule : DeductionRule {
         val unplaced = cache.unplaced()
         for (axis in listOf(AXIS_ROW, AXIS_COL)) {
             val used = cache.usedLines(axis)
-            for (line in 0 until state.size) {
+            for (line in 0 until axisCount(state, axis)) {
                 if (line in used) continue
                 val open = sortedSetOf<Int>()
                 for (p in unplaced) {
-                    for (c in cache.domain(p)) if (axisOf(c, axis, state.size) == line) open.add(c)
+                    for (c in cache.domain(p)) if (axisOf(c, axis, state.width) == line) open.add(c)
                 }
                 if (open.size != 1) continue
                 val cell = open.first()
                 val perp = if (axis == AXIS_ROW) AXIS_COL else AXIS_ROW
-                val perpLine = axisOf(cell, perp, state.size)
+                val perpLine = axisOf(cell, perp, state.width)
                 for (p in unplaced) {
                     val removed = state.candidates[p].filter {
-                        it != cell && axisOf(it, perp, state.size) == perpLine
+                        it != cell && axisOf(it, perp, state.width) == perpLine
                     }
                     val step = eliminationStep(
                         state, id, difficultyWeight, p, removed,
@@ -307,13 +311,13 @@ internal object RelationalRule : DeductionRule {
             val subjMax = subj.max()
             val s = eliminationStep(
                 state, id, difficultyWeight, subject,
-                state.candidates[subject].filter { axisOf(it, axis, state.size) <= tgtMin },
+                state.candidates[subject].filter { axisOf(it, axis, state.width) <= tgtMin },
                 refClues, "Richtungs-Bedingung: Person $subject muss hinter Person $target liegen.", stepIndex
             )
             if (s != null) return s
             return eliminationStep(
                 state, id, difficultyWeight, target,
-                state.candidates[target].filter { axisOf(it, axis, state.size) >= subjMax },
+                state.candidates[target].filter { axisOf(it, axis, state.width) >= subjMax },
                 refClues, "Richtungs-Bedingung: Person $target muss vor Person $subject liegen.", stepIndex
             )
         }
@@ -321,13 +325,13 @@ internal object RelationalRule : DeductionRule {
         val subjMin = subj.min()
         val s = eliminationStep(
             state, id, difficultyWeight, subject,
-            state.candidates[subject].filter { axisOf(it, axis, state.size) >= tgtMax },
+            state.candidates[subject].filter { axisOf(it, axis, state.width) >= tgtMax },
             refClues, "Richtungs-Bedingung: Person $subject muss vor Person $target liegen.", stepIndex
         )
         if (s != null) return s
         return eliminationStep(
             state, id, difficultyWeight, target,
-            state.candidates[target].filter { axisOf(it, axis, state.size) <= subjMin },
+            state.candidates[target].filter { axisOf(it, axis, state.width) <= subjMin },
             refClues, "Richtungs-Bedingung: Person $target muss hinter Person $subject liegen.", stepIndex
         )
     }
@@ -384,14 +388,14 @@ internal object RelationalRule : DeductionRule {
             val tgtMin = lines.min()
             eliminationStep(
                 state, id, difficultyWeight, subject,
-                state.candidates[subject].filter { axisOf(it, axis, state.size) <= tgtMin },
+                state.candidates[subject].filter { axisOf(it, axis, state.width) <= tgtMin },
                 refs, "Richtungs-Clue: Person $subject muss hinter dem nähesten Merkmals-Träger liegen.", stepIndex
             )
         } else {
             val tgtMax = lines.max()
             eliminationStep(
                 state, id, difficultyWeight, subject,
-                state.candidates[subject].filter { axisOf(it, axis, state.size) >= tgtMax },
+                state.candidates[subject].filter { axisOf(it, axis, state.width) >= tgtMax },
                 refs, "Richtungs-Clue: Person $subject muss vor dem nähesten Merkmals-Träger liegen.", stepIndex
             )
         }
@@ -409,13 +413,13 @@ internal object RelationalRule : DeductionRule {
         val refs = state.clueIndicesOf(subject)
         val s = eliminationStep(
             state, id, difficultyWeight, subject,
-            state.candidates[subject].filter { axisOf(it, axis, state.size) !in allowedSubj },
+            state.candidates[subject].filter { axisOf(it, axis, state.width) !in allowedSubj },
             refs, "Exakter Offset: Person $subject passt nur in bestimmte ${if (axis == AXIS_ROW) "Zeilen" else "Spalten"}.", stepIndex
         )
         if (s != null) return s
         return eliminationStep(
             state, id, difficultyWeight, target,
-            state.candidates[target].filter { axisOf(it, axis, state.size) !in allowedTarget },
+            state.candidates[target].filter { axisOf(it, axis, state.width) !in allowedTarget },
             refs, "Exakter Offset: Person $target passt nur in bestimmte ${if (axis == AXIS_ROW) "Zeilen" else "Spalten"}.", stepIndex
         )
     }
@@ -484,7 +488,7 @@ internal object SameObjectRule : DeductionRule {
 
     /** Zellen neben jeder Instanz des Objekt-Typs (Referenz besideCells). */
     private fun besideSets(state: DeductionState, type: Int): List<Set<Int>> {
-        val instances = MurdokuInstances.instancesOf(state.objects, state.size, state.regions)
+        val instances = MurdokuInstances.instancesOf(state.objects, state.width, state.height, state.regions)
         val out = mutableListOf<Set<Int>>()
         val maxId = instances.maxOrNull() ?: return out
         for (id in 1..maxId) {
@@ -494,7 +498,7 @@ internal object SameObjectRule : DeductionRule {
             if (cellType == 0 || MurdokuInstances.mergeKeyOf(cellType) != MurdokuInstances.mergeKeyOf(type)) continue
             val beside = mutableSetOf<Int>()
             for (c in cells) {
-                for (nb in MurdokuGeometry.neighbors(c, state.size)) {
+                for (nb in MurdokuGeometry.neighbors(c, state.width, state.height)) {
                     if (nb !in cells && state.regions[nb] == state.regions[c]) beside.add(nb)
                 }
             }
@@ -514,11 +518,11 @@ internal object SameObjectRule : DeductionRule {
     /** Gültige Partner-Zelle [d] zum Subjekt auf [subjectCell] (Referenz validPartner). */
     private fun validPartner(state: DeductionState, clue: MurdokuClue, subjectCell: Int, d: Int): Boolean {
         if (d == subjectCell) return false
-        if (MurdokuGeometry.rowOf(subjectCell, state.size) == MurdokuGeometry.rowOf(d, state.size) ||
-            MurdokuGeometry.colOf(subjectCell, state.size) == MurdokuGeometry.colOf(d, state.size)
+        if (MurdokuGeometry.rowOf(subjectCell, state.width) == MurdokuGeometry.rowOf(d, state.width) ||
+            MurdokuGeometry.colOf(subjectCell, state.width) == MurdokuGeometry.colOf(d, state.width)
         ) return false
         if (clue.value3 > 0 && !de.example.sudoku.logic.murdoku.clues.ObjectCluePredicates.inDirection8(
-                clue.value3 - 1, subjectCell, d, state.size)
+                clue.value3 - 1, subjectCell, d, state.width)
         ) return false
         return true
     }

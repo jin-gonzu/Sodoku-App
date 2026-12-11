@@ -39,7 +39,7 @@ internal object MurdokuInstances {
      * an Gebietsgrenzen (Referenz: „an instance NEVER crosses a room border –
      * two adjacent table tiles in different rooms are TWO tables“).
      */
-    fun instancesOf(objects: IntArray, size: Int, regions: IntArray): IntArray {
+    fun instancesOf(objects: IntArray, width: Int, height: Int, regions: IntArray): IntArray {
         val n = objects.size
         val instances = IntArray(n)
         var nextId = 1
@@ -57,7 +57,7 @@ internal object MurdokuInstances {
             instances[start] = nextId
             while (queue.isNotEmpty()) {
                 val cell = queue.removeFirst()
-                for (nb in MurdokuGeometry.neighbors(cell, size)) {
+                for (nb in MurdokuGeometry.neighbors(cell, width, height)) {
                     if (nb in 0 until n && instances[nb] == 0 &&
                         mergeKeyOf(objects[nb]) == mergeKeyOf(type) && regions[nb] == regions[start]
                     ) {
@@ -81,9 +81,9 @@ internal object MurdokuInstances {
      * Steht [cell] selbst AUF der Instanz, ist es nicht „neben“ ihr
      * (Referenz: besideCells schließt die Instanz-Zellen aus).
      */
-    fun besideInstanceOf(cell: Int, id: Int, instances: IntArray, size: Int, regions: IntArray): Boolean =
+    fun besideInstanceOf(cell: Int, id: Int, instances: IntArray, width: Int, regions: IntArray): Boolean =
         instances[cell] != id &&
-            cellsOf(instances, id).any { MurdokuGeometry.beside(cell, it, size, regions) }
+            cellsOf(instances, id).any { MurdokuGeometry.beside(cell, it, width, regions) }
 
     /**
      * Instanz-IDs, neben denen [cell] steht – nur Instanzen eines bestimmten Typs
@@ -93,14 +93,14 @@ internal object MurdokuInstances {
         cell: Int,
         objects: IntArray,
         instances: IntArray,
-        size: Int,
+        width: Int,
         regions: IntArray,
         type: Int = 0
     ): Set<Int> {
         val out = mutableSetOf<Int>()
         for (id in 1..instances.maxOrNull()!!) {
             if (type != 0 && mergeKeyOf(objects[cellsOf(instances, id).first()]) != mergeKeyOf(type)) continue
-            if (besideInstanceOf(cell, id, instances, size, regions)) out.add(id)
+            if (besideInstanceOf(cell, id, instances, width, regions)) out.add(id)
         }
         return out
     }

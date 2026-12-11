@@ -40,7 +40,7 @@ internal object GroupUnitRule : DeductionRule {
 
         for (isRow in listOf(true, false)) {
             fun unitOf(cell: Int): Int =
-                if (isRow) MurdokuGeometry.rowOf(cell, state.size) else MurdokuGeometry.colOf(cell, state.size)
+                if (isRow) MurdokuGeometry.rowOf(cell, state.width) else MurdokuGeometry.colOf(cell, state.width)
 
             val linesByPerson = unplaced.associateWith { p -> cache.domain(p).mapTo(HashSet()) { unitOf(it) } }
 

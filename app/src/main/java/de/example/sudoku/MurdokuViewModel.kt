@@ -480,7 +480,7 @@ class MurdokuViewModel(
         // loescht dort ALLE Notizen; zusaetzlich entfallen die Notizen der Person.
         val newNotes = MurdokuRules.notesClearedAround(
             MurdokuRules.removeNotesForPerson(s.notes, person, s.cellCount),
-            i, s.size, s.cellCount
+            i, s.width, s.cellCount
         )
         // Referenz autoPlaceVictim: genau eine freie begehbare Zelle übrig ->
         // Opfer automatisch dort platzieren (mit derselben Undo-Stufe).
@@ -625,7 +625,9 @@ class MurdokuViewModel(
             walkable = s.walkable.toSet(),
             victimPerson = s.victimPerson,
             attributes = s.traitsArray,
-            features = s.boardFeatures
+            features = s.boardFeatures,
+            width = s.width,
+            height = s.height
         )
         if (action == null) {
             _state.update { it.copy(activeHint = null, stagedHint = null, message = MurdokuMessage.NoHint) }

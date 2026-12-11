@@ -32,14 +32,14 @@ internal object CrossCenterRule : DeductionRule {
         for (p in unplaced) {
             val cells = cache.domain(p)
             if (cells.size < 2) continue
-            val rows = cells.mapTo(HashSet()) { axisOf(it, AXIS_ROW, state.size) }
+            val rows = cells.mapTo(HashSet()) { axisOf(it, AXIS_ROW, state.width) }
             if (rows.size < 2) continue
             for (row in rows) {
-                val outCols = cells.filter { axisOf(it, AXIS_ROW, state.size) != row }
-                    .mapTo(HashSet()) { axisOf(it, AXIS_COL, state.size) }
+                val outCols = cells.filter { axisOf(it, AXIS_ROW, state.width) != row }
+                    .mapTo(HashSet()) { axisOf(it, AXIS_COL, state.width) }
                 if (outCols.size != 1) continue
                 val col = outCols.first()
-                val center = row * state.size + col
+                val center = row * state.width + col
                 if (center in cells || blocked.getOrElse(center) { true }) continue
                 for (other in unplaced) {
                     if (other == p) continue
@@ -74,14 +74,14 @@ internal object RectangleRule : DeductionRule {
         for (p in unplaced) {
             val domain = cache.domain(p)
             if (domain.size < 2 || domain.size > 4) continue
-            val rows = domain.mapTo(HashSet()) { axisOf(it, AXIS_ROW, state.size) }
-            val cols = domain.mapTo(HashSet()) { axisOf(it, AXIS_COL, state.size) }
+            val rows = domain.mapTo(HashSet()) { axisOf(it, AXIS_ROW, state.width) }
+            val cols = domain.mapTo(HashSet()) { axisOf(it, AXIS_COL, state.width) }
             for (r in rows) {
                 for (c in cols) {
-                    val d = r * state.size + c
+                    val d = r * state.width + c
                     if (d in domain) continue
                     val alwaysBlocks = domain.all {
-                        axisOf(it, AXIS_ROW, state.size) == r || axisOf(it, AXIS_COL, state.size) == c
+                        axisOf(it, AXIS_ROW, state.width) == r || axisOf(it, AXIS_COL, state.width) == c
                     }
                     if (!alwaysBlocks) continue
                     for (other in unplaced) {

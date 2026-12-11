@@ -8,6 +8,7 @@ import de.example.sudoku.logic.murdoku.solver.HumanSolveResult
 import de.example.sudoku.logic.murdoku.solver.HumanSolver
 import de.example.sudoku.logic.murdoku.validation.startCoverage
 import de.example.sudoku.model.MurdokuBoardFeatures
+import de.example.sudoku.model.VOID_REGION
 import de.example.sudoku.model.personLabel
 import de.example.sudoku.model.walkableCellsOf
 
@@ -64,12 +65,15 @@ fun editorBoardReady(state: EditorState): Boolean {
  */
 fun checkEditorLevel(level: BundledMurdokuLevel, budget: Long = EDITOR_CHECK_BUDGET): EditorCheckResult {
     val size = level.size
-    val cells = size * size
+    val cells = level.width * level.height
     val regions = level.regions.toIntArray()
     val objects = IntArray(cells) { level.objects.getOrElse(it) { 0 } }
-    val walkable = walkableCellsOf(objects.toList()).toSet()
-    // begehbare Zellen insgesamt (Referenz: board.occupiableCells – total der Coverage)
-    val occupiable = (0 until cells).filter { objects[it] == 0 || it in walkable }.toSet()
+    val walkable = walkableCellsOf(objects.toList(), level.regions).toSet()
+    // begehbare Zellen insgesamt (Referenz: board.occupiableCells – total der
+    // Coverage); Void-Zellen sind nie begehbar (Referenz isOccupiable).
+    val occupiable = (0 until cells)
+        .filter { regions[it] != VOID_REGION && (objects[it] == 0 || it in walkable) }
+        .toSet()
     val victimPerson = level.bundledVictimPerson
     val attributes = IntArray(size + 1) { p -> level.attributes.getOrElse(p - 1) { 0 } }
     val features = MurdokuBoardFeatures(
@@ -114,7 +118,8 @@ fun checkEditorLevel(level: BundledMurdokuLevel, budget: Long = EDITOR_CHECK_BUD
     val pure = human.result == HumanSolveResult.FULLY_SOLVABLE
     val cov = startCoverage(
         size, regions, -1, clues, objects, occupiable,
-        victimPerson = victimPerson, attributes = attributes, features = features
+        victimPerson = victimPerson, attributes = attributes, features = features,
+        width = level.width, height = level.height
     )
     val culpritName = if (culprit in 1..size) {
         level.personNames.getOrElse(culprit - 1) { "" }.ifBlank { personLabel(culprit, victimPerson) }

@@ -22,9 +22,9 @@ private fun matchesWho(state: DeductionState, clue: MurdokuClue, p: Int): Boolea
 /** Qualifiziert Zelle [cell] die Positions-Relation des ROOM_EXISTS-Clues? */
 private fun roomExistsCellOk(state: DeductionState, clue: MurdokuClue, cell: Int): Boolean = when (clue.value2) {
     0 -> state.objects.getOrElse(cell) { 0 } == clue.value3
-    1 -> besideObjectOfType(cell, clue.value3, state.size, state.regions, state.objects)
-    2 -> MurdokuGeometry.isCorner(cell, state.size, state.regions)
-    3 -> MurdokuGeometry.isAtWall(cell, state.size, state.regions)
+    1 -> besideObjectOfType(cell, clue.value3, state.width, state.height, state.regions, state.objects)
+    2 -> MurdokuGeometry.isCorner(cell, state.width, state.height, state.regions)
+    3 -> MurdokuGeometry.isAtWall(cell, state.width, state.height, state.regions)
     4 -> state.features.hasWindow(cell)
     5 -> state.features.hasDoor(cell)
     else -> true
@@ -91,8 +91,8 @@ internal object CompanionRoomFitRule : DeductionRule {
         cache: DomainCache, state: DeductionState, subject: Int, subjCell: Int, room: Int, d: Demand
     ): Boolean {
         if (d.count <= 0) return true
-        val subRow = subjCell / state.size
-        val subCol = subjCell % state.size
+        val subRow = subjCell / state.width
+        val subCol = subjCell % state.width
         var need = d.count
         for (p in 1..state.size) {
             if (p == subject || !d.matches(p)) continue
@@ -106,8 +106,8 @@ internal object CompanionRoomFitRule : DeductionRule {
             if (p == subject || !d.matches(p)) continue
             for (cell in cache.domain(p)) {
                 if (state.regions[cell] != room || cell == subjCell) continue
-                val row = cell / state.size
-                val col = cell % state.size
+                val row = cell / state.width
+                val col = cell % state.width
                 if (row == subRow || col == subCol) continue
                 if (!d.cellOk(cell)) continue
                 seats.add(Seat(p, cell, row, col))
@@ -306,8 +306,8 @@ internal object ObjectPigeonholeRule : DeductionRule {
                 if (i == people.size) return true
                 for (c in people[i]) {
                     if (forb(c)) continue
-                    val r = c / state.size
-                    val col = c % state.size
+                    val r = c / state.width
+                    val col = c % state.width
                     if (r in rows || col in cols) continue
                     rows.add(r); cols.add(col)
                     if (go(i + 1, rows, cols)) {
@@ -325,9 +325,9 @@ internal object ObjectPigeonholeRule : DeductionRule {
         for (c0 in objCells) {
             if (c0 in occupied) continue
             if (cache.unplaced().none { c0 in cache.domain(it) }) continue
-            val r0 = c0 / state.size
-            val col0 = c0 % state.size
-            val forb: (Int) -> Boolean = { c -> c == c0 || c / state.size == r0 || c % state.size == col0 }
+            val r0 = c0 / state.width
+            val col0 = c0 % state.width
+            val forb: (Int) -> Boolean = { c -> c == c0 || c / state.width == r0 || c % state.width == col0 }
             if (feasible(demands, forb)) continue
             // Darf wenigstens eine Demand-Person selbst dort stehen?
             var canOccupy = false

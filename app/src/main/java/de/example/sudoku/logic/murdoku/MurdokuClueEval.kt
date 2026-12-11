@@ -28,9 +28,11 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size
     ): Boolean = CluePredicates.of(clue.type).holds(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
+        clue, EvalContext(values, size, regions, width, height, victimCell, objects, attributes, personCell, victimPerson, features)
     )
 
     /**
@@ -49,9 +51,11 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size
     ): Boolean = CluePredicates.of(clue.type).violated(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
+        clue, EvalContext(values, size, regions, width, height, victimCell, objects, attributes, personCell, victimPerson, features)
     )
 
     /**
@@ -69,9 +73,11 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size
     ): Set<Int> = CluePredicates.of(clue.type).candidateCells(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
+        clue, EvalContext(values, size, regions, width, height, victimCell, objects, attributes, personCell, victimPerson, features)
     )
 
     /**

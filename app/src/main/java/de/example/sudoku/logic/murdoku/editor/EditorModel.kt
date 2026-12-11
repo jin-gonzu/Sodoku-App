@@ -5,6 +5,7 @@ import de.example.sudoku.logic.murdoku.generator.GeneratedMurdokuLevel
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuTraits
+import de.example.sudoku.model.VOID_REGION
 import kotlinx.serialization.Serializable
 
 /**
@@ -87,7 +88,8 @@ data class EditorVictim(
  * Vollständiger Editor-Zustand (Referenz: EditorState). Serialisierbar für den
  * Draft-Speicher und den Export/Import eigener Level.
  *
- * - [regions]: Raum-Slot (0..14) pro Zelle, zeilen-major.
+ * - [regions]: Raum-Slot (0..14) pro Zelle, zeilen-major; -1 = Void-Zelle
+ *   (kein Raum, Referenz VOID_ROOM, E2) – nie betretbar, nackter Hintergrund.
  * - [ground] / [top]: Objekttyp (MurdokuObject.ordinal + 1) pro Zelle, 0 = leer;
  *   Top überdeckt Boden.
  * - [windows] / [doors]: Kanten-Features (kanonisch, siehe [WallEdge]).
@@ -235,7 +237,7 @@ fun edgesToCellFlags(size: Int, edges: List<WallEdge>): BooleanArray {
 /** Unterschiedliche Raum-Slots auf dem Brett, in Reihenfolge des ersten Vorkommens. */
 fun usedRegions(state: EditorState): List<Int> {
     val seen = linkedSetOf<Int>()
-    for (r in state.regions) seen.add(r)
+    for (r in state.regions) if (r != VOID_REGION) seen.add(r)
     return seen.toList()
 }
 
@@ -323,7 +325,8 @@ fun toBundledLevel(
 
 private fun regionsOk(state: EditorState): Boolean =
     state.regions.size == state.size * state.size && state.ground.size == state.regions.size &&
-        state.top.size == state.regions.size && state.regions.all { it in 0 until ROOM_SLOTS }
+        state.top.size == state.regions.size &&
+        state.regions.all { it == VOID_REGION || it in 0 until ROOM_SLOTS }
 
 /**
  * Inverse von [toBundledLevel]: ein fertiges Level zurück in den Editor laden
@@ -334,14 +337,21 @@ private fun regionsOk(state: EditorState): Boolean =
  * Brett-Rand, Rest als N-Kante der Zelle.
  */
 fun editorStateFromLevel(level: BundledMurdokuLevel): EditorState {
+    // Der Editor ist quadratisch (wie die Referenz, editorModel.ts „Assumes a square
+    // board“): Rechteckige Asset-Level lassen sich verlustfrei nicht öffnen.
+    require(level.width == level.height) {
+        "Rechteckige Level (width ${level.width} != height ${level.height}) lassen sich im Editor nicht öffnen"
+    }
     val size = level.size
-    val cells = size * size
-    // Raum-IDs → Slots (erste 15 in Vorkommensreihenfolge)
+    val cells = level.width * level.height
+    // Raum-IDs → Slots (erste 15 in Vorkommensreihenfolge); Void bleibt Void
     val distinct = linkedSetOf<Int>()
-    for (r in level.regions) distinct.add(r)
+    for (r in level.regions) if (r != VOID_REGION) distinct.add(r)
     val slotOf = HashMap<Int, Int>()
     distinct.take(ROOM_SLOTS).forEachIndexed { i, orig -> slotOf[orig] = i }
-    val regions = IntArray(cells) { i -> slotOf[level.regions[i]] ?: (ROOM_SLOTS - 1) }
+    val regions = IntArray(cells) { i ->
+        if (level.regions[i] == VOID_REGION) VOID_REGION else slotOf[level.regions[i]] ?: (ROOM_SLOTS - 1)
+    }
     val carpet = MurdokuObject.CARPET.ordinal + 1
     val ground = IntArray(cells) { i -> if (level.objects.getOrElse(i) { 0 } == carpet) carpet else 0 }
     val top = IntArray(cells) { i -> level.objects.getOrElse(i) { 0 }.let { if (it == carpet) 0 else it } }

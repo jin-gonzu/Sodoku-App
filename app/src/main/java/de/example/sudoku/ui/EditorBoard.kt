@@ -30,6 +30,7 @@ import de.example.sudoku.logic.murdoku.editor.EditorState
 import de.example.sudoku.logic.murdoku.editor.EdgeSide
 import de.example.sudoku.logic.murdoku.editor.WallEdge
 import de.example.sudoku.model.MurdokuObject
+import de.example.sudoku.model.VOID_REGION
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -99,29 +100,37 @@ internal fun EditorBoard(
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val cell = size.width / n
-            // Räume mit Slot-Farbe
+            fun isVoid(i: Int) = state.regions.getOrElse(i) { -1 } == VOID_REGION
+            // Räume mit Slot-Farbe; Void-Zellen (leeres Außen) bleiben ohne Fill
             for (i in 0 until n * n) {
                 val r = i / n; val c = i % n
-                val color = ROOM_COLORS[state.regions[i] % ROOM_COLORS.size]
-                drawRect(
-                    Color(color).copy(alpha = 0.85f),
-                    Offset(c * cell, r * cell), Size(cell, cell)
-                )
-                // Boden-Ebene (Teppich) als dunkle Tönung
-                if (state.ground.getOrElse(i) { 0 } != 0) {
+                if (!isVoid(i)) {
+                    val color = ROOM_COLORS[state.regions[i].mod(ROOM_COLORS.size)]
                     drawRect(
-                        Color(0x33000000),
-                        Offset(c * cell + cell * 0.08f, r * cell + cell * 0.08f),
-                        Size(cell * 0.84f, cell * 0.84f)
+                        Color(color).copy(alpha = 0.85f),
+                        Offset(c * cell, r * cell), Size(cell, cell)
                     )
+                    // Boden-Ebene (Teppich) als dunkle Tönung
+                    if (state.ground.getOrElse(i) { 0 } != 0) {
+                        drawRect(
+                            Color(0x33000000),
+                            Offset(c * cell + cell * 0.08f, r * cell + cell * 0.08f),
+                            Size(cell * 0.84f, cell * 0.84f)
+                        )
+                    }
                 }
             }
-            // feine Gitterlinien
+            // feine Gitterlinien (Referenz: nur zwischen Zellen desselben Raums, nie ins Void)
             val thin = 2.dp.toPx()
-            for (k in 1 until n) {
-                val pos = k * cell
-                drawLine(ink, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thin)
-                drawLine(ink, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thin)
+            for (i in 0 until n * n) {
+                if (isVoid(i)) continue
+                val r = i / n; val c = i % n
+                if (c + 1 < n && !isVoid(i + 1) && state.regions[i + 1] == state.regions[i]) {
+                    drawLine(ink, Offset((c + 1) * cell, r * cell), Offset((c + 1) * cell, (r + 1) * cell), strokeWidth = thin)
+                }
+                if (r + 1 < n && !isVoid(i + n) && state.regions[i + n] == state.regions[i]) {
+                    drawLine(ink, Offset(c * cell, (r + 1) * cell), Offset((c + 1) * cell, (r + 1) * cell), strokeWidth = thin)
+                }
             }
             // dicke Wände an Gebietsgrenzen + Außenrahmen
             val thick = 5.dp.toPx()
@@ -133,10 +142,14 @@ internal fun EditorBoard(
                 if (diff(r + 1, c)) drawLine(frame, Offset(c * cell, (r + 1) * cell), Offset((c + 1) * cell, (r + 1) * cell), strokeWidth = thick)
             }
             val fw = 6.dp.toPx()
-            drawRect(frame, Offset(0f, 0f), Size(size.width, fw))
-            drawRect(frame, Offset(0f, size.height - fw), Size(size.width, fw))
-            drawRect(frame, Offset(0f, 0f), Size(fw, size.height))
-            drawRect(frame, Offset(size.width - fw, 0f), Size(fw, size.height))
+            for (c in 0 until n) {
+                if (!isVoid(c)) drawRect(frame, Offset(c * cell, 0f), Size(cell, fw))
+                if (!isVoid((n - 1) * n + c)) drawRect(frame, Offset(c * cell, size.height - fw), Size(cell, fw))
+            }
+            for (r in 0 until n) {
+                if (!isVoid(r * n)) drawRect(frame, Offset(0f, r * cell), Size(fw, cell))
+                if (!isVoid(r * n + n - 1)) drawRect(frame, Offset(size.width - fw, r * cell), Size(fw, cell))
+            }
 
             // Objekte der Top-Ebene
             for (i in 0 until n * n) {

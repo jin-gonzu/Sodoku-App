@@ -35,11 +35,12 @@ import de.example.sudoku.logic.murdoku.InvestigationHelp
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
+import de.example.sudoku.model.VOID_REGION
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Murdoku-Brett: n×n Felder, Räume mit Boden-Textur, Tönung und Namen, Möbel-Objekte
+ * Murdoku-Brett: width×height Felder (rechteckig, E2), Räume mit Boden-Textur, Tönung und Namen, Möbel-Objekte
  * auf blockierten Feldern, begehbare Objekte, das Opfer-Feld ist markiert,
  * Personen werden als Buchstaben animiert platziert, ✕-Markierungen der ausgewählten
  *
@@ -72,8 +73,10 @@ internal fun MurdokuBoard(
     modifier: Modifier = Modifier
 ) {
     val colors = MurdokuPalette
-    val n = state.size
-    if (n == 0) return
+    // Rechteckige Bretter (E2): w Spalten, h Zeilen; size bleibt der Personen-Maßstab.
+    val w = state.width
+    val h = state.height
+    if (w == 0 || h == 0) return
 
     val context = LocalContext.current
     // Bitmap-Laden: lazy + gecacht (SpriteCache) auf Dispatchers.Default. Pro Level werden nur
@@ -147,10 +150,10 @@ internal fun MurdokuBoard(
     // zwei nebeneinanderstehende Sessel bleiben zwei einzelne Sessel.
     // Teppiche sind besonders: Sie werden immer prozedural als zusammenhängender
     // Teppich gezeichnet (auch einzeln), siehe Draw-Schleife.
-    val multiGroups = remember(state.objects, n) { murdokuMultiGroups(state) }
+    val multiGroups = remember(state.objects, w) { murdokuMultiGroups(state) }
     val multiCells = remember(multiGroups) { multiGroups.flatMap { it.cells }.toSet() }
     // Debug-Ansicht: sichtbare Objekt-Ebenen in Zeichenreihenfolge.
-    val layers = remember(state.objects, n) { murdokuObjectLayers(state) }
+    val layers = remember(state.objects, w) { murdokuObjectLayers(state) }
     val visibleObjectCount = if (debugStep < 0) layers.size else (debugStep - 1).coerceIn(0, layers.size)
     val visibleMultiGroups = remember(layers, visibleObjectCount) {
         layers.take(visibleObjectCount).filterIsInstance<ObjectLayer.Multi>().map { it.group }.toSet()
@@ -167,22 +170,22 @@ internal fun MurdokuBoard(
 
     val selectedPerson = state.values.getOrElse(state.selectedCell) { 0 }
     // selectedCell = -1 (nichts gewählt): keine Zeile/Spalte hervorheben
-    val selRow = if (state.selectedCell >= 0) state.selectedCell / n else -1
-    val selCol = if (state.selectedCell >= 0) state.selectedCell % n else -1
-    val regionLabelBounds = remember(state.regions, n) { regionBoundsOf(state.regions, n) }
+    val selRow = if (state.selectedCell >= 0) state.selectedCell / w else -1
+    val selCol = if (state.selectedCell >= 0) state.selectedCell % w else -1
+    val regionLabelBounds = remember(state.regions, w, h) { regionBoundsOf(state.regions, w, h) }
     // X-Markierungen (Referenz crosses): automatisch gezogen – Zellen in derselben
     // Zeile oder Spalte wie eine platzierte Person – plus die manuell per ✕
     // ausgeschlossenen Zellen. Wie im Original groß schwarz, NICHT im selben Gebiet.
-    val xMarkedCells = remember(state.values, state.marks, n) {
+    val xMarkedCells = remember(state.values, state.marks, w) {
         val marked = HashSet<Int>()
         for (i in state.values.indices) {
             if (state.values[i] == 0) continue
-            val r = i / n; val c = i % n
+            val r = i / w; val c = i % w
             for (j in state.values.indices) {
-                if (j != i && (j / n == r || j % n == c)) marked.add(j)
+                if (j != i && (j / w == r || j % w == c)) marked.add(j)
             }
         }
-        val fullMask = MurdokuRules.crossMask(n)
+        val fullMask = MurdokuRules.crossMask(state.size)
         for (i in state.marks.indices) {
             if (state.marks[i] == fullMask) marked.add(i)
         }
@@ -196,17 +199,17 @@ internal fun MurdokuBoard(
     }
 
     Box(
-        modifier.fillMaxWidth().aspectRatio(1f)
+        modifier.fillMaxWidth().aspectRatio(w.toFloat() / h)
             .background(colors.boardBackground)
     ) {
         // Ebene 1 (unten): Raum-Texturen + Tönung.
         // Bei JSON-Importen stammen Textur und Farbe pro Raum aus dem Level
         // (regionFloorTypes / regionFillColors), sonst gilt das Standard-Mapping.
         Canvas(Modifier.fillMaxSize()) {
-            val cell = size.width / n
-            if (debugStep != 0) for (i in 0 until n * n) {
-                val r = i / n
-                val c = i % n
+            val cell = size.width / w
+            if (debugStep != 0) for (i in 0 until w * h) {
+                val r = i / w
+                val c = i % w
                 val x = c * cell
                 val y = r * cell
                 val region = state.regions[i]
@@ -251,10 +254,11 @@ internal fun MurdokuBoard(
                 if (g.type != MurdokuObject.CARPET.ordinal + 1) continue
                 if (g !in visibleMultiGroups) continue
                 for (i in g.cells) {
+                    if (state.isVoid(i)) continue
                     val frame = state.carpetFrames.getOrNull(i) ?: -1
                     val bmp = carpetBmps.getOrNull(frame) ?: continue
-                    val cx = (i % n) * cell
-                    val cy = (i / n) * cell
+                    val cx = (i % w) * cell
+                    val cy = (i / w) * cell
                     drawImage(
                         bmp,
                         dstOffset = IntOffset(cx.toInt(), cy.toInt()),
@@ -272,23 +276,24 @@ internal fun MurdokuBoard(
             val thin = 3.dp.toPx()
             val thick = 5.dp.toPx()      // Gebietsgrenzen
             val frameW = 6.dp.toPx()     // Außenrahmen am dicksten
-            val cell = size.width / n
+            val cell = size.width / w
             val ink = Color(0xFF3A3A3A)
             val frame = Color(0xFF111111)
 
             // Zell-Hervorhebungen (Auswahl/Opfer) – unter den Gitterlinien und
             // unter den Vordergrund-Objekten, damit z. B. das Bett nicht blau übermalt wird.
             if (debugStep < 0) {
-                for (i in 0 until n * n) {
+                for (i in 0 until w * h) {
+                    if (state.isVoid(i)) continue
                     val person = state.values[i]
                     val bg = when {
                         i == state.victimCell -> colors.victimCell
                         i == state.selectedCell -> colors.cellSelected.copy(alpha = 0.6f)
                         person != 0 && person == selectedPerson -> colors.cellSameNumber.copy(alpha = 0.55f)
-                        i / n == selRow || i % n == selCol -> colors.cellRelated.copy(alpha = 0.45f)
+                        i / w == selRow || i % w == selCol -> colors.cellRelated.copy(alpha = 0.45f)
                         else -> continue
                     }
-                    drawRect(bg, Offset((i % n) * cell, (i / n) * cell), Size(cell, cell))
+                    drawRect(bg, Offset((i % w) * cell, (i / w) * cell), Size(cell, cell))
                 }
                 // Kandidaten-Highlight des Ausgewählten (Referenz: secondary layer,
                 // CANDIDATE_BLUE wash rgba(58,99,217,0.26) + blauer Ring mit weißer
@@ -301,8 +306,8 @@ internal fun MurdokuBoard(
                     val ringW = cell * 0.07f
                     val whiteW = (cell * 0.018f).coerceAtLeast(1f)
                     for (i in selectionCells) {
-                        val x = (i % n) * cell
-                        val y = (i / n) * cell
+                        val x = (i % w) * cell
+                        val y = (i / w) * cell
                         val ruledOut = i in xMarkedCells || state.values[i] != 0
                         val a = selAlpha * if (ruledOut) 0.7f else 1f
                         drawRect(selWash.copy(alpha = selWash.alpha * a), Offset(x, y), Size(cell, cell))
@@ -325,40 +330,40 @@ internal fun MurdokuBoard(
                         val blue = Color(0xFF3A63D9)
                         val red = Color(0xFFCF463C)
                         val dash = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(cell * 0.08f, cell * 0.06f))
-                        val w = (cell * 0.045f).coerceAtLeast(2f)
+                        val markW = (cell * 0.045f).coerceAtLeast(2f)
                         fun traceBoundary(cells: Set<Int>, color: Color) {
                             for (i in cells) {
-                                val r = i / n; val c = i % n
+                                val r = i / w; val c = i % w
                                 val x = c * cell; val y = r * cell
                                 fun side(nb: Int, draw: () -> Unit) {
                                     if (nb !in cells) draw()
                                 }
-                                side(if (c > 0) i - 1 else -1) { drawLine(color, Offset(x, y), Offset(x, y + cell), strokeWidth = w, pathEffect = dash) }
-                                side(if (c < n - 1) i + 1 else -1) { drawLine(color, Offset(x + cell, y), Offset(x + cell, y + cell), strokeWidth = w, pathEffect = dash) }
-                                side(if (r > 0) i - n else -1) { drawLine(color, Offset(x, y), Offset(x + cell, y), strokeWidth = w, pathEffect = dash) }
-                                side(if (r < n - 1) i + n else -1) { drawLine(color, Offset(x, y + cell), Offset(x + cell, y + cell), strokeWidth = w, pathEffect = dash) }
+                                side(if (c > 0) i - 1 else -1) { drawLine(color, Offset(x, y), Offset(x, y + cell), strokeWidth = markW, pathEffect = dash) }
+                                side(if (c < w - 1) i + 1 else -1) { drawLine(color, Offset(x + cell, y), Offset(x + cell, y + cell), strokeWidth = markW, pathEffect = dash) }
+                                side(if (r > 0) i - w else -1) { drawLine(color, Offset(x, y), Offset(x + cell, y), strokeWidth = markW, pathEffect = dash) }
+                                side(if (r < h - 1) i + w else -1) { drawLine(color, Offset(x, y + cell), Offset(x + cell, y + cell), strokeWidth = markW, pathEffect = dash) }
                             }
                         }
                         fun ringCells(cells: Set<Int>, color: Color) {
                             val pad = cell * 0.1f
                             for (i in cells) {
                                 drawRect(
-                                    color, Offset((i % n) * cell + pad, (i / n) * cell + pad),
+                                    color, Offset((i % w) * cell + pad, (i / w) * cell + pad),
                                     Size(cell - 2 * pad, cell - 2 * pad),
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, pathEffect = dash)
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = markW, pathEffect = dash)
                                 )
                             }
                         }
                         for (a in hm.areas) traceBoundary(a.cells, if (a.neg) red else blue)
-                        for (room in hm.rooms) traceBoundary((0 until n * n).filter { state.regions[it] == room }.toSet(), blue)
-                        for (room in hm.redRooms) traceBoundary((0 until n * n).filter { state.regions[it] == room }.toSet(), red)
+                        for (room in hm.rooms) traceBoundary((0 until w * h).filter { state.regions[it] == room }.toSet(), blue)
+                        for (room in hm.redRooms) traceBoundary((0 until w * h).filter { state.regions[it] == room }.toSet(), red)
                         ringCells(hm.ring, blue)
                         ringCells(hm.redRing, red)
                         // Fenster/Türen leuchten auf (Referenz: windows/doors symbols)
-                        if (hm.windows) ringCells((0 until n * n).filter { state.windows.getOrElse(it) { false } }.toSet(), blue)
-                        if (hm.doors) ringCells((0 until n * n).filter { state.doors.getOrElse(it) { false } }.toSet(), blue)
-                        if (hm.redWindows) ringCells((0 until n * n).filter { state.windows.getOrElse(it) { false } }.toSet(), red)
-                        if (hm.redDoors) ringCells((0 until n * n).filter { state.doors.getOrElse(it) { false } }.toSet(), red)
+                        if (hm.windows) ringCells((0 until w * h).filter { state.windows.getOrElse(it) { false } }.toSet(), blue)
+                        if (hm.doors) ringCells((0 until w * h).filter { state.doors.getOrElse(it) { false } }.toSet(), blue)
+                        if (hm.redWindows) ringCells((0 until w * h).filter { state.windows.getOrElse(it) { false } }.toSet(), red)
+                        if (hm.redDoors) ringCells((0 until w * h).filter { state.doors.getOrElse(it) { false } }.toSet(), red)
                     }
                 }
                 // Aktiver Hinweis (Referenz: primary highlight, HINT_BLACK) – über der
@@ -371,8 +376,8 @@ internal fun MurdokuBoard(
                     for (i in hintCells) {
                         val ruledOut = i in xMarkedCells || state.values[i] != 0
                         val alpha = if (ruledOut) 0.7f else 1f
-                        val x = (i % n) * cell
-                        val y = (i / n) * cell
+                        val x = (i % w) * cell
+                        val y = (i / w) * cell
                         drawRect(wash.copy(alpha = wash.alpha * alpha), Offset(x, y), Size(cell, cell))
                         drawRect(
                             ring.copy(alpha = alpha), Offset(x, y), Size(cell, cell),
@@ -382,17 +387,28 @@ internal fun MurdokuBoard(
                 }
             }
 
-            for (k in 1 until n) {
-                val pos = k * cell
-                drawLine(ink, Offset(pos, 0f), Offset(pos, size.height), strokeWidth = thin)
-                drawLine(ink, Offset(0f, pos), Offset(size.width, pos), strokeWidth = thin)
+            // Dünnes Innen-Grid (Referenz boardRender): nur zwischen Zellen
+            // desselben Raums – Void-Zellen (leeres Außen) bekommen kein Grid.
+            for (i in 0 until w * h) {
+                if (state.isVoid(i)) continue
+                val r = i / w
+                val c = i % w
+                if (c + 1 < w && !state.isVoid(i + 1) && state.regions[i + 1] == state.regions[i]) {
+                    val x = (c + 1) * cell
+                    drawLine(ink, Offset(x, r * cell), Offset(x, (r + 1) * cell), strokeWidth = thin)
+                }
+                if (r + 1 < h && !state.isVoid(i + w) && state.regions[i + w] == state.regions[i]) {
+                    val y = (r + 1) * cell
+                    drawLine(ink, Offset(c * cell, y), Offset((c + 1) * cell, y), strokeWidth = thin)
+                }
             }
 
-            for (i in 0 until n * n) {
-                val r = i / n
-                val c = i % n
+            // Dicke Wände an Gebietsgrenzen (Referenz: andere Raum-ID, inkl. Void).
+            for (i in 0 until w * h) {
+                val r = i / w
+                val c = i % w
                 fun differentRegion(rr: Int, cc: Int) =
-                    rr in 0 until n && cc in 0 until n && state.regions[rr * n + cc] != state.regions[i]
+                    rr in 0 until h && cc in 0 until w && state.regions[rr * w + cc] != state.regions[i]
                 if (differentRegion(r, c + 1)) {
                     val x = (c + 1) * cell
                     drawLine(frame, Offset(x, r * cell), Offset(x, (r + 1) * cell), strokeWidth = thick)
@@ -402,12 +418,16 @@ internal fun MurdokuBoard(
                     drawLine(frame, Offset(c * cell, y), Offset((c + 1) * cell, y), strokeWidth = thick)
                 }
             }
-            // Außenrahmen als voll ausgefüllte Balken an allen vier Kanten –
-            // so fehlen im Gegensatz zu Linien keine Pixel an den Ecken/Kanten.
-            drawRect(frame, Offset(0f, 0f), Size(size.width, frameW))
-            drawRect(frame, Offset(0f, size.height - frameW), Size(size.width, frameW))
-            drawRect(frame, Offset(0f, 0f), Size(frameW, size.height))
-            drawRect(frame, Offset(size.width - frameW, 0f), Size(frameW, size.height))
+            // Außenrahmen (Referenz): nur entlang der Kanten, deren Randzelle ein
+            // Raum ist – Void-Zellen werden nicht umrandet („das Haus schwebt“).
+            for (c in 0 until w) {
+                if (!state.isVoid(c)) drawRect(frame, Offset(c * cell, 0f), Size(cell, frameW))
+                if (!state.isVoid((h - 1) * w + c)) drawRect(frame, Offset(c * cell, size.height - frameW), Size(cell, frameW))
+            }
+            for (r in 0 until h) {
+                if (!state.isVoid(r * w)) drawRect(frame, Offset(0f, r * cell), Size(frameW, cell))
+                if (!state.isVoid(r * w + w - 1)) drawRect(frame, Offset(size.width - frameW, r * cell), Size(frameW, cell))
+            }
         }
 
         // Ebene 3: Mehrzellen-Objekte im Vordergrund – über den feinen Trennlinien.
@@ -415,7 +435,7 @@ internal fun MurdokuBoard(
         // Bett: horizontale Gruppe = Sprite „nach rechts", vertikale = gedrehtes
         // Modell „nach unten".
         Canvas(Modifier.fillMaxSize()) {
-            val cell = size.width / n
+            val cell = size.width / w
             // X-Marken (PNG obj_x.png) in Zeile/Spalte einer platzierten Person.
             // Hier nur die Zellen NICHT begehbarer Mehrzellen-Objekte (z. B. Tisch), damit
             // das X UNTER dem Objektsprite liegt; alle anderen X zeichnen die Zellen selbst
@@ -426,8 +446,8 @@ internal fun MurdokuBoard(
                     val t = state.objectAt(i)
                     if (i !in multiCells || t == 0 || MurdokuObject.entries[t - 1].walkable) continue
                     val side = cell * 0.64f * scale
-                    val dx = (i % n) * cell + (cell - side) / 2f
-                    val dy = (i / n) * cell + (cell - side) / 2f
+                    val dx = (i % w) * cell + (cell - side) / 2f
+                    val dy = (i / w) * cell + (cell - side) / 2f
                     drawImage(
                         xBmp,
                         dstOffset = IntOffset(dx.toInt(), dy.toInt()),
@@ -441,10 +461,11 @@ internal fun MurdokuBoard(
                 if (g.type != MurdokuObject.TABLE.ordinal + 1) continue
                 if (g !in visibleMultiGroups) continue
                 for (i in g.cells) {
+                    if (state.isVoid(i)) continue
                     val frame = state.objectFrames.getOrNull(i) ?: -1
                     val bmp = tableBmps.getOrNull(frame) ?: tableFallbackBmp ?: continue
-                    val cx = (i % n) * cell
-                    val cy = (i / n) * cell
+                    val cx = (i % w) * cell
+                    val cy = (i / w) * cell
                     drawImage(
                         bmp,
                         dstOffset = IntOffset(cx.toInt(), cy.toInt()),
@@ -459,8 +480,8 @@ internal fun MurdokuBoard(
                 val showBg = g.type in multiObjectBackgrounds && g in visibleMultiBackgrounds
                 if (!showBase && !showBg) continue
                 val bmps = if (showBase) multiBitmaps[g.type] else null
-                val rowRange = g.rows(n)
-                val colRange = g.cols(n)
+                val rowRange = g.rows(w)
+                val colRange = g.cols(w)
                 val x0 = colRange.first * cell
                 val y0 = rowRange.first * cell
                 val w = (colRange.last - colRange.first + 1) * cell
@@ -487,10 +508,10 @@ internal fun MurdokuBoard(
 
         // Ebene 4: Zellen mit Ein-Zellen-Objekten, Personen und Markierungen
         Column(Modifier.fillMaxSize()) {
-            for (r in 0 until n) {
+            for (r in 0 until h) {
                 Row(Modifier.weight(1f)) {
-                    for (c in 0 until n) {
-                        val i = r * n + c
+                    for (c in 0 until w) {
+                        val i = r * w + c
                         val person = state.values[i]
                         val given = state.givens.getOrElse(i) { 0 } != 0
                         val isVictim = i == state.victimCell
@@ -503,7 +524,8 @@ internal fun MurdokuBoard(
                         val showBackground = !dbg || i in visibleBackgrounds
                         MurdokuCell(
                             index = i,
-                            size = n,
+                            size = w,
+                            isVoid = state.isVoid(i),
                             person = if (dbg) 0 else person,
                             isGiven = given,
                             isVictim = isVictim && !dbg,
@@ -579,11 +601,12 @@ internal fun MurdokuBoard(
 }
 
 /** Bounding-Box jedes Gebiets als Anteil des Boards: [x0, y0, x1, y1] in 0..1. */
-private fun regionBoundsOf(regions: List<Int>, n: Int): Map<Int, FloatArray> {
+private fun regionBoundsOf(regions: List<Int>, w: Int, h: Int): Map<Int, FloatArray> {
     val acc = HashMap<Int, IntArray>() // region -> minR, minC, maxR, maxC
     for (i in regions.indices) {
         val r = regions[i]
-        val row = i / n; val col = i % n
+        if (r == VOID_REGION) continue
+        val row = i / w; val col = i % w
         val a = acc.getOrPut(r) { intArrayOf(row, col, row, col) }
         if (row < a[0]) a[0] = row
         if (col < a[1]) a[1] = col
@@ -591,6 +614,6 @@ private fun regionBoundsOf(regions: List<Int>, n: Int): Map<Int, FloatArray> {
         if (col > a[3]) a[3] = col
     }
     return acc.mapValues { (_, a) ->
-        floatArrayOf(a[1] / n.toFloat(), a[0] / n.toFloat(), (a[3] + 1) / n.toFloat(), (a[2] + 1) / n.toFloat())
+        floatArrayOf(a[1] / w.toFloat(), a[0] / h.toFloat(), (a[3] + 1) / w.toFloat(), (a[2] + 1) / h.toFloat())
     }
 }

@@ -22,8 +22,8 @@ internal fun DeductionState.capacityOf(area: Int): Int {
     val cols = HashSet<Int>()
     for (c in 0 until cellCount) {
         if (regions[c] == area) {
-            rows.add(c / size)
-            cols.add(c % size)
+            rows.add(c / width)
+            cols.add(c % width)
         }
     }
     return minOf(rows.size, cols.size)
@@ -162,7 +162,7 @@ internal object MurderRule : DeductionRule {
             if (occ.size != 1 || occ[0] != cap) continue
             val cells = (0 until state.cellCount).filter { state.regions[it] == area }
             for (isRow in listOf(true, false)) {
-                val byLine = cells.groupBy { if (isRow) it / state.size else it % state.size }
+                val byLine = cells.groupBy { if (isRow) it / state.width else it % state.width }
                 if (byLine.size != cap) continue
                 for (lineCells in byLine.values) {
                     if (lineCells.size != 1) continue

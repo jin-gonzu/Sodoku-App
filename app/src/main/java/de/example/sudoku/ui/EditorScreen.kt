@@ -120,6 +120,7 @@ import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuTraits
+import de.example.sudoku.model.VOID_REGION
 import de.example.sudoku.model.personLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -585,6 +586,15 @@ private fun EditorPalette(
                         }
                     )
                 }
+                // Void malen (Referenz: editor.roomEmpty / VOID_ROOM): Zelle ohne Raum.
+                FilterChip(
+                    selected = paintRoom == VOID_REGION,
+                    onClick = { onPaintRoom(VOID_REGION) },
+                    label = { Text(stringResource(R.string.murdoku_editor_room_void), fontSize = 12.sp) },
+                    leadingIcon = {
+                        Box(Modifier.size(14.dp).background(Color(0xFF191722)))
+                    }
+                )
             }
         }
         EditorMode.GROUND -> {

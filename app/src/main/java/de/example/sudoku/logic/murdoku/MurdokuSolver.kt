@@ -3,6 +3,7 @@ package de.example.sudoku.logic.murdoku
 import de.example.sudoku.model.MurdokuBoardFeatures
 import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuClueType
+import de.example.sudoku.model.VOID_REGION
 /**
  * CSP-Backtracking-Solver für Murdoku: platziert size Personen so, dass jede Zeile
  * und jede Spalte genau eine Person enthält, die Vorgaben (givens) respektiert,
@@ -39,7 +40,11 @@ internal class MurdokuSolver(
     /** Merkmale pro Person (Index = Person), leer = keine (Trait-Clues dann ohne Wirkung). */
     val attributes: IntArray = IntArray(0),
     /** Brett-Features (Fenster/Türen/Außen-Gebiete, Referenz: Board/Room.outside). */
-    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+    val features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+    /** Breite des Bretts in Spalten (Default quadratisch = [size]); [size] bleibt Personenzahl. */
+    val width: Int = size,
+    /** Hoehe des Bretts in Zeilen (Default quadratisch = [size]). */
+    val height: Int = size
 ) {
     var nodeLimit: Long = 1_000_000L
     var aborted: Boolean = false
@@ -49,11 +54,11 @@ internal class MurdokuSolver(
     var nodes: Long = 0
         private set
 
-    private val objects: IntArray = if (objects.size == size * size) objects else IntArray(size * size)
-    private val blocked: BooleanArray = BooleanArray(size * size) { i ->
-        this.objects[i] != 0 && i !in walkable
+    private val objects: IntArray = if (objects.size == width * height) objects else IntArray(width * height)
+    private val blocked: BooleanArray = BooleanArray(width * height) { i ->
+        regions[i] == VOID_REGION || (this.objects[i] != 0 && i !in walkable)
     }
-    private val values = IntArray(size * size)
+    private val values = IntArray(width * height)
     private val personCell = IntArray(size + 1) { -1 }
     private val personGivenRow = IntArray(size + 1) { -1 }
     private val personGivenCol = IntArray(size + 1) { -1 }
@@ -72,18 +77,18 @@ internal class MurdokuSolver(
         for (i in givens.indices) {
             val p = givens[i]
             if (p != 0) {
-                personGivenRow[p] = i / size
-                personGivenCol[p] = i % size
+                personGivenRow[p] = i / width
+                personGivenCol[p] = i % width
             }
         }
         baseDomain = List(size + 1) { p -> computeBaseDomain(p) }
-        val n = size * size
+        val n = width * height
         forbid = Array(n) { cell ->
             val mask = CellBitSet.empty(n)
-            val row = cell / size
-            val col = cell % size
-            for (c in 0 until size) mask.add(row * size + c)
-            for (r in 0 until size) mask.add(r * size + col)
+            val row = cell / width
+            val col = cell % width
+            for (c in 0 until width) mask.add(row * width + c)
+            for (r in 0 until height) mask.add(r * width + col)
             mask
         }
         initialDomain = Array(size + 1) { p ->
@@ -119,18 +124,18 @@ internal class MurdokuSolver(
     private fun computeBaseDomain(p: Int): IntArray {
         val myClues = clues.filter { it.suspect == p }
         val cells = mutableListOf<Int>()
-        for (cell in 0 until size * size) {
+        for (cell in 0 until width * height) {
             if (blocked[cell]) continue
             val g = givens[cell]
             if (g != 0 && g != p) continue
-            if (personGivenRow[p] >= 0 && cell / size != personGivenRow[p]) continue
-            if (personGivenCol[p] >= 0 && cell % size != personGivenCol[p]) continue
+            if (personGivenRow[p] >= 0 && cell / width != personGivenRow[p]) continue
+            if (personGivenCol[p] >= 0 && cell % width != personGivenCol[p]) continue
             cells.add(cell)
         }
         var allowed = cells.toIntArray()
         for (clue in myClues) {
             val candidates = MurdokuClueEval.candidateCells(
-                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features
+                clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height
             )
             allowed = allowed.filter { it in candidates }.toIntArray()
         }
@@ -225,7 +230,7 @@ internal class MurdokuSolver(
     fun hasSolutionWith(forced: Map<Int, Int>): Boolean {
         val probe = MurdokuSolver(
             size, regions, victimCell, givens, clues, objects, walkable,
-            victimPerson, attributes, features
+            victimPerson, attributes, features, width, height
         )
         probe.nodeLimit = nodeLimit
         for ((p, cell) in forced) {
@@ -248,13 +253,13 @@ internal class MurdokuSolver(
      * Filtering, nur nach der Platzierung statt in einem Vorlauf.
      */
     private fun anyViolated(): Boolean = clues.any {
-        MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)
+        MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height)
     }
 
     /** Vollständige Belegung: alle Clues halten, und im beweglichen Opfer-Modell steht genau ein Verdächtiger beim Opfer. */
     private fun leafHolds(): Boolean =
         clues.all {
-            MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)
+            MurdokuClueEval.holds(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height)
         } && (victimPerson !in 1..size ||
             MurdokuRules.culprit(values, size, regions, personCell[victimPerson], victimPerson) >= 0)
 
@@ -375,7 +380,7 @@ internal class MurdokuSolver(
             values[candidate] = person
             personCell[person] = candidate
             val broken = cluesToCheck.any {
-                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)
+                MurdokuClueEval.violated(it, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height)
             }
             values[candidate] = 0
             personCell[person] = -1

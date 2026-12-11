@@ -676,6 +676,7 @@
     <string name="murdoku_editor_mode_top">Objekte</string>
     <string name="murdoku_editor_mode_global">Global</string>
     <string name="murdoku_editor_erase">Löschen</string>
+    <string name="murdoku_editor_room_void">Kein Raum (leeres Außen)</string>
     <string name="murdoku_editor_group_walkable">Begehbar</string>
     <string name="murdoku_editor_group_blocking">Blockiert</string>
     <string name="murdoku_editor_walls">Wände (kantenweise)</string>

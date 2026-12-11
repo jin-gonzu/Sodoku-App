@@ -56,10 +56,12 @@ internal object MurdokuHintEngine {
         marks: List<Int> = emptyList(),
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size
     ): DeductionStep? {
-        if (values.size != size * size) return null
-        val state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson, attributes, features)
+        if (values.size != width * height) return null
+        val state = engine.initialState(size, regions, victimCell, givens, clues, objects, walkable, values, marks, victimPerson, attributes, features, width, height)
         var current = state
         var step = engine.nextStep(current, 0)
         // CULPRIT_IDENTIFIED ist kein Brett-Hinweis – überspringen
@@ -87,9 +89,11 @@ internal object MurdokuHintEngine {
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
         features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
         stage: Int
     ): StagedHint? {
-        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks, victimPerson, attributes, features)
+        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks, victimPerson, attributes, features, width, height)
             ?: return null
         return StagedHintBuilder.build(step, stage)
     }
@@ -104,9 +108,11 @@ internal object MurdokuHintEngine {
         objects: IntArray = IntArray(0),
         walkable: Set<Int> = emptySet(),
         marks: List<Int> = emptyList(),
-        victimPerson: Int = 0
+        victimPerson: Int = 0,
+        width: Int = size,
+        height: Int = size
     ): MurdokuHint? {
-        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks, victimPerson)
+        val step = nextDeductionStep(values, size, regions, victimCell, givens, clues, objects, walkable, marks, victimPerson, width = width, height = height)
             ?: return null
         return when (step.kind) {
             DeductionKind.PLACE -> MurdokuHint(

@@ -57,7 +57,7 @@ internal object TraitCluePredicates {
             if (matchers.isEmpty()) return clue.other2 == 1
             val inDir = { p: Int ->
                 val pc = ctx.cellOf(p)
-                pc >= 0 && ObjectCluePredicates.inDirection8(clue.value2, pc, cell, ctx.size)
+                pc >= 0 && ObjectCluePredicates.inDirection8(clue.value2, pc, cell, ctx.width)
             }
             return if (clue.other2 == 1) matchers.all { inDir(it) } else matchers.any { inDir(it) }
         }
@@ -68,7 +68,7 @@ internal object TraitCluePredicates {
             // 'some' nur unerfüllbar – violatedBy verlangt matchers.length > 0).
             if (matchers.isEmpty()) return false
             val placed = matchers.map { it to ctx.cellOf(it) }.filter { it.second >= 0 }
-            val inDir = { pc: Int -> ObjectCluePredicates.inDirection8(clue.value2, pc, cell, ctx.size) }
+            val inDir = { pc: Int -> ObjectCluePredicates.inDirection8(clue.value2, pc, cell, ctx.width) }
             return if (clue.other2 == 1) {
                 // 'jeder': schon EIN platzierter Matcher ausserhalb der Richtung
                 placed.any { !inDir(it.second) }
@@ -282,7 +282,7 @@ internal object TraitCluePredicates {
                 val dir = clue.value3 - 1
                 val anyDir = extras.any { p ->
                     val pc = mateCellOf(p, ctx)
-                    pc >= 0 && ObjectCluePredicates.inDirection8(dir, cell, pc, ctx.size)
+                    pc >= 0 && ObjectCluePredicates.inDirection8(dir, cell, pc, ctx.width)
                 }
                 if (!anyDir) return false
             }
@@ -350,9 +350,9 @@ internal object TraitCluePredicates {
             if (pc !in ctx.objects.indices) return false
             return when (clue.value2) {
                 0 -> ctx.objects[pc] == clue.value3
-                1 -> ClueSemantics.besideObjectOfType(pc, clue.value3, ctx.size, ctx.regions, ctx.objects)
-                2 -> MurdokuGeometry.isCorner(pc, ctx.size, ctx.regions)
-                3 -> MurdokuGeometry.isAtWall(pc, ctx.size, ctx.regions)
+                1 -> ClueSemantics.besideObjectOfType(pc, clue.value3, ctx.width, ctx.height, ctx.regions, ctx.objects)
+                2 -> MurdokuGeometry.isCorner(pc, ctx.width, ctx.height, ctx.regions)
+                3 -> MurdokuGeometry.isAtWall(pc, ctx.width, ctx.height, ctx.regions)
                 // Referenz: RoomExistsClue.positionCells – Fenster/Tuer (Board-Features)
                 4 -> ctx.features.hasWindow(pc)
                 5 -> ctx.features.hasDoor(pc)
@@ -373,7 +373,7 @@ internal object TraitCluePredicates {
                 0 -> ctx.objects.indices.filter { ctx.objects[it] == clue.value3 && occupiable(it) }
                 1 -> ctx.objects.indices.filter {
                     occupiable(it) &&
-                        ClueSemantics.besideObjectOfType(it, clue.value3, ctx.size, ctx.regions, ctx.objects)
+                        ClueSemantics.besideObjectOfType(it, clue.value3, ctx.width, ctx.height, ctx.regions, ctx.objects)
                 }
                 else -> ctx.objects.indices.filter { occupiable(it) && relationOk(clue, ctx, it) }
             }

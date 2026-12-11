@@ -21,7 +21,7 @@ object MurdokuLevelCatalog {
     /** Filterauswahl (persistierbar, Referenz LevelFilter). */
     data class Filter(
         val difficulty: String? = null,   // null = alle
-        val size: Int? = null,            // null = alle (Brettfläche n*n als Schlüssel)
+        val size: Int? = null,            // null = alle (Brettfläche width*height als Schlüssel)
         val status: Status = Status.ALL
     )
 
@@ -53,14 +53,14 @@ object MurdokuLevelCatalog {
     /** Filter anwenden (Referenz filterLevels). */
     fun filterEntries(entries: List<Entry>, filter: Filter): List<Entry> = entries.filter { e ->
         (filter.difficulty == null || e.level.difficulty == filter.difficulty) &&
-            (filter.size == null || e.level.size * e.level.size == filter.size) &&
+            (filter.size == null || e.level.width * e.level.height == filter.size) &&
             (filter.status == Status.ALL ||
                 (filter.status == Status.SOLVED) == e.solved)
     }
 
     /** Vorhandene Größen (Fläche n*n), aufsteigend (Referenz availableSizes). */
     fun availableSizes(entries: List<Entry>): List<Int> =
-        entries.map { it.level.size * it.level.size }.distinct().sorted()
+        entries.map { it.level.width * it.level.height }.distinct().sorted()
 
     /** Vorhandene Schwierigkeitsstufen in fester Reihenfolge, leere ausgeblendet. */
     fun availableDifficulties(entries: List<Entry>): List<String> =
