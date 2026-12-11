@@ -242,7 +242,7 @@ fun MurdokuLevelsPage(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.murdoku_delete_level_title)) },
-            text = { Text(stringResource(R.string.murdoku_delete_level_msg, level.title)) },
+            text = { Text(stringResource(R.string.murdoku_delete_level_msg, localizedLevelTitle(level.title))) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
@@ -285,7 +285,7 @@ private fun MurdokuLevelCard(
             Spacer(Modifier.width(12.dp))
             
             Column(Modifier.weight(1f)) {
-                Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
+                Text(localizedLevelTitle(level.title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
                 Text(
                     "${level.size}×${level.size} · ${stringResource(difficultyLabelRes(level.difficulty))}",
                     fontSize = 13.sp,

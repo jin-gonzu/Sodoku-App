@@ -1,6 +1,8 @@
 package de.example.sudoku.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,6 +69,13 @@ private enum class AppScreen {
 
 /** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
 private enum class GameKind { SUDOKU, MURDOKU }
+
+/** Löst die umschließende Activity auf (auch durch gewrappte Contexte hindurch). */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 @Composable
 fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: UpdateManager) {
@@ -412,6 +421,12 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         onHelpModeChange = { mode ->
                             vm.setHelpMode(mode)
                             murdokuVm.setHelpMode(mode)
+                        },
+                        language = settings.language,
+                        onLanguageChange = { lang ->
+                            vm.setLanguage(lang)
+                            // Locale wirkt über attachBaseContext – Activity neu aufbauen
+                            context.findActivity()?.recreate()
                         },
                         onOpenStats = { currentScreen = AppScreen.STATS },
                         updateManager = updateManager

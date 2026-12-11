@@ -185,11 +185,18 @@ fun MurdokuContent(
     val context = LocalContext.current
     val personNames = stringArrayResource(R.array.murdoku_names)
     val areaNames = stringArrayResource(R.array.murdoku_area_names)
-    val regionLabels = remember(s.regionNames, s.roomNames, areaNames) {
+    // Theme-Raumnamen: deutscher Freitext-Key → lokalisierte Anzeige (WP37 D3)
+    val themeRoomKeys = stringArrayResource(R.array.murdoku_theme_room_keys)
+    val themeRoomLabels = stringArrayResource(R.array.murdoku_theme_room_labels)
+    val regionLabels = remember(s.regionNames, s.roomNames, areaNames, themeRoomKeys, themeRoomLabels) {
         val maxRegion = s.regions.maxOrNull()?.plus(1) ?: 0
         when {
-            // JSON-Level bringen eigene Raum-Namen mit (Index = Raum-ID)
-            s.roomNames.isNotEmpty() -> List(maxRegion) { s.roomNames.getOrElse(it) { "" } }
+            // JSON-Level bringen eigene Raum-Namen mit (Index = Raum-ID).
+            // Theme-Freitext ist der sprachneutrale Key → lokalisiert auflösen (WP37 D3).
+            s.roomNames.isNotEmpty() -> localizeThemeRoomNames(
+                List(maxRegion) { s.roomNames.getOrElse(it) { "" } },
+                themeRoomKeys, themeRoomLabels
+            )
             s.regionNames.isEmpty() -> emptyList()
             else -> List(maxRegion) { idx ->
                 areaNames.getOrElse(s.regionNames.getOrElse(idx) { -1 }) { "?" }
@@ -276,7 +283,7 @@ fun MurdokuContent(
                 )
             }
             Text(
-                if (s.levelTitle.isNotEmpty()) s.levelTitle
+                if (s.levelTitle.isNotEmpty()) localizedLevelTitle(s.levelTitle)
                 else stringResource(R.string.label_mode_murdoku_diff, stringResource(s.difficulty.labelRes), s.size),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,

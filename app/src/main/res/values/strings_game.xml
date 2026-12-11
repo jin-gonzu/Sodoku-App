@@ -799,4 +799,33 @@
     <string name="murdoku_editor_dirtarget_person">Person</string>
     <string name="murdoku_editor_dirtarget_object">Objekt</string>
     <string name="murdoku_editor_dirtarget_attr">Merkmalsträger</string>
+
+    <!-- Sprachumschalter (WP37, D3) -->
+    <string name="settings_language">Sprache</string>
+    <string name="lang_system">System</string>
+    <string name="lang_german">Deutsch</string>
+    <string name="lang_english">English</string>
+
+    <!-- Theme-Anzeigenamen (Generator-Dialog/Editor, WP37 D3) -->
+    <string name="murdoku_theme_title_wohnung">Wohnung</string>
+    <string name="murdoku_theme_title_tatort">Tatort</string>
+    <string name="murdoku_theme_title_autowerkstatt">Autowerkstatt</string>
+    <string name="murdoku_theme_title_spielabend">Spielabend</string>
+    <string name="murdoku_theme_title_büro">Büro</string>
+    <string name="murdoku_theme_title_villa">Villa</string>
+    <string name="murdoku_theme_title_hotel">Hotel</string>
+    <string name="murdoku_theme_title_schule">Schule</string>
+    <string name="murdoku_theme_title_krankenhaus">Krankenhaus</string>
+    <string name="murdoku_theme_title_museum">Museum</string>
+    <string name="murdoku_theme_title_restaurant">Restaurant</string>
+    <string name="murdoku_theme_title_bauernhof">Bauernhof</string>
+    <string name="murdoku_theme_title_supermarkt">Supermarkt</string>
+    <string name="murdoku_theme_title_polizei">Polizeirevier</string>
+    <string name="murdoku_theme_title_camping">Campingplatz</string>
+    <string name="murdoku_theme_title_burg">Burg</string>
+    <string name="murdoku_theme_title_schwimmbad">Schwimmbad</string>
+    <!-- Editor: automatisch vergebener Raumname (Fallback „Raum N“) -->
+    <string name="murdoku_editor_room_fallback">Raum %1$d</string>
+    <!-- Titel generierter Level (Generator-Key „Generiert N“) -->
+    <string name="murdoku_generated_title">Generiert %1$d</string>
 </resources>

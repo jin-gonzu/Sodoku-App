@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Person names for Murdoku suspects and victim (index is stored in the save game) -->
+    <string-array name="murdoku_names">
+        <item>Anna</item>
+        <item>Ben</item>
+        <item>Carla</item>
+        <item>David</item>
+        <item>Emma</item>
+        <item>Felix</item>
+        <item>Greta</item>
+        <item>Hannah</item>
+        <item>Ida</item>
+        <item>Jonas</item>
+        <item>Klara</item>
+        <item>Leon</item>
+        <item>Lina</item>
+        <item>Moritz</item>
+        <item>Nele</item>
+        <item>Otto</item>
+        <item>Paula</item>
+        <item>Quirin</item>
+        <item>Rosa</item>
+        <item>Sam</item>
+        <item>Tara</item>
+        <item>Ulli</item>
+        <item>Vincent</item>
+        <item>Wiebke</item>
+        <!-- Names of the fixed level "24-Hour Delivery" (murdoku.com) – from index 24 so the generator (NAME_COUNT = 24) never picks them -->
+        <item>Alexander</item>
+        <item>Bella</item>
+        <item>Carol</item>
+        <item>Dalia</item>
+        <item>Evangeline</item>
+        <item>Viraj</item>
+    </string-array>
+
+    <!-- Area names for Murdoku rooms (index per region is stored in the save game) -->
+    <string-array name="murdoku_area_names">
+        <item>Kitchen</item>
+        <item>Bedroom</item>
+        <item>Living Room</item>
+        <item>Study</item>
+        <item>Dining Room</item>
+        <item>Bathroom</item>
+        <item>Hallway</item>
+        <item>Balcony</item>
+        <item>Terrace</item>
+        <item>Garden</item>
+        <item>Basement</item>
+        <item>Garage</item>
+        <item>Attic</item>
+        <item>Library</item>
+        <item>Music Room</item>
+        <item>Storage Room</item>
+        <!-- Areas of the fixed level "24-Hour Delivery" (murdoku.com, original names) -->
+        <item>Porch</item>
+        <item>Front Yard</item>
+        <item>Kitchen</item>
+        <item>Dining Room</item>
+        <item>Bedroom</item>
+        <item></item>
+    </string-array>
+</resources>

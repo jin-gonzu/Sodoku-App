@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import de.example.sudoku.model.AppLanguage
 import de.example.sudoku.model.AppTheme
 import de.example.sudoku.model.HelpMode
 import de.example.sudoku.model.Settings
@@ -47,11 +48,14 @@ class GameRepository(private val store: DataStore<Preferences>) {
         val theme = themeStr?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.LIGHT
         val helpMode = prefs[KEY_MURDOKU_HELP_MODE]?.let { runCatching { HelpMode.valueOf(it) }.getOrNull() }
             ?: HelpMode.FULL
+        val language = prefs[KEY_LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+            ?: AppLanguage.SYSTEM
         val settings = Settings(
             showErrors = prefs[KEY_SHOW_ERRORS] ?: false,
             theme = theme,
             autoCandidates = prefs[KEY_AUTO_CANDIDATES] ?: false,
-            helpMode = helpMode
+            helpMode = helpMode,
+            language = language
         )
         return Persisted(game, stats, settings, prefs[KEY_LAST_KIND] ?: "SUDOKU")
     }
@@ -244,6 +248,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
             it[KEY_THEME] = settings.theme.name
             it[KEY_AUTO_CANDIDATES] = settings.autoCandidates
             it[KEY_MURDOKU_HELP_MODE] = settings.helpMode.name
+            it[KEY_LANGUAGE] = settings.language.name
         }
     }
 
@@ -255,6 +260,8 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_THEME = stringPreferencesKey("app_theme")
         private val KEY_AUTO_CANDIDATES = booleanPreferencesKey("auto_candidates")
         private val KEY_MURDOKU_HELP_MODE = stringPreferencesKey("murdoku_help_mode")
+        // App-Sprache (WP37, D3): "app_language" = AppLanguage.name
+        private val KEY_LANGUAGE = stringPreferencesKey("app_language")
         private val KEY_MURDOKU_GAME = stringPreferencesKey("murdoku_game_v1")
         private val KEY_LAST_MURDOKU_LEVEL = stringPreferencesKey("murdoku_last_level")
         private val KEY_MURDOKU_SOLVED = stringPreferencesKey("murdoku_solved_v1")

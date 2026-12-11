@@ -1,5 +1,6 @@
 package de.example.sudoku
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import de.example.sudoku.BuildConfig
+import de.example.sudoku.data.GameRepository
+import de.example.sudoku.model.AppLanguage
 import de.example.sudoku.ui.SudokuApp
 import de.example.sudoku.ui.SudokuTheme
 import de.example.sudoku.ui.UpdateDialogs
@@ -26,6 +29,19 @@ class MainActivity : ComponentActivity() {
     private val viewModel: SudokuViewModel by viewModels { SudokuViewModel.factory(applicationContext) }
     private val murdokuViewModel: MurdokuViewModel by viewModels { MurdokuViewModel.factory(applicationContext) }
     private val updateManager by lazy { UpdateManager(applicationContext, lifecycleScope) }
+
+    /**
+     * App-Sprache (WP37, D3): eingestellte Sprache als Context-Locale anwenden,
+     * bevor irgendwelche Ressourcen aufgelöst werden. Der einmalige blockierende
+     * DataStore-Read beim Activity-Start ist bewusst klein gehalten
+     * (nur die Spracheinstellung); Umschalten im Betrieb passiert über recreate().
+     */
+    override fun attachBaseContext(base: Context) {
+        val language = runCatching {
+            runBlocking { GameRepository.from(base).load().settings.language }
+        }.getOrNull() ?: AppLanguage.SYSTEM
+        super.attachBaseContext(applyAppLocale(base, language))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

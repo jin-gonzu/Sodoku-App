@@ -368,7 +368,7 @@ fun EditorScreen(
             EditorDropdown(
                 label = stringResource(R.string.murdoku_editor_theme),
                 value = themeId,
-                options = MurdokuThemes.ALL.map { it.id to it.displayName },
+                options = MurdokuThemes.ALL.map { it.id to themeTitle(it.id, it.displayName) },
                 onSelect = { id ->
                     themeId = id
                     val theme = MurdokuThemes.byId(id)
@@ -579,7 +579,7 @@ private fun EditorPalette(
                     FilterChip(
                         selected = paintRoom == i,
                         onClick = { onPaintRoom(i) },
-                        label = { Text(state.roomNames.getOrElse(i) { "Raum ${i + 1}" }, fontSize = 12.sp) },
+                        label = { Text(localizedRoomName(state.roomNames.getOrElse(i) { "Raum ${i + 1}" }), fontSize = 12.sp) },
                         leadingIcon = {
                             Box(Modifier.size(14.dp).background(Color(ROOM_COLORS[i % ROOM_COLORS.size])))
                         }
@@ -820,7 +820,7 @@ private fun ClueBuilderEditor(sus: EditorSuspect, state: EditorState, onChange: 
                 size = state.size,
                 victimPerson = victimPerson,
                 objects = objects,
-                regionLabels = state.roomNames,
+                regionLabels = localizedEditorRoomNames(state.roomNames),
                 suspect = sus.person,
                 onChange = { updGroup(group.copy(conditions = group.conditions.mapIndexed { j, c -> if (j == i) it else c })) },
                 onRemove = { updGroup(group.copy(conditions = group.conditions.filterIndexed { j, _ -> j != i })) }
@@ -889,7 +889,7 @@ private fun ConditionCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConditionFields(cond: Condition, ctx: CondContext, size: Int, victimPerson: Int, roomNames: List<String>, onChange: (Condition) -> Unit) {
-    val roomOptions = ctx.rooms.map { it to roomNames.getOrElse(it) { "Raum ${it + 1}" } }
+    val roomOptions = ctx.rooms.map { it to localizedRoomName(roomNames.getOrElse(it) { "Raum ${it + 1}" }) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         when (cond.kind) {
             CondKind.ROOM -> {

@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- English display names for theme rooms – same order as murdoku_theme_room_keys -->
+    <string-array name="murdoku_theme_room_labels">
+        <item>Storage room</item>
+        <item>Dressing room</item>
+        <item>Pharmacy</item>
+        <item>Study</item>
+        <item>Archive</item>
+        <item>Evidence room</item>
+        <item>Assembly hall</item>
+        <item>Bathroom</item>
+        <item>Bathroom</item>
+        <item>Balcony</item>
+        <item>Bar</item>
+        <item>Farmhouse</item>
+        <item>Meeting room</item>
+        <item>Meeting room</item>
+        <item>Library</item>
+        <item>Moat</item>
+        <item>Castle kitchen</item>
+        <item>Bakery</item>
+        <item>Office</item>
+        <item>Cafeteria</item>
+        <item>Café</item>
+        <item>Executive office</item>
+        <item>Chemistry lab</item>
+        <item>Attic</item>
+        <item>Steam bath</item>
+        <item>Principal\'s office</item>
+        <item>Drugstore</item>
+        <item>Print room</item>
+        <item>Shower</item>
+        <item>Showers</item>
+        <item>Entrance</item>
+        <item>Entrance hall</item>
+        <item>Operations center</item>
+        <item>Reception</item>
+        <item>Dining room</item>
+        <item>Field</item>
+        <item>Fitness room</item>
+        <item>Hallway</item>
+        <item>Foyer</item>
+        <item>Garage</item>
+        <item>Cloakroom</item>
+        <item>Garden</item>
+        <item>Vegetables</item>
+        <item>Beverages</item>
+        <item>Greenhouse</item>
+        <item>Open-plan office</item>
+        <item>Guest bathroom</item>
+        <item>Guest room</item>
+        <item>Main exhibition</item>
+        <item>Main pool</item>
+        <item>Utility room</item>
+        <item>Yard</item>
+        <item>Chicken coop</item>
+        <item>Hut</item>
+        <item>Courtyard</item>
+        <item>Intensive care unit</item>
+        <item>Chamber</item>
+        <item>Chapel</item>
+        <item>Checkout</item>
+        <item>Basement</item>
+        <item>Kids\' pool</item>
+        <item>Children\'s room</item>
+        <item>Children\'s room 1</item>
+        <item>Children\'s room 2</item>
+        <item>Kiosk</item>
+        <item>Classroom</item>
+        <item>Conference room</item>
+        <item>Copy room</item>
+        <item>Forensics</item>
+        <item>Cowshed</item>
+        <item>Art room</item>
+        <item>Cheese</item>
+        <item>Kitchen</item>
+        <item>Cold storage</item>
+        <item>Refrigerated aisle</item>
+        <item>Laboratory</item>
+        <item>Paint shop</item>
+        <item>Warehouse</item>
+        <item>Campfire</item>
+        <item>Teachers\' lounge</item>
+        <item>Clearing</item>
+        <item>Sunbathing lawn</item>
+        <item>Lounge</item>
+        <item>Massage room</item>
+        <item>Butcher shop</item>
+        <item>Dairy</item>
+        <item>Assembly</item>
+        <item>Music room</item>
+        <item>Operating room</item>
+        <item>Fruit</item>
+        <item>Parking lot</item>
+        <item>Patient room</item>
+        <item>Schoolyard</item>
+        <item>Break room</item>
+        <item>Staff room</item>
+        <item>Stable</item>
+        <item>Physics room</item>
+        <item>Picnic area</item>
+        <item>Pool</item>
+        <item>Test stand</item>
+        <item>Tire storage</item>
+        <item>Restaurant</item>
+        <item>Knights\' hall</item>
+        <item>Quiet room</item>
+        <item>Slide tower</item>
+        <item>X-ray</item>
+        <item>Sauna</item>
+        <item>Barn</item>
+        <item>Dormitory</item>
+        <item>Bedroom</item>
+        <item>Shed</item>
+        <item>Pigsty</item>
+        <item>Lake</item>
+        <item>Secretary\'s office</item>
+        <item>Server room</item>
+        <item>Security</item>
+        <item>Snacks</item>
+        <item>Special exhibition</item>
+        <item>Pantry</item>
+        <item>Dining hall</item>
+        <item>Playground</item>
+        <item>Toys</item>
+        <item>Playroom</item>
+        <item>Dishwashing kitchen</item>
+        <item>Pier</item>
+        <item>Gas station</item>
+        <item>Pond</item>
+        <item>Parts storage</item>
+        <item>Terrace</item>
+        <item>Throne room</item>
+        <item>Frozen foods</item>
+        <item>Gatehouse</item>
+        <item>Vault</item>
+        <item>Tower room</item>
+        <item>Gym</item>
+        <item>Examination room</item>
+        <item>Veranda</item>
+        <item>Interrogation room</item>
+        <item>Dungeon</item>
+        <item>Administration</item>
+        <item>Preparation room</item>
+        <item>Lecture hall</item>
+        <item>Restroom</item>
+        <item>Armory</item>
+        <item>Forest</item>
+        <item>Waiting area</item>
+        <item>Waiting room</item>
+        <item>Car wash</item>
+        <item>Laundry room</item>
+        <item>Pasture</item>
+        <item>Wine cellar</item>
+        <item>Spa</item>
+        <item>Workshop</item>
+        <item>Conservatory</item>
+        <item>Living room</item>
+        <item>Cell 1</item>
+        <item>Cell 2</item>
+        <item>Campsite 1</item>
+        <item>Campsite 2</item>
+        <item>Battlements</item>
+    </string-array>
+</resources>
