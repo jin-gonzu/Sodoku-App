@@ -30,6 +30,9 @@ Native Android Sudoku app built with Kotlin, Jetpack Compose and Preferences Dat
 - Local game persistence via Preferences DataStore and kotlinx-serialization
 - Statistics tracking: completed games, started games, best time, and current game errors
 
+## Accessibility
+- **TalkBack is not supported.** The app is not designed for use with TalkBack.
+
 ## Project structure
 - Package namespace: `de.example.sudoku`
 - Game logic in `logic/SudokuGenerator.kt` (includes Killer Sudoku cage generation with configurable `KILLER_ATTEMPTS`, `KILLER_GOOD_ENOUGH`, `NODE_LIMIT` and `randomCageSize()`)
