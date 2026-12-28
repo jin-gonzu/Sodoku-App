@@ -77,4 +77,57 @@ class MurdokuLevelCatalogTest {
         assertEquals(listOf(16, 25, 36), MurdokuLevelCatalog.availableSizes(entries))
         assertEquals(listOf("easy", "medium", "hard"), MurdokuLevelCatalog.availableDifficulties(entries))
     }
+
+    // --- Geheim-Autor-Toggle (E4, Referenz authorVisibleLevels) ---
+
+    private fun levelWithAuthor(title: String, author: String) = BundledMurdokuLevel(
+        title = title, size = 4, regions = listOf(0), regionNames = emptyList(),
+        objects = emptyList(), names = emptyList(), clueTexts = emptyList(),
+        difficulty = "easy", author = author
+    )
+
+    @Test
+    fun `Geheim-Autor-Versteckt standardmäßig, sichtbar mit Toggle`() {
+        val all = listOf(
+            levelWithAuthor("Verstecktes", MurdokuLevelCatalog.HIDDEN_AUTHOR),
+            levelWithAuthor("Normales", "Andere Person"),
+            levelWithAuthor("Ohne Autor", "")
+        )
+        // aus (Standard): nur Level ohne den versteckten Autor
+        assertEquals(
+            listOf("Normales", "Ohne Autor"),
+            MurdokuLevelCatalog.authorVisibleLevels(all, showHidden = false).map { it.title }
+        )
+        // an: alle Level
+        assertEquals(
+            listOf("Verstecktes", "Normales", "Ohne Autor"),
+            MurdokuLevelCatalog.authorVisibleLevels(all, showHidden = true).map { it.title }
+        )
+    }
+
+    // --- n/p-Tastaturnavigation (E4, Referenz nextLevel/prevLevel mit Umschlag) ---
+
+    @Test
+    fun `nextEntry und prevEntry mit Umschlag am Listenende`() {
+        val entries = MurdokuLevelCatalog.buildEntries(levels, emptySet(), emptyMap())
+        // Liste: Leichtes, Eigenes, Mittleres, Hardes
+        val first = entries.first()
+        val last = entries.last()
+        // vorwärts: normaler Nachfolger
+        assertEquals("Eigenes", MurdokuLevelCatalog.nextEntry(entries[0], entries)?.level?.title)
+        // am Ende: Umschlag zum Listenanfang
+        assertEquals("Leichtes", MurdokuLevelCatalog.nextEntry(last, entries)?.level?.title)
+        // rückwärts: normaler Vorgänger
+        assertEquals("Mittleres", MurdokuLevelCatalog.prevEntry(last, entries)?.level?.title)
+        // am Anfang: Umschlag ans Listenende
+        assertEquals("Hardes", MurdokuLevelCatalog.prevEntry(first, entries)?.level?.title)
+    }
+
+    @Test
+    fun `nextEntry und prevEntry ohne weitere Level sind null`() {
+        val entries = MurdokuLevelCatalog.buildEntries(levels, emptySet(), emptyMap())
+        val only = listOf(entries[0])
+        assertEquals(null, MurdokuLevelCatalog.nextEntry(only[0], only))
+        assertEquals(null, MurdokuLevelCatalog.prevEntry(only[0], only))
+    }
 }

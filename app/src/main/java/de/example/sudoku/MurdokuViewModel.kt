@@ -12,6 +12,11 @@ import de.example.sudoku.data.SavedMurdokuGame
 import de.example.sudoku.data.SavedMurdokuUndo
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuRules
+import de.example.sudoku.logic.murdoku.MurdokuSolver
+import de.example.sudoku.logic.murdoku.SavedTutorialProgress
+import de.example.sudoku.logic.murdoku.TutorialFlow
+import de.example.sudoku.logic.murdoku.TutorialLevels
+import de.example.sudoku.logic.murdoku.TutorialStepKind
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
 import de.example.sudoku.logic.murdoku.MurdokuHintActions
 import de.example.sudoku.logic.murdoku.StagedHintBuilder
@@ -25,7 +30,9 @@ import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuState
 import de.example.sudoku.model.StatEntry
 import de.example.sudoku.model.Stats
+import de.example.sudoku.model.personLabel
 import de.example.sudoku.model.statKey
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
@@ -80,6 +87,17 @@ class MurdokuViewModel(
     /** Beste Tippzahl pro Level-ID (Referenz: best hints, Solo-Medaille bei 0). */
     val bestHints: StateFlow<Map<String, Int>> = _bestHints.asStateFlow()
 
+    private val _showHiddenAuthor = MutableStateFlow(false)
+    /** Geheim-Autor-Toggle (Referenz showHiddenAuthor): Level des versteckten Autors sichtbar. */
+    val showHiddenAuthor: StateFlow<Boolean> = _showHiddenAuthor.asStateFlow()
+
+    /** Schaltet den Geheim-Autor um und persistiert die Auswahl. */
+    fun toggleShowHiddenAuthor() {
+        val next = !_showHiddenAuthor.value
+        _showHiddenAuthor.value = next
+        viewModelScope.launch { runCatching { repository.saveMurdokuShowHiddenAuthor(next) } }
+    }
+
     /** Ergebnis des "Hinweise prüfen"-Dialogs; null = Dialog geschlossen. */
     private val _clueCheck = MutableStateFlow<MurdokuMessage?>(null)
     val clueCheck: StateFlow<MurdokuMessage?> = _clueCheck.asStateFlow()
@@ -87,6 +105,17 @@ class MurdokuViewModel(
     /** Personen mit verletztem Hinweis laut letzter "Hinweise prüfen"-Prüfung (Ring auf dem Board). Leer, bis geprüft wurde. */
     private val _clueCheckPersons = MutableStateFlow<Set<Int>>(emptySet())
     val clueCheckPersons: StateFlow<Set<Int>> = _clueCheckPersons.asStateFlow()
+
+    /**
+     * Tutorial-Flow (WP35, Referenz useTutorialFlow.ts): null = normales Spiel.
+     * Zweiphasig (1 = Demo 4×4, 2 = „Tutorial Wohnung“ 6×6) mit Coach-Karte,
+     * Schritt-Zähler, Skip und gezielten Fehlermeldungen; eigener Save-Slot
+     * („tutorial:…“ als levelId + murdoku_tutorial_progress für den Schritt).
+     */
+    private val _tutorial = MutableStateFlow<TutorialFlow?>(null)
+    val tutorial: StateFlow<TutorialFlow?> = _tutorial.asStateFlow()
+    /** Vorab berechneter Lösungsschlüssel – nur fürs Tutorial zum Steuern (Referenz firstSolution). */
+    private var tutorialSolution: IntArray? = null
 
     /** Referenz: Undo ist UNBEGrenzt und wird mit dem Spielstand persistiert. */
     private val undoStack = ArrayDeque<SavedMurdokuUndo>()
@@ -109,9 +138,11 @@ class MurdokuViewModel(
 
             _solvedLevels.value = repository.loadMurdokuSolved()
             _bestHints.value = repository.loadMurdokuBestHints()
+            _showHiddenAuthor.value = repository.loadMurdokuShowHiddenAuthor()
             // Pro-Level-Spielstand (WP33): zuletzt gespieltes Level wieder aufnehmen,
             // sonst alter globaler Slot (Migration), sonst neuer Fall.
-            val lastId = repository.loadLastMurdokuLevel()
+            // Tutorial-Level („tutorial:…“) nie als Hauptspielstand wieder aufnehmen.
+            val lastId = repository.loadLastMurdokuLevel()?.takeUnless { it.startsWith(TUTORIAL_ID_PREFIX) }
             val saved = repository.loadMurdokuGame(lastId ?: "")
                 ?: repository.loadMurdokuGame("") // alter globaler Slot
             val restored = saved?.let { runCatching { it.toState() }.getOrNull() }
@@ -155,6 +186,7 @@ class MurdokuViewModel(
     /** Lädt ein fest mitgeliefertes Level (z. B. 1:1 von murdoku.com) als neuen Fall. */
     fun loadLevel(level: BundledMurdokuLevel) {
         generationJob?.cancel()
+        endTutorial()
         // Vorherigen Stand unter seiner Level-ID sichern (Referenz: pro Level persistiert)
         save()
         val previous = _state.value
@@ -195,6 +227,7 @@ class MurdokuViewModel(
         themeId: String? = null
     ) {
         generationJob?.cancel()
+        endTutorial()
         _clueCheckPersons.value = emptySet()
         val previous = _state.value
         // Ein angefangener, aber abgebrochener Fall beendet die Serie.
@@ -242,7 +275,8 @@ class MurdokuViewModel(
     /** Wird von der UI jede Sekunde aufgerufen, solange die App sichtbar und das Spiel aktiv ist. */
     fun tick() {
         val s = _state.value
-        if (!loaded || s.isLoading || s.finished) return
+        // Tutorial: Uhr bleibt wie in der Referenz auf 0 (tutorial ? 0 : elapsed).
+        if (!loaded || s.isLoading || s.finished || _tutorial.value != null) return
         _elapsed.value += 1
     }
 
@@ -440,7 +474,7 @@ class MurdokuViewModel(
         save()
     }
 
-    private fun placeAt(i: Int, person: Int) {
+    private fun placeAt(i: Int, person: Int, autoVictim: Boolean = true) {
         val s = _state.value
         if (!s.canEdit(i) || s.values[i] == person) return
         _clueCheckPersons.value = emptySet()
@@ -458,13 +492,14 @@ class MurdokuViewModel(
         // loescht dort ALLE Notizen; zusaetzlich entfallen die Notizen der Person.
         val newNotes = MurdokuRules.notesClearedAround(
             MurdokuRules.removeNotesForPerson(s.notes, person, s.cellCount),
-            i, s.size, s.cellCount
+            i, s.width, s.cellCount
         )
         // Referenz autoPlaceVictim: genau eine freie begehbare Zelle übrig ->
         // Opfer automatisch dort platzieren (mit derselben Undo-Stufe).
         var finalValues = newValues
         var finalVictimCell = if (person == s.victimPerson) i else s.victimCell
-        if (person != s.victimPerson) {
+        // Tutorial (Referenz autoVictim = !tutorial): das Opfer wird vom Spieler selbst gesetzt.
+        if (autoVictim && person != s.victimPerson) {
             val auto = MurdokuRules.autoVictimCell(newValues, s.marks, s.size, s.walkable.toSet(), s.victimPerson)
             if (auto >= 0) {
                 finalValues = newValues.toMutableList().also { it[auto] = s.victimPerson }
@@ -602,7 +637,10 @@ class MurdokuViewModel(
             walkable = s.walkable.toSet(),
             victimPerson = s.victimPerson,
             attributes = s.traitsArray,
-            features = s.boardFeatures
+            features = s.boardFeatures,
+            width = s.width,
+            height = s.height,
+            ground = s.ground.toIntArray()
         )
         if (action == null) {
             _state.update { it.copy(activeHint = null, stagedHint = null, message = MurdokuMessage.NoHint) }
@@ -613,7 +651,7 @@ class MurdokuViewModel(
             it.copy(
                 activeHint = action,
                 stagedHint = StagedHintBuilder.build(action.step, stage),
-                hints = it.hints + 1,
+                hints = MurdokuHintActions.nextHintCount(it.hints, action),
                 message = MurdokuMessage.Select
             )
         }
@@ -625,9 +663,262 @@ class MurdokuViewModel(
      * wird abgeleitet auf null gesetzt – nach X-/Notiz-Aktionen des Spielers.
      */
     private fun MurdokuState.withHintSettled(): MurdokuState {
-        val a = activeHint ?: return this
-        return if (MurdokuHintActions.isDone(a, values.toIntArray(), marks, notes, size))
-            copy(activeHint = null) else this
+        val settled = MurdokuHintActions.settled(
+            activeHint, values.toIntArray(), marks, notes, size
+        )
+        return if (settled == null && activeHint != null) copy(activeHint = null) else this
+    }
+
+    // ---------------------------------------------------------------- Tutorial (WP35)
+
+    /** Tutorial-Env: liest den aktuellen Brettzustand für den Flow (Snapshot pro Zugriff). */
+    private val tutorialEnv = object : TutorialFlow.Env {
+        override val size: Int get() = _state.value.size
+        override val clues get() = _state.value.clues
+        override val values get() = _state.value.values
+        override val marks get() = _state.value.marks
+        override val notes get() = _state.value.notes
+        override val walkable get() = _state.value.walkableSet
+        override val victimPerson get() = _state.value.victimPerson
+        override val regions get() = _state.value.regions
+        override val objects get() = _state.value.objects
+        override val ground get() = _state.value.ground
+        override val features get() = _state.value.boardFeatures
+        override val finished get() = _state.value.finished
+        override fun solutionCellOf(person: Int): Int = tutorialSolution?.indexOf(person) ?: -1
+        override fun nameOf(person: Int): String {
+            val s = _state.value
+            return s.personNames.getOrNull(person - 1)?.takeIf { it.isNotBlank() }
+                ?: personLabel(person, s.victimPerson)
+        }
+    }
+
+    /**
+     * Startet die Tutorial-Phase (1 = Demo 4×4, 2 = „Tutorial Wohnung“ 6×6).
+     * Eigenes Level mit eigener levelId („tutorial:…“) → eigener Save-Slot; der
+     * Fortschritt (Phase/Schritt/aktiv) liegt im Slot „murdoku_tutorial_progress“.
+     */
+    fun startTutorial(phase: Int) {
+        generationJob?.cancel()
+        save() // laufenden normalen Stand sichern
+        endTutorial()
+        val level = TutorialLevels.level(phase)
+        undoStack.clear()
+        _elapsed.value = 0
+        _clueCheckPersons.value = emptySet()
+        val fresh = level.toState()
+        // Lösungsschlüssel nur fürs Tutorial (Referenz: SearchSolver.firstSolution nur zum Steuern).
+        tutorialSolution = runCatching {
+            MurdokuSolver(
+                size = fresh.size,
+                regions = fresh.regions.toIntArray(),
+                victimCell = -1,
+                givens = fresh.givens.toIntArray(),
+                clues = fresh.clues,
+                objects = fresh.objects.toIntArray(),
+                walkable = fresh.walkable.toSet(),
+                victimPerson = fresh.victimPerson,
+                features = fresh.boardFeatures,
+                ground = fresh.ground.toIntArray()
+            ).firstSolution()
+        }.getOrNull()
+        val flow = TutorialFlow(phase, TutorialFlow.steps(phase), env = tutorialEnv)
+        flow.onSelectPerson = { p -> selectPerson(p) }
+        flow.doPlaceMark = { cell, p -> tutToggleNote(cell, p) }
+        flow.doCommit = { cell, p -> tutCommit(cell, p) }
+        flow.doSetCross = { cell, v -> tutSetCross(cell, v) }
+        flow.doSetMark = { cell, p, on -> tutSetMark(cell, p, on) }
+        viewModelScope.launch {
+            // Tutorial-Fortschritt wieder aufnehmen (eigener Save-Slot)
+            val saved = runCatching {
+                repository.loadTutorialProgress()
+                    ?.let { tutorialJson.decodeFromString(SavedTutorialProgress.serializer(), it) }
+            }.getOrNull()
+            if (saved != null && saved.phase == phase && saved.active) {
+                flow.restore(saved.step, saved.active)
+            }
+            _tutorial.value = flow
+            _state.value = fresh
+            save()
+            persistTutorialProgress()
+        }
+    }
+
+    /** Beendet den Tutorial-Modus (normales Spielen im selben Level oder ailleurs). */
+    fun endTutorial() {
+        _tutorial.value = null
+        tutorialSolution = null
+    }
+
+    /** Persistiert Phase/Schritt/aktiv des Flows (nur while aktiv; Skip räumt den Slot ab). */
+    private fun persistTutorialProgress() {
+        val f = _tutorial.value ?: return
+        viewModelScope.launch {
+            runCatching {
+                if (f.active) {
+                    repository.saveTutorialProgress(
+                        tutorialJson.encodeToString(SavedTutorialProgress.serializer(), SavedTutorialProgress(f.phase, f.index, f.active))
+                    )
+                } else {
+                    repository.clearTutorialProgress()
+                }
+            }
+        }
+    }
+
+    /** Nach jeder Tutorial-Mutation: Flow-Advance prüfen + Fortschritt/Spielstand sichern. */
+    private fun afterTutorialChange() {
+        _tutorial.value?.onStateChanged()
+        persistTutorialProgress()
+        save()
+    }
+
+    /** Notiz der [person] auf [cell] toggeln (Tutorial-Tap, Referenz placeMark). */
+    private fun tutToggleNote(cell: Int, person: Int) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = cell.coerceIn(0, s.cellCount - 1)
+        if (!s.canNote(i) || person !in 1..s.size) return
+        pushUndo(s)
+        _state.value = s.copy(
+            notes = MurdokuRules.toggleMark(s.notes, i, person, s.cellCount),
+            selectedCell = i,
+            selectedPerson = person,
+            undoDepth = undoStack.size
+        ).withHintSettled()
+        afterTutorialChange()
+    }
+
+    /** Figur setzen (Tutorial-LongPress, Referenz commit) – ohne Auto-Opfer im Tutorial. */
+    private fun tutCommit(cell: Int, person: Int) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = cell.coerceIn(0, s.cellCount - 1)
+        _state.update { it.copy(selectedPerson = person) }
+        placeAt(i, person, autoVictim = false)
+        afterTutorialChange()
+    }
+
+    /** ✕ setzen/löschen (Tutorial, Referenz setCross) – ohne Auto-Opfer im Tutorial. */
+    private fun tutSetCross(cell: Int, value: Boolean) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = cell.coerceIn(0, s.cellCount - 1)
+        if (!s.canMark(i)) return
+        if (MurdokuRules.isCrossedCell(s.marks, i, s.size) == value) return
+        pushUndo(s)
+        val marks = MurdokuRules.toggleCross(s.marks, i, s.size, s.cellCount)
+        // Kreuz gesetzt: ALLE Notizen des Felds entfernen (Referenz: marks.delete)
+        val notes = if (value) s.notes.toMutableList().also { it[i] = 0 } else s.notes
+        _state.value = s.copy(
+            marks = marks,
+            notes = notes,
+            selectedCell = i,
+            undoDepth = undoStack.size
+        ).withHintSettled()
+        afterTutorialChange()
+    }
+
+    /** Notiz per Drag-Paint setzen/löschen (Referenz setMark; ein Undo pro Geste). */
+    private fun tutSetMark(cell: Int, person: Int, on: Boolean) {
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = cell.coerceIn(0, s.cellCount - 1)
+        if (!s.canNote(i) || person !in 1..s.size || s.isNoted(i, person) == on) return
+        if (!paintUndoPushed) {
+            pushUndo(s)
+            paintUndoPushed = true
+        }
+        _state.value = s.copy(
+            notes = MurdokuRules.toggleMark(s.notes, i, person, s.cellCount),
+            selectedCell = i,
+            selectedPerson = person,
+            undoDepth = undoStack.size
+        ).withHintSettled()
+        afterTutorialChange()
+    }
+
+    // --- Tutorial-Einstiegspunkte für die UI ---
+
+    /** Tap auf eine Verdächtigen-Karte im Tutorial (Referenz tut.onSelect). */
+    fun tutorialSelect(person: Int) {
+        _tutorial.value?.onSelect(person)
+        persistTutorialProgress()
+    }
+
+    /** Kurzer Tap auf ein Feld: im CROSS-Schritt ✕ toggeln, sonst Notiz (Referenz onPlaceMark). */
+    fun tutorialCellTap(cell: Int) {
+        val f = _tutorial.value ?: return
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        val i = cell.coerceIn(0, s.cellCount - 1)
+        if (f.xToolArmed) {
+            f.onSetCross(i, !MurdokuRules.isCrossedCell(s.marks, i, s.size))
+        } else {
+            f.onPlaceMark(i, s.selectedPerson)
+        }
+        persistTutorialProgress()
+    }
+
+    /** Long-Press auf ein Feld (Referenz onCommit). */
+    fun tutorialCellLongPress(cell: Int) {
+        val f = _tutorial.value ?: return
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        f.onCommit(cell.coerceIn(0, s.cellCount - 1), s.selectedPerson)
+        persistTutorialProgress()
+    }
+
+    /** Drag-Paint Notiz (Referenz onSetMark). */
+    fun tutorialPaintNote(cell: Int, on: Boolean) {
+        val f = _tutorial.value ?: return
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        f.onSetMark(cell.coerceIn(0, s.cellCount - 1), s.selectedPerson, on)
+        persistTutorialProgress()
+    }
+
+    /** Drag-Paint Kreuz (Referenz onSetCross). */
+    fun tutorialPaintCross(cell: Int, on: Boolean) {
+        val f = _tutorial.value ?: return
+        val s = _state.value
+        if (s.isLoading || s.finished || s.size == 0) return
+        f.onSetCross(cell.coerceIn(0, s.cellCount - 1), on)
+        persistTutorialProgress()
+    }
+
+    /** Tap auf das X-Werkzeug (Referenz onToggleX). */
+    fun tutorialToggleX() {
+        _tutorial.value?.onToggleX()
+        persistTutorialProgress()
+    }
+
+    /** Tap auf den Tipp-Knopf: feuert nur im hintPhase wirklich (Referenz GameScreen). */
+    fun tutorialHint() {
+        val f = _tutorial.value ?: return
+        if (f.hintPhase) {
+            requestHint()
+            f.onHint()
+        }
+        persistTutorialProgress()
+    }
+
+    /** Tap auf das Zahnrad (Referenz onSettingsOpen). */
+    fun tutorialSettingsOpen() {
+        _tutorial.value?.onSettingsOpen()
+        persistTutorialProgress()
+    }
+
+    /** „Weiter“ auf der Coach-Karte (DIALOG-Schritt wird von der UI auf Phasen-Wechsel geroutet). */
+    fun tutorialNext() {
+        _tutorial.value?.next()
+        persistTutorialProgress()
+    }
+
+    /** „Tutorial überspringen“ (Referenz onSkip). */
+    fun tutorialSkip() {
+        _tutorial.value?.skip()
+        persistTutorialProgress()
     }
 
     // ---------------------------------------------------------------- Undo
@@ -679,7 +970,11 @@ class MurdokuViewModel(
         val s = _state.value
         if (!loaded || s.isLoading || s.size == 0 || s.levelId.isEmpty()) return
         saveQueue.enqueue(SavedMurdokuGame.from(s, _elapsed.value, undoStack.toList()))
-        viewModelScope.launch { runCatching { repository.saveLastMurdokuLevel(s.levelId) } }
+        // Tutorial-Level nicht als „zuletzt gespielt“ merken – sonst würde der App-Start
+        // das Tutorial als Hauptspielstand laden.
+        if (!s.levelId.startsWith(TUTORIAL_ID_PREFIX)) {
+            viewModelScope.launch { runCatching { repository.saveLastMurdokuLevel(s.levelId) } }
+        }
     }
 
     // ---------------------------------------------------------------- Hilfsfunktionen
@@ -691,6 +986,8 @@ class MurdokuViewModel(
     }
 
     private fun onSolved(s: MurdokuState) {
+        // Tutorial: weder Gelöst-Stempel noch Statistik beschmutzen (Referenz: eigener Slot).
+        if (_tutorial.value != null) return
         // Referenz storage: solved-set + beste Tippzahl pro Level persistieren
         if (s.levelId.isNotEmpty()) {
             viewModelScope.launch {
@@ -736,6 +1033,11 @@ class MurdokuViewModel(
     companion object {
 
         private const val TAG = "MurdokuViewModel"
+
+        /** Level-ID-Präfix der Tutorial-Level (eigener Save-Slot, WP35). */
+        const val TUTORIAL_ID_PREFIX = "tutorial:"
+
+        private val tutorialJson = Json { ignoreUnknownKeys = true }
 
         fun factory(context: Context): ViewModelProvider.Factory {
             val appContext = context.applicationContext

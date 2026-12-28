@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import de.example.sudoku.model.AppLanguage
 import de.example.sudoku.model.AppTheme
 import de.example.sudoku.model.HelpMode
 import de.example.sudoku.model.Settings
@@ -47,11 +48,14 @@ class GameRepository(private val store: DataStore<Preferences>) {
         val theme = themeStr?.let { runCatching { AppTheme.valueOf(it) }.getOrNull() } ?: AppTheme.LIGHT
         val helpMode = prefs[KEY_MURDOKU_HELP_MODE]?.let { runCatching { HelpMode.valueOf(it) }.getOrNull() }
             ?: HelpMode.FULL
+        val language = prefs[KEY_LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+            ?: AppLanguage.SYSTEM
         val settings = Settings(
             showErrors = prefs[KEY_SHOW_ERRORS] ?: false,
             theme = theme,
             autoCandidates = prefs[KEY_AUTO_CANDIDATES] ?: false,
-            helpMode = helpMode
+            helpMode = helpMode,
+            language = language
         )
         return Persisted(game, stats, settings, prefs[KEY_LAST_KIND] ?: "SUDOKU")
     }
@@ -173,6 +177,66 @@ class GameRepository(private val store: DataStore<Preferences>) {
         }
     }
 
+    /**
+     * Geheim-Autor-Toggle (Referenz loadShowHiddenAuthor): schaltet die Level des
+     * versteckten Autors in der Liste sichtbar/unsichtbar. Persistiert, standardmäßig aus.
+     */
+    suspend fun loadMurdokuShowHiddenAuthor(): Boolean {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_SHOW_HIDDEN_AUTHOR] ?: false
+    }
+
+    suspend fun saveMurdokuShowHiddenAuthor(value: Boolean) {
+        store.edit { it[KEY_MURDOKU_SHOW_HIDDEN_AUTHOR] = value }
+    }
+
+    /**
+     * Tutorial-Fortschritt (eigener Save-Slot, WP35): Phase + Schritt + aktiv.
+     * Als JSON unter „murdoku_tutorial_progress“ – unabhängig von den Level-Slots.
+     */
+    suspend fun loadTutorialProgress(): String? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_TUTORIAL_PROGRESS]
+    }
+
+    suspend fun saveTutorialProgress(progressJson: String) {
+        store.edit { it[KEY_MURDOKU_TUTORIAL_PROGRESS] = progressJson }
+    }
+
+    suspend fun clearTutorialProgress() {
+        store.edit { it.remove(KEY_MURDOKU_TUTORIAL_PROGRESS) }
+    }
+
+    /**
+     * Level-Editor-Entwurf (WP36): der komplette Editor-Zustand als JSON unter
+     * „murdoku_editor_draft“ – damit verliert der Editor beim Navigieren/Absturz
+     * keine Arbeit (Referenz: saveEditorDraft/loadEditorDraft).
+     */
+    suspend fun loadEditorDraft(): String? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            emptyPreferences()
+        }
+        return prefs[KEY_MURDOKU_EDITOR_DRAFT]
+    }
+
+    suspend fun saveEditorDraft(draftJson: String) {
+        store.edit { it[KEY_MURDOKU_EDITOR_DRAFT] = draftJson }
+    }
+
+    suspend fun clearEditorDraft() {
+        store.edit { it.remove(KEY_MURDOKU_EDITOR_DRAFT) }
+    }
+
     suspend fun saveStats(stats: Stats) {
         store.edit { it[KEY_STATS] = json.encodeToString(stats) }
     }
@@ -201,6 +265,7 @@ class GameRepository(private val store: DataStore<Preferences>) {
             it[KEY_THEME] = settings.theme.name
             it[KEY_AUTO_CANDIDATES] = settings.autoCandidates
             it[KEY_MURDOKU_HELP_MODE] = settings.helpMode.name
+            it[KEY_LANGUAGE] = settings.language.name
         }
     }
 
@@ -212,6 +277,8 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_THEME = stringPreferencesKey("app_theme")
         private val KEY_AUTO_CANDIDATES = booleanPreferencesKey("auto_candidates")
         private val KEY_MURDOKU_HELP_MODE = stringPreferencesKey("murdoku_help_mode")
+        // App-Sprache (WP37, D3): "app_language" = AppLanguage.name
+        private val KEY_LANGUAGE = stringPreferencesKey("app_language")
         private val KEY_MURDOKU_GAME = stringPreferencesKey("murdoku_game_v1")
         private val KEY_LAST_MURDOKU_LEVEL = stringPreferencesKey("murdoku_last_level")
         private val KEY_MURDOKU_SOLVED = stringPreferencesKey("murdoku_solved_v1")
@@ -224,6 +291,11 @@ class GameRepository(private val store: DataStore<Preferences>) {
         private val KEY_MURDOKU_FILTER_DIFFICULTY = stringPreferencesKey("murdoku_filter_difficulty")
         private val KEY_MURDOKU_FILTER_SIZE = stringPreferencesKey("murdoku_filter_size")
         private val KEY_MURDOKU_FILTER_STATUS = stringPreferencesKey("murdoku_filter_status")
+        private val KEY_MURDOKU_SHOW_HIDDEN_AUTHOR = booleanPreferencesKey("murdoku_show_hidden_author")
+        // Tutorial-Fortschritt (WP35): eigener Slot für Phase/Schritt/aktiv
+        private val KEY_MURDOKU_TUTORIAL_PROGRESS = stringPreferencesKey("murdoku_tutorial_progress")
+        // Level-Editor-Entwurf (WP36): kompletter Editor-Stand als JSON
+        private val KEY_MURDOKU_EDITOR_DRAFT = stringPreferencesKey("murdoku_editor_draft")
 
         fun from(context: Context) = GameRepository(context.applicationContext.sudokuDataStore)
     }

@@ -37,7 +37,7 @@ class MurdokuInstancesTest {
     fun `vertikales Bett (BED + BED_TOP) ist EINE Instanz`() {
         // Bett auf (0,1)=1 und (1,1)=5, beide Region 0.
         val objects = IntArray(cells).also { it[1] = bed; it[5] = bedTop }
-        val instances = MurdokuInstances.instancesOf(objects, size, regions)
+        val instances = MurdokuInstances.instancesOf(objects, size, size, regions)
         assertEquals("BED und BED_TOP gehören zur selben Instanz", instances[1], instances[5])
         assertTrue(instances[1] != 0)
     }
@@ -47,7 +47,7 @@ class MurdokuInstancesTest {
         // Tisch auf (1,0)=4 (Region 0) und (2,0)=8 (Region 1): angrenzend,
         // aber verschiedenes Gebiet -> ZWEI Instanzen (Referenz-Kommentar).
         val objects = IntArray(cells).also { it[4] = table; it[8] = table }
-        val instances = MurdokuInstances.instancesOf(objects, size, regions)
+        val instances = MurdokuInstances.instancesOf(objects, size, size, regions)
         assertNotEquals("Tisch über Gebietsgrenze ist EINE Instanz – darf nicht sein", instances[4], instances[8])
         assertTrue(instances[4] != 0 && instances[8] != 0)
     }
@@ -56,7 +56,7 @@ class MurdokuInstancesTest {
     fun `auf der Instanz ist nicht neben der Instanz`() {
         // Bett auf Zellen 1, 2 (Instanz I, Region 0).
         val objects = IntArray(cells).also { it[1] = bed; it[2] = bed }
-        val instances = MurdokuInstances.instancesOf(objects, size, regions)
+        val instances = MurdokuInstances.instancesOf(objects, size, size, regions)
         val id = instances[1]
         assertTrue("Zelle 5 (unterhalb von Bett-Zelle 1) ist neben der Instanz",
             MurdokuInstances.besideInstanceOf(5, id, instances, size, regions))
@@ -69,12 +69,12 @@ class MurdokuInstancesTest {
         // Zwei Stühle auf Zellen 1 und 2 (Region 0).
         val objects = IntArray(cells).also { it[1] = chair; it[2] = chair }
         assertFalse("Auf einem Stuhl zu stehen ist nicht „neben einem Stuhl“ (Referenz: cellsNearObject)",
-            ClueSemantics.besideObjectOfType(1, chair, size, regions, objects))
+            ClueSemantics.besideObjectOfType(1, chair, size, size, regions, objects))
         assertTrue("Leere Zelle 5 neben Stuhl 1 ist daneben",
-            ClueSemantics.besideObjectOfType(5, chair, size, regions, objects))
+            ClueSemantics.besideObjectOfType(5, chair, size, size, regions, objects))
         // Auf einem FREMDEN Objekt bleiben neben einem Stuhl weiterhin daneben:
         val withPlant = objects.copyOf().also { it[5] = MurdokuObject.PLANT.ordinal + 1 }
-        assertTrue(ClueSemantics.besideObjectOfType(5, chair, size, regions, withPlant))
+        assertTrue(ClueSemantics.besideObjectOfType(5, chair, size, size, regions, withPlant))
     }
 
     @Test

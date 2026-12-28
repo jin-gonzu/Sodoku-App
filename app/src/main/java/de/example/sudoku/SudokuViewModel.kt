@@ -16,6 +16,7 @@ import de.example.sudoku.logic.hint.Technique
 import de.example.sudoku.logic.RuleChecker
 import de.example.sudoku.logic.SudokuGenerator
 import de.example.sudoku.model.ActiveHint
+import de.example.sudoku.model.AppLanguage
 import de.example.sudoku.model.AppTheme
 import de.example.sudoku.model.BoardSnapshot
 import de.example.sudoku.model.Difficulty
@@ -154,6 +155,16 @@ class SudokuViewModel(private val repository: GameRepository) : ViewModel() {
 
     fun setTheme(theme: AppTheme) {
         val updated = _settings.value.copy(theme = theme)
+        _settings.value = updated
+        viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
+    }
+
+    /**
+     * App-Sprache (WP37, D3): persistiert die Wahl; die Activity wendet sie
+     * beim nächsten attachBaseContext an (Aufrufer löst recreate() aus).
+     */
+    fun setLanguage(language: AppLanguage) {
+        val updated = _settings.value.copy(language = language)
         _settings.value = updated
         viewModelScope.launch { runCatching { repository.saveSettings(updated) } }
     }

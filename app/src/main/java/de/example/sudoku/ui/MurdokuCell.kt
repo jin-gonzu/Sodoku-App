@@ -33,7 +33,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -72,6 +75,8 @@ internal fun MurdokuCell(
     index: Int,
     size: Int,
     person: Int,
+    /** Void-Zelle (kein Raum, E2): nackter Hintergrund, ohne Inhalt und ohne Interaktion. */
+    isVoid: Boolean = false,
     isGiven: Boolean,
     isVictim: Boolean,
     victimPerson: Int,
@@ -100,6 +105,12 @@ internal fun MurdokuCell(
     val haptic = LocalHapticFeedback.current
     val row = index / size + 1
     val col = index % size + 1
+    if (isVoid) {
+        // Leeres Außen (Referenz VOID_ROOM): kein Fill, kein Grid, keine Umrandung –
+        // nur der nackte Brett-Hintergrund; nicht anwählbar.
+        Box(modifier.fillMaxSize())
+        return
+    }
     val description = when {
         isVictim -> stringResource(R.string.murdoku_cd_cell_victim, row, col)
         person != 0 -> stringResource(R.string.murdoku_cd_cell_person, row, col, personLabel(person, victimPerson))
@@ -110,6 +121,7 @@ internal fun MurdokuCell(
         )
         else -> stringResource(R.string.murdoku_cd_cell_empty, row, col)
     }
+    val placeActionLabel = stringResource(R.string.murdoku_action_place_person)
 
     // LongPress-Fortschritt: Ring lädt sich bis zum LongPress-Timeout auf.
     var pressing by remember { mutableStateOf(false) }
@@ -153,7 +165,16 @@ internal fun MurdokuCell(
             // für Screen Reader wird deshalb explizit angeboten.
             .semantics {
                 contentDescription = description
-                if (onLongSelect != null) onClick { onSelect(index); true }
+                if (onLongSelect != null) {
+                    onClick { onSelect(index); true }
+                    onLongClick { onLongSelect.invoke(index); true }
+                    customActions = listOf(
+                        CustomAccessibilityAction(placeActionLabel) {
+                            onLongSelect.invoke(index)
+                            true
+                        }
+                    )
+                }
             },
         contentAlignment = Alignment.Center
     ) {

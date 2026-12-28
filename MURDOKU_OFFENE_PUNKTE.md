@@ -30,7 +30,7 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   schwarze Hint-Ebene im Board (HIGHLIGHT_DIM 0.7 auf ausgeschlossenen Zellen),
   Zählung pro Anfrage wie Referenz, NoHint-Meldung. Verbleibend in A1: Familien-Badges
   (fam.*) und Widerspruchskette (A3).
-- **A2 Ermittlungshilfe beim Auswählen (WP26)**
+- **A2 Ermittlungshilfe beim Auswählen (WP26) — ERLEDIGT**
   Referenz: `GameScreen.showHint` → Board-Highlight (Zielzellen schwarz über blauer
   Auswahl), Hint bleibt sichtbar, bis er "erledigt" ist (Platzierung geändert, Zielzellen
   gekreuzt, Notizen entfernt); Hint-Typen place/exclude/unmark/uncross/unplace mit je
@@ -41,6 +41,14 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   `ui/MurdokuScreen.kt`, `ui/MurdokuBoard.kt`.
   Abnahme: ViewModel-Tests (Aktion erledigt → Hint verschwindet; ready-Filter; lastBy/seq),
   Hint-Zähler-Test (keine Doppelzählung desselben Schritts).
+  Erledigt: Board-Highlight, aktives Hint-Modell und NoHint-Meldung kamen schon mit
+  WP25 (6f97217); dazu jetzt `MurdokuHintActions.settled`/`nextHintCount` im ViewModel
+  (Zähler: jede Anfrage mit Ergebnis +1, keine Anfrage doppelt, ohne Ergebnis unverändert),
+  Warum-Text je Typ (`whyText`: place aus Notizen fester Text, uncross fest wie
+  Referenz tool.uncrossWhy, sonst step-Erklärung mit Sammel-Fallback) und
+  Familien-Badges (`familyOf` auf die sechs Referenz-Familien, farbige Pille im
+  Hinweis-Kasten, Referenz-Labels via strings_game.xml). Tests in
+  MurdokuHintActionsTest (Familien, Warum-Texte, erledigt→weg, Zähler, seq/lastBy).
   > Empfohlenes Modell: GLM 5.3 Niedrig – Feature-Arbeit über 4 Dateien (ViewModel + Screen + Board + Logic) mit Tests, aber klare Referenz-Implementierung. GLM 5.3 Flash reicht nicht wegen der Anzahl betroffener Dateien und der Notwendigkeit, Logik mit UI zu verknüpfen.
 - **A2 Ermittlungshilfe beim Auswählen — ERLEDIGT (WP26)**
   `InvestigationHelp` (rein, getestet): FULL = Schnittmenge der strukturellen
@@ -50,9 +58,14 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
   Setting `helpMode` (Assistent/Kommissar/Meisterdetektiv) in Settings + DataStore;
   Board: blaue Kandidaten-Ebene (sekundär unter schwarzem Hint, HIGHLIGHT_DIM bei
   platzierter Person/ausgeschlossenen Zellen), gestrichelte helpMarks, Karten-Puls.
-- **A3 Widerspruchskette im Hinweis (optional, WP27)**
-  Referenz: lesbare „wenn X hier → … → unmöglich“-Kette als mehrzeilige Erklärung.
-  Umsetzung: aus `CaseSplit`/Trial-Daten der Engine eine Kette rendern. Nur wenn A1 sitzt.
+- **A3 Widerspruchskette im Hinweis (optional, WP27) — ERLEDIGT**
+  `CaseSplitChain` (rein, getestet): aus den Trial-Daten der `CaseSplitRule` wird
+  die lesbare „wenn X hier → … → unmöglich“-Kette als mehrzeilige Erklärung
+  gerendert – tight: Zwangs-Platzierungen der Weiter-Propagierung, Person ohne
+  freies Feld (bzw. gescheiterter Mord), Widerspruch; convergent: eine Zeile je
+  Fall (Zwangs-Platzierungen bzw. gesperrte Zeile/Spalte) plus die in JEDEM Fall
+  blockierten Zellen. Zellen als Zr/Ss benannt (Issue #56); der Hinweis-Kasten
+  zeigt die Kette direkt (warumText → step.explanation).
   > Empfohlenes Modell: GLM 5.3 Niedrig – Klar umrissene Aufgabe (String-Generierung aus bestehenden Engine-Daten), wenige Dateien betroffen (logic + UI-Rendering).
 
 ### Gruppe B – Spielablauf
@@ -107,35 +120,119 @@ Referenz-Semantik. Keine Änderungen an Sudoku/Killer-Sudoku.
 
 ### Gruppe D – Große Features (eigene Arbeitspakete)
 
-- **D1 Tutorial (WP35)** – Zwei Phasen (Demo-Level 4×4 + "Tutorial Wohnung" 6×6),
-  Coach-Karte mit Spotlight/Dimming, Schritt-Zähler, Skip, gezielte Fehlermeldungen,
-  eigener Save-Slot. Lokal existiert nur der statische Hilfe-Dialog.
-  > Empfohlenes Modell: Mistral Large 4 Hoch – Sehr komplexes Feature mit neuen UI-Komponenten (Coach-Karte, Spotlight), Spiel-Logik (Schritt-Zähler, Skip), gezielten Fehlermeldungen und eigenem Persistenz-Slot. Hohe Fehlschlagskosten bei falscher Architektur.
-- **D2 Level-Editor (WP36)** – Räume/Boden/Objekte/Global-Ebenen, Wände/Fenster/Türen
-  kantenweise (Engine kann beides bereits: `MurdokuBoardFeatures`), Objekte begehbar/
-  blockiert pro Level, Verdächtigen-Editor mit Merkmalen, Clue-Builder,
-  "Prüfen" mit Eindeutigkeitssuche (Knoten-Budget, pure vs. contradiction,
-  Startabdeckung — Diagnose-API aus WP15/16 vorhanden), Export/Import eigener Level.
-  > Empfohlenes Modell: Mistral Large 4 Hoch – Extrem komplexes Feature mit neuer Architektur (kantenweise Bearbeitung), vielen UI-Komponenten (Editor für Räume, Objekte, Verdächtige, Clues), Logik (Eindeutigkeitsprüfung) und Datei-I/O (Export/Import). Höchste Fehlschlagskosten.
+- **D1 Tutorial (WP35) — ERLEDIGT 7bbdd86**
+  Zwei Phasen (Demo-Level 4×4 + "Tutorial Wohnung" 6×6) als programmatische Level
+  mit strukturierten Clues (`TutorialLevels`, eigene levelId `tutorial:…` → eigener
+  Save-Slot). Reiner Flow `TutorialFlow` (22 + 28 Schritte, Schritt-Zähler, Skip,
+  gezielte Fehlermeldungen, liveCandidates, Verdict-Sprung Phase 1→2, getestet in
+  TutorialFlowTest – Level-Lösungen parität zur Referenz). Coach-Karte
+  (`TutorialCoach`) mit Spotlight/Dimming, Schritt-Zähler n/total, Skip und
+  Fehlertexten. Persistenz: Spielstand unter `murdoku_game_tutorial_*`, Fortschritt
+  (Phase/Schritt/aktiv) unter `murdoku_tutorial_progress` (TutorialProgressTest).
+  Wiring in MurdokuViewModel/MurdokuScreen/SudokuApp: X-Tool/Hint/Zahnrad vom Flow
+  gesteuert, Verdict als In-Composition-Overlay (Zurück in Phase 1 gesperrt),
+  Einstellungs-Panel im Spiel, Einstieg „Tutorial starten" im Murdoku-Menü.
+  Auto-Opfer, Timer, Stats und Gelöst-Stempel bleiben im Tutorial unangetastet.
+- **D2 Level-Editor (WP36) — ERLEDIGT**
+  Neuer Editor unter `logic/murdoku/editor/` + `ui/EditorScreen.kt`/`EditorBoard.kt`:
+  - `EditorModel`: vier Ebenen (Räume/Boden/Objekte/Global), **kantenweise** Fenster/Türen
+    (kanonische Kanten, `toggleWallEdgeAt`; Umrechnung in die zellweisen Engine-Flags
+    zweiseitig wie Referenz `buildEdges`), `pruneWallEdges` beim Raum-Neuzeichnen,
+    `toBundledLevel`/`editorStateFromLevel` (Opfer = Person `size`).
+  - Objekte begehbar/blockiert pro Level über `MurdokuObject.walkable` (Top überdeckt Boden,
+    Teppich als Ground); Palette gruppiert begehbar/blockierend + Wände-Gruppe.
+  - `EditorClues`: flacher Clue-Builder (Condition/ClueGroup, UND/ODER, NICHT) mit
+    Roundtrip zu `MurdokuClue` (alle 13 Bedingungsarten), Live-Textvorschau via `asText`.
+  - Verdächtigen-Editor mit Merkmalen (Geschlecht/Bart/Brille/Glatze/Haarfarbe →
+    `MurdokuTraits.pack`), Opfer-Karte, globale Brett-Clues (countOnObject/emptyRooms/
+    everyRoomCount).
+  - `EditorCheck`: "Prüfen" mit Eindeutigkeitssuche (`MurdokuSolver`, Knoten-Budget
+    500.000, aborted/none/multi/ok), Täter via `MurdokuRules.culprit`, pure vs.
+    contradiction via `HumanSolver`, Startabdeckung via `startCoverage` (WP15/16).
+  - Export/Import eigener Level: `CustomLevelStore` (JSON-Dateien, kompletter Editor-Stand,
+    verlustfreies „Im Editor öffnen“), Share-Sheet-Export, Datei-Import (SAF),
+    Editor-Entwurf persistiert (`murdoku_editor_draft`), eigene Level in der
+    Level-Liste mit Löschen/Export/Bearbeiten. Einstieg: Murdoku-Menü „Level-Editor“.
+  - Tests: `EditorModelTest`, `EditorCluesTest`, `EditorCheckTest`, `CustomLevelStoreTest`
+    (32 Tests); Gesamt: 586 Tests grün, `assembleDebug` grün.
 - **D3 Englische Lokalisierung (WP37)** – `values-en/`, Sprachumschalter, generierte
   Clue-Texte zweisprachig; Referenz rendert Clues aus sprachneutralen Erklärungen.
   > Empfohlenes Modell: GLM 5.3 Hoch – Feature-Arbeit über viele Dateien (alle String-Ressourcen duplizieren, Sprachumschalter UI, Clue-Generierung anpassen). Klar strukturiert, aber hoher Umfang.
 
 ### Gruppe E – Bewusste Reste (dokumentiert, kein Termin)
 
-- **E1** Solver ohne Bitset-Optimierung (Referenz `SearchSolver` bitset-propagiert) —
-  funktional parität, nur Performance.
-  > Empfohlenes Modell: GLM 5.3 Hoch – Komplexe Algorithmen-Optimierung (Bitset-Propagation) erfordert tiefes Verständnis der Solver-Engine. Performance-kritischer Code.
-- **E2** Quadratische Bretter, keine Void-Zellen, keine rechteckigen Layouts
-  (`width × height` in der Referenz).
-  > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Unterstützung für rechteckige Layouts, Void-Zellen) betrifft viele Teile des Board-Modells und Rendering.
-- **E3** Kein Ground+Top-Layer: Teppich unter einem Objekt geht im Zellenmodell verloren
-  (Referenz: `Tile {ground, top}`, Begehbarkeit vom obersten Objekt).
-  > Empfohlenes Modell: GLM 5.3 Hoch – Architektur-Änderung (Ground+Top-Layer) erfordert Refactoring des Board-/Tile-Modells und Begehbarkeitslogik.
-- **E4** Referenz-Extras ohne lokales Pendant: Ctrl+B-Konsolen-Deduktions-Dump
-  (lokal: Dev-Render-Screens), Deep-Links/URL-Hash-Navigation (Web-Konzept),
-  Geheim-Autor-Toggle, n/p-Tastaturnavigation (Desktop).
-  > Empfohlenes Modell: GLM 5.3 Niedrig – Verschiedene kleine, unabhängige Features. Jedes kann separat umgesetzt werden mit klarer Referenz-Implementierung.
+- **E1 Solver ohne Bitset-Optimierung — ERLEDIGT (WP38)**
+  `MurdokuSolver` propagiert jetzt wie die Referenz `SearchSolver` über Bitsets:
+  Domänen als Bitsets mit forbid-Masken (Zeile/Spalte) und Clone-on-Write-
+  Forward-Checking, MRV per popcount, relationale Clue-Verengung in beide
+  Richtungen beim Platzieren, Raum-Streichung für Allein-/Merkmal-Restriktoren
+  (ALONE_IN_AREA, ROOM_ATTRIBUTE none, ROOM_COMPANION). Jede Propagation
+  streicht nur über `MurdokuClueEval.violated` definitiv verletzte Zellen,
+  Blatt- und Ennummerierungs-Semantik unverändert (funktional parität).
+  `nodes`/`aborted` werden pro Suche zurückgesetzt wie in der Referenz.
+  Verifiziert: `testDebugUnitTest` gesamt grün (509 Murdoku-Tests).
+- **E2 Rechteckige Bretter + Void-Zellen — ERLEDIGT (WP39)**
+  Board-Modell wie Referenz `Board.ts`/`VOID_ROOM`: `MurdokuState`/`BundledMurdokuLevel`
+  führen `width`/`height` (Default quadratisch = `size`); `size` bleibt die PERSONENZAHL
+  (Asset-Level: `min(width, height)`, verifiziert an allen 4 rechteckigen murdoku.com-
+  Leveln 9×10/11×9/12×14). Void-Zellen = `regions[i] == VOID_REGION` (-1): nie betretbar
+  (isBlocked/blockedCells/Solver/walkableCellsOf), kein Raum für Clues, Rendering wie
+  Referenz (kein Fill, kein Innen-Grid, keine Umrandung, Außenrahmen nur entlang echter
+  Räume). Parser liest `grid_h` (Default `grid_w`), `w×h`-Zellen und Bounds; die 4
+  rechteckigen Asset-Level laden jetzt (vorher still übersprungen). Alle Geometrie-
+  Stellen (EvalContext/Predicates, ClueSemantics, MurdokuInstances, Geometry, Rules,
+  CandidateSets, Solver, Deduction-Regeln, Hint-Engine/-Actions, InvestigationHelp,
+  ViewModel/Board/Screen/Editor/Persistenz) laufen mit Breite `width`, Zeilen `height`.
+  Editor bekommt ein „Kein Raum“-Malwerkzeug (Referenz editor.roomEmpty), bleibt sonst
+  quadratisch wie die Referenz („Im Editor öffnen“ rechteckiger Level scheitert sauber).
+  Persistenz: `SavedMurdokuGame.width/height` (-1 = alter quadratischer Stand).
+  Tests: `MurdokuRectangularBoardTest` (Parser 4 rechteckige Level, conflicts/auto-
+  Kreuz/Notizen rechteckig, Solver 4×6 mit eigenen Zeilen/Spalten, Void blockiert,
+  Editor-Void-Roundtrip, Spielstand-Roundtrip inkl. Legacy); Gesamt 595 grün.
+- **E3 Ground+Top-Layer — ERLEDIGT (WP40)**
+  Tile-Modell wie Referenz `Tile {ground, top}`: `MurdokuState`/`BundledMurdokuLevel`
+  führen `ground` (Boden-Ebene, praktisch nur CARPET) neben `objects` (Top-Ebene);
+  Begehbarkeit entscheidet das OBERSTE Objekt (Referenz Tile.occupiable: Top vor
+  Boden, leerer Boden begehbar), `walkableCellsOf(objects, ground, regions)` neu.
+  Parser: `room_objects` → Top, `carpet_objects` → Boden – der Teppich unter einem
+  Objekt wird nicht mehr verworfen (vorher z. B. in Book Club verloren; „on a
+  carpet“-Clues existieren real in Asset-Leveln). Clue-Auswertung über BEIDE
+  Ebenen (Referenz Tile.hasObjectType): EvalContext.ground + hasObjectType durch
+  alle Predicates/Semantics/Instances, Solver/HumanSolver/DeductionState/
+  HintEngine/Validator/Diagnostics/EditorCheck parametrisiert (Default leer =
+  altes Verhalten). Editor baut/zurücklädt zweischichtig (toBundledLevel/
+  editorStateFromLevel), Generator legt carpetCells als eigene Boden-Ebene
+  (GeneratedMurdokuLevel.toBundled), Rendering zeichnet Teppich-Gruppen aus der
+  Boden-Ebene (auch unter Stuhl/Bett). Persistenz: `SavedMurdokuGame.ground`,
+  Legacy-Spielstände migrieren per `splitGroundLayer` (CARPET aus objects).
+  Tests: `MurdokuGroundTopLayerTest` (11: Parser-Split Book Club/24h Delivery,
+  Begehbarkeit oberstes Objekt, on-carpet-Clue über beide Ebenen, walkableCellsOf,
+  Legacy-Migration + Roundtrip, Editor- und Generator-Roundtrip);
+  Gesamt 606 grün, `assembleDebug` grün.
+- **E4 Referenz-Extras ohne lokales Pendant — ERLEDIGT (WP41)**
+  - Ctrl+B-Deduktions-Dump (Referenz game/debugSolve.ts logSolution): `MurdokuDeductionDump`
+    (rein, getestet) erzeugt denselben Dump wie die Konsole der Referenz — Verdächtige mit
+    Clue-Texten, Deduktionsweg (HumanSolver), Eindeutigkeitsprüfung mit Budget 500.000,
+    Mörder, Monospace-Lösungsraster. Ctrl/Cmd+B im Spiel öffnet ihn als „Dev-Dump“-Dialog
+    (lokal statt Konsolenausgabe) und schreibt ihn zusätzlich ins Logcat (Tag `MurdokuDump`).
+    `MurdokuClue.asTextWith` (nicht-Composable-Variante von `asText`) für die Ressourcen-
+    Auflösung im Coroutine-Kontext.
+  - Deep-Links (Referenz App.tsx URL-Hash): `MurdokuDeepLinks.parse` (rein, getestet)
+    für `murdoku://game/<levelId>` / `//tutorial` / `//generate` / `//editor` plus die
+    Web-Hash-Formate `#game=…` usw.; Manifest-intent-filter, MainActivity hält den Link
+    als State (auch onNewIntent), SudokuApp wertet ihn nach dem Level-Laden aus.
+  - Geheim-Autor-Toggle (Referenz LevelSelect.onSecretTap): `BundledMurdokuLevel.author`
+    aus der JSON (`author` in PROPERTIES oder root), `MurdokuLevelCatalog.HIDDEN_AUTHOR`
+    („Manuel Garand“) + `authorVisibleLevels`; DataStore `murdoku_show_hidden_author`
+    (Standard aus) via ViewModel-Flow; fünf Tips innerhalb 2 s auf den Listentitel
+    schalten um, Toast „Manuel Garand: sichtbar/versteckt“.
+  - n/p-Tastaturnavigation (Referenz GameScreen-Keymap): `MurdokuLevelCatalog.nextEntry/
+    prevEntry` (Umschlag am Listenende/-anfang, getestet); n = nächstes, p = vorheriges
+    Level (Hardware-Tastatur, ohne Modifikatoren, nicht im Tutorial) — dieselbe
+    Nachbarschaft (Filter + Gelöst-Stempel + Geheim-Autor) wie die Level-Liste
+    (`findNeighborLevel`), die auch der Gewinn-Dialog nutzt (Umschlag wie Referenz).
+    Tests: MurdokuDeductionDumpTest, MurdokuDeepLinkTest, MurdokuLevelCatalogTest (E4-Teile);
+    Gesamt: `testDebugUnitTest` + `assembleDebug` grün.
 - **E5** Level-Kanon bleibt murdoku.com-Originalformat (73/75 Level, keine gemeinsamen
   IDs mit den 148 Referenz-Leveln) — bewusst, da 1:1-Optik und player hints gewollt sind.
   > Empfohlenes Modell: Nicht nötig – Dokumentierter, bewusster Design-Entscheid. Kein Arbeitsaufwand geplant.

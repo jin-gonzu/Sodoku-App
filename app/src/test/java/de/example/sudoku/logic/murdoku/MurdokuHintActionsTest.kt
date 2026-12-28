@@ -191,4 +191,119 @@ class MurdokuHintActionsTest {
         assertFalse(MurdokuHintActions.isDone(unplace, wrong, List(cells) { 0 }, List(cells) { 0 }, size))
         assertTrue(MurdokuHintActions.isDone(unplace, IntArray(cells), List(cells) { 0 }, List(cells) { 0 }, size))
     }
+
+    // ------------------------------------------------------------------
+    // WP26: Warum-Texte je Typ, Familien-Badges, Settling und Zählung
+    // (Referenz CluePanel hintBox / hintFamily.tsx / GameScreen showHint)
+    // ------------------------------------------------------------------
+
+    @Test
+    fun `Warum-Text je Hint-Typ - place aus Notizen, Engine-place mit Erklaerung, uncross fest`() {
+        // Korrektur-PLACE aus den eigenen Notizen (player_error): fester Text
+        val notes = MurdokuRules.toggleMark(List(cells) { 0 }, 5, 2, cells)
+        val fromNotes = nextAction(notes = notes)!!
+        assertEquals(MurdokuHintActionKind.PLACE, fromNotes.kind)
+        assertEquals("player_error", fromNotes.step.ruleId)
+        assertEquals("Laut deinen Notizen bleibt nur dieses Feld übrig.", MurdokuHintActions.whyText(fromNotes))
+
+        // Engine-PLACE (leeres Brett, erste Deduktion): die Erklaerung des Schritts
+        val enginePlace = nextAction()!!
+        assertEquals(MurdokuHintActionKind.PLACE, enginePlace.kind)
+        assertEquals(enginePlace.step.explanation, MurdokuHintActions.whyText(enginePlace))
+
+        // UNMARK: die Begründung des Korrektur-Schritts
+        val wrongNotes = MurdokuRules.toggleMark(List(cells) { 0 }, 6, 2, cells)
+        val unmark = nextAction(notes = wrongNotes)!!
+        assertEquals(MurdokuHintActionKind.UNMARK, unmark.kind)
+        assertEquals(unmark.step.explanation, MurdokuHintActions.whyText(unmark))
+
+        // UNCROSS: immer der feste Referenz-Text
+        val marks = MurdokuRules.toggleCross(List(cells) { 0 }, 0, size, cells)
+        val uncross = nextAction(marks = marks)!!
+        assertEquals(MurdokuHintActionKind.UNCROSS, uncross.kind)
+        assertEquals("Hier kann jemand stehen – dein Kreuz stimmt nicht.", MurdokuHintActions.whyText(uncross))
+
+        // CROSS: die Deduktion des Schritts
+        val cross = crossAction()
+        assertEquals(cross.step.explanation, MurdokuHintActions.whyText(cross))
+    }
+
+    @Test
+    fun `Warum-Text ohne Erklaerung faellt auf den Sammel-Text zurueck`() {
+        val action = MurdokuHintAction(
+            kind = MurdokuHintActionKind.UNPLACE, person = 1, cells = listOf(1),
+            step = de.example.sudoku.logic.murdoku.solver.DeductionStep(
+                ruleId = "player_error", kind = de.example.sudoku.logic.murdoku.solver.DeductionKind.ELIMINATE,
+                affectedPerson = 1, eliminatedCells = emptySet(), remainingCells = emptySet(),
+                referencedClues = emptyList(), explanation = "", difficultyWeight = 0, stepIndex = 0
+            ),
+            seq = 0
+        )
+        assertEquals("Irgendwo stimmt etwas nicht – prüfe deine Hinweise.", MurdokuHintActions.whyText(action))
+    }
+
+    @Test
+    fun `Familien-Badges - Regel-IDs auf die sechs Referenz-Familien gemappt`() {
+        assertEquals(MurdokuHintFamily.LINE, MurdokuHintActions.familyOf("hidden_single_row"))
+        assertEquals(MurdokuHintFamily.LINE, MurdokuHintActions.familyOf("rectangle"))
+        assertEquals(MurdokuHintFamily.ROOM, MurdokuHintActions.familyOf("empty_room_forcing"))
+        assertEquals(MurdokuHintFamily.ROOM, MurdokuHintActions.familyOf("board_clue"))
+        assertEquals(MurdokuHintFamily.NEAR, MurdokuHintActions.familyOf("relational"))
+        assertEquals(MurdokuHintFamily.NEAR, MurdokuHintActions.familyOf("same_object"))
+        assertEquals(MurdokuHintFamily.SOCIAL, MurdokuHintActions.familyOf("companion_fit"))
+        assertEquals(MurdokuHintFamily.SOCIAL, MurdokuHintActions.familyOf("group_room"))
+        assertEquals(MurdokuHintFamily.MURDER, MurdokuHintActions.familyOf("murder_rule"))
+        assertEquals(MurdokuHintFamily.MURDER, MurdokuHintActions.familyOf("culprit_identified"))
+        assertEquals(MurdokuHintFamily.IF, MurdokuHintActions.familyOf("case_split"))
+        assertEquals(MurdokuHintFamily.IF, MurdokuHintActions.familyOf("contradiction"))
+        // Unbekannte Regeln (Korrekturen, player_error) haben keinen Badge.
+        assertEquals(null, MurdokuHintActions.familyOf("player_error"))
+        assertEquals(null, MurdokuHintActions.familyOf("unbekannt"))
+    }
+
+    @Test
+    fun `erledigter Hinweis wird abgeleitet entfernt - unveraenderter bleibt stehen`() {
+        val action = crossAction()
+        val empty = List(cells) { 0 }
+        // Noch nichts gekreuzt: der Hinweis bleibt stehen
+        assertEquals(action, MurdokuHintActions.settled(action, IntArray(cells), empty, empty, size))
+        // Alle Fokus-Zellen gekreuzt: erledigt -> Hint verschwindet (null)
+        var marks = empty
+        for (c in action.cells) marks = MurdokuRules.toggleCross(marks, c, size, cells)
+        assertEquals(null, MurdokuHintActions.settled(action, IntArray(cells), marks, empty, size))
+        // Ohne aktiven Hinweis bleibt es beim null.
+        assertEquals(null, MurdokuHintActions.settled(null, IntArray(cells), empty, empty, size))
+    }
+
+    @Test
+    fun `Tipp-Zaehler - jede Anfrage mit Ergebnis zaehlt genau +1, ohne Ergebnis gar nicht`() {
+        val action = nextAction()
+        assertNotNull(action)
+        // Eine Anfrage mit Hinweis: genau +1 (keine Doppelzählung pro Anfrage)
+        assertEquals(1, MurdokuHintActions.nextHintCount(0, action))
+        // Dieselbe Aktion erneut angefragt (Referenz: Wiederholung zaehlt mit)
+        assertEquals(2, MurdokuHintActions.nextHintCount(1, action))
+        // Anfrage ohne Ergebnis („Gerade kein Tipp verfügbar.“): unveraendert
+        assertEquals(2, MurdokuHintActions.nextHintCount(2, null))
+        // Korrekturen (seq 0) und Engine-Schritte werden gleich gezaehlt.
+        val marks = MurdokuRules.toggleCross(List(cells) { 0 }, 0, size, cells)
+        val correction = nextAction(marks = marks)!!
+        assertEquals(MurdokuHintActionKind.UNCROSS, correction.kind)
+        assertEquals(0, correction.seq)
+        assertEquals(1, MurdokuHintActions.nextHintCount(0, correction))
+    }
+
+    @Test
+    fun `seq und lastBy - Korrekturen auf Position 0, Engine-Schritte tragen ihre Lauf-Position`() {
+        // Korrektur: seq == 0
+        val marks = MurdokuRules.toggleCross(List(cells) { 0 }, 0, size, cells)
+        val correction = nextAction(marks = marks)!!
+        assertEquals(0, correction.seq)
+
+        // Engine-CROSS: lastBy wie in Referenz, seq aus dem Ableitungslauf (>= 0)
+        val cross = crossAction()
+        assertEquals(mapOf(12 to listOf(4), 13 to listOf(4), 14 to listOf(4), 15 to listOf(4)), cross.lastBy)
+        assertTrue(cross.lastBy.keys.all { it in cross.cells })
+        assertTrue(cross.seq >= 0)
+    }
 }

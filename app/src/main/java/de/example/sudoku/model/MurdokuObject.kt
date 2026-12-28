@@ -120,5 +120,8 @@ enum class MurdokuObject(
     WINDOW(R.string.murdoku_obj_window, R.drawable.obj_window, false, 1, 1),
     // Bett in der anderen Ausrichtung (Sprite-ID 7 im Original-Katalog): immer obj_bed_top
     // ("nach unten" gemalt). Hinten angefügt, damit bestehende Ordinal-Werte stabil bleiben.
-    BED_TOP(R.string.murdoku_obj_bed, R.drawable.obj_bed_top, true, 2, 2)
+    BED_TOP(R.string.murdoku_obj_bed, R.drawable.obj_bed_top, true, 2, 2),
+    // Toilette (Referenz objects.ts: 'toilet', occupiable) – begehbar wie Stuhl/Bett.
+    // Sprite des Toilettenhäuschens; hinten angefügt (Ordinal-Stabilität).
+    TOILET(R.string.murdoku_obj_toilet, R.drawable.obj_portable_toilet, true, 1, 1)
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accessibility: board -->
+    <string name="cd_cell_given">given</string>
+    <string name="cd_cell_wrong">incorrect</string>
+    <string name="cd_cell_notes">notes: %1$s</string>
+    <string name="cd_cell_eliminated">eliminated: %1$s</string>
+    <string name="cd_cell_cage_sum">cage sum %1$d</string>
+    <string name="cd_cell_hint_target">hint target</string>
+    <!-- Accessibility: number pad -->
+    <string name="cd_number_pad_digit">Digit %1$d, %2$d remaining</string>
+</resources>

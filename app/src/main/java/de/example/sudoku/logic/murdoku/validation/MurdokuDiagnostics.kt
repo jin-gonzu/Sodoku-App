@@ -37,7 +37,11 @@ internal fun unsatisfiedClues(
     objects: IntArray = IntArray(0),
     victimPerson: Int = 0,
     attributes: IntArray = IntArray(0),
-    features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+    features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+    width: Int = size,
+    height: Int = size,
+    /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+    ground: IntArray = IntArray(0)
 ): List<ClueFailure> {
     val personCell = IntArray(size + 1) { -1 }
     for (i in values.indices) if (values[i] in 1..size) personCell[values[i]] = i
@@ -46,7 +50,7 @@ internal fun unsatisfiedClues(
     // Eigene Clues jedes Verdächtigen (Opfer trägt nie Clues, Referenz puzzle.suspects)
     for ((index, clue) in clues.withIndex()) {
         if (clue.isBoardClue) continue
-        if (!MurdokuClueEval.holds(clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)) {
+        if (!MurdokuClueEval.holds(clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground)) {
             failures.add(ClueFailure(clue.suspect, index, clue))
         }
     }
@@ -55,7 +59,7 @@ internal fun unsatisfiedClues(
     val vp = if (victimPerson in 1..size) victimPerson else 0
     val vCell = when {
         vp != 0 -> personCell[vp]
-        victimCell in 0 until size * size -> victimCell
+        victimCell in values.indices -> victimCell
         else -> -1
     }
     if (vCell >= 0) {
@@ -66,7 +70,7 @@ internal fun unsatisfiedClues(
     // Brett-weite Clues
     for ((index, clue) in clues.withIndex()) {
         if (!clue.isBoardClue) continue
-        if (!MurdokuClueEval.holds(clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features)) {
+        if (!MurdokuClueEval.holds(clue, values, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground)) {
             failures.add(ClueFailure(null, index, clue))
         }
     }
@@ -104,10 +108,14 @@ internal fun startCoverage(
     walkable: Set<Int>,
     victimPerson: Int = 0,
     attributes: IntArray = IntArray(0),
-    features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+    features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+    width: Int = size,
+    height: Int = size,
+    /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+    ground: IntArray = IntArray(0)
 ): CoverageReport {
     val total = walkable.size
-    val emptyValues = IntArray(size * size)
+    val emptyValues = IntArray(width * height)
     val personCell = IntArray(size + 1) { -1 }
     val union = HashSet<Int>()
     val constrainedUnion = HashSet<Int>()
@@ -121,7 +129,7 @@ internal fun startCoverage(
         for (clue in clues) {
             if (clue.suspect != p) continue
             val cells = MurdokuClueEval.candidateCells(
-                clue, emptyValues, size, regions, victimCell, objects, personCell, victimPerson, attributes, features
+                clue, emptyValues, size, regions, victimCell, objects, personCell, victimPerson, attributes, features, width, height, ground
             )
             domain.retainAll(cells)
         }

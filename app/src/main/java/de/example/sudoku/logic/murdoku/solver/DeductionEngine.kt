@@ -57,32 +57,40 @@ internal class DeductionEngine(val rules: List<DeductionRule> = defaultRules()) 
         clues: List<MurdokuClue>,
         objects: IntArray = IntArray(0),
         walkable: Set<Int> = emptySet(),
-        values: IntArray = IntArray(size * size),
+        values: IntArray = IntArray(0),
         marks: List<Int> = emptyList(),
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): DeductionState {
-        val cellCount = size * size
+        val cellCount = width * height
         val obj = if (objects.size == cellCount) objects else IntArray(cellCount)
+        val grnd = if (ground.size == cellCount) ground else IntArray(cellCount)
         val giv = if (givens.size == cellCount) givens else IntArray(cellCount)
         val vals = if (values.size == cellCount) values.copyOf() else IntArray(cellCount)
         // Vorgaben sind feste Platzierungen
         for (i in giv.indices) if (giv[i] != 0) vals[i] = giv[i]
         return DeductionState(
             size = size,
+            width = width,
+            height = height,
             regions = regions,
             victimCell = victimCell,
             victimPerson = victimPerson.coerceIn(0, size),
             givens = giv,
             clues = clues,
             objects = obj,
+            ground = grnd,
             walkable = walkable,
             attributes = attributes,
             features = features,
             values = vals,
             candidates = CandidateSets.initialCandidates(
-                size, regions, victimCell, giv, clues, obj, walkable, vals, marks
+                size, regions, victimCell, giv, clues, obj, walkable, vals, marks, width, height
             ),
             marks = marks
         )

@@ -3,7 +3,9 @@ package de.example.sudoku.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +52,10 @@ import androidx.compose.ui.unit.sp
 import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
 import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
+
+/** Geheim-Toggle (Referenz LevelSelect): TAP_COUNT Tips innerhalb TAP_WINDOW_MS schalten um. */
+private const val TAP_COUNT = 5
+private const val TAP_WINDOW_MS = 2000L
 
 /** Startseite der App: Auswahl des Spiels (Sudoku, Killer-Sudoku oder Murdoku). */
 @Composable
@@ -108,7 +114,9 @@ private fun HomeChoiceButton(title: String, description: String, onClick: () -> 
 fun MurdokuModeMenu(
     onLevels: () -> Unit,
     onDebugClick: () -> Unit,
-    onObjectDebugClick: () -> Unit
+    onObjectDebugClick: () -> Unit,
+    onTutorial: () -> Unit = {},
+    onEditor: () -> Unit = {}
 ) {
     val colors = LocalSudokuColors.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -118,8 +126,16 @@ fun MurdokuModeMenu(
             fontWeight = FontWeight.SemiBold,
             color = colors.title
         )
+        // Tutorial (WP35): zweiphasige Einführung (Demo 4×4 + „Tutorial Wohnung“ 6×6)
+        Button(onClick = onTutorial, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_tutorial_start))
+        }
         Button(onClick = onLevels, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.murdoku_levels_list_title))
+        }
+        // Level-Editor (WP36): eigene Fälle malen
+        OutlinedButton(onClick = onEditor, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.murdoku_editor_menu))
         }
         OutlinedButton(onClick = onDebugClick, modifier = Modifier.fillMaxWidth()) {
             Text("Debug-Ansicht")
@@ -144,9 +160,14 @@ fun MurdokuLevelsPage(
     onGenerateClick: () -> Unit,
     onDeleteLevel: (BundledMurdokuLevel) -> Unit,
     onExportLevel: (BundledMurdokuLevel) -> Unit = {},
+    onEditLevel: ((BundledMurdokuLevel) -> Unit)? = null,
     onBack: () -> Unit,
     onFilterChange: (MurdokuLevelCatalog.Filter) -> Unit = {},
-    initialFilter: MurdokuLevelCatalog.Filter = MurdokuLevelCatalog.Filter()
+    initialFilter: MurdokuLevelCatalog.Filter = MurdokuLevelCatalog.Filter(),
+    /** Geheim-Autor-Toggle (E4): Level des versteckten Autors sichtbar (persistiert). */
+    showHiddenAuthor: Boolean = false,
+    /** Fünf schnelle Tips auf den Titel schalten den Geheim-Autor um (Referenz onSecretTap). */
+    onToggleShowHiddenAuthor: () -> Unit = {}
 ) {
     val colors = LocalSudokuColors.current
     var pendingDelete by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
@@ -155,19 +176,50 @@ fun MurdokuLevelsPage(
     LaunchedEffect(filter) {
         onFilterChange(filter)
     }
-    val entries = remember(levels, solved, bestHints) {
-        MurdokuLevelCatalog.buildEntries(levels, solved, bestHints)
+    // Universum abzüglich des Geheim-Autors, wenn der Toggle aus ist
+    // (Referenz authorVisibleLevels) – Feed für Liste UND Filteroptionen.
+    val authorVisible = remember(levels, showHiddenAuthor) {
+        MurdokuLevelCatalog.authorVisibleLevels(levels, showHiddenAuthor)
+    }
+    val entries = remember(authorVisible, solved, bestHints) {
+        MurdokuLevelCatalog.buildEntries(authorVisible, solved, bestHints)
     }
     val visible = remember(entries, filter) { MurdokuLevelCatalog.filterEntries(entries, filter) }
     val difficulties = remember(entries) { MurdokuLevelCatalog.availableDifficulties(entries) }
     val sizes = remember(entries) { MurdokuLevelCatalog.availableSizes(entries) }
+    // Geheim-Toggle: eine Serie von TAP_COUNT Tips innerhalb TAP_WINDOW_MS schaltet um.
+    val tapTimes = remember { mutableListOf<Long>() }
+    var secretToast by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(secretToast) {
+        if (secretToast != null) {
+            kotlinx.coroutines.delay(1800)
+            secretToast = null
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             stringResource(R.string.murdoku_levels_list_title),
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
-            color = colors.title
+            color = colors.title,
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                val now = System.currentTimeMillis()
+                tapTimes.removeAll { now - it > TAP_WINDOW_MS }
+                tapTimes.add(now)
+                if (tapTimes.size >= TAP_COUNT) {
+                    tapTimes.clear()
+                    secretToast =
+                        if (showHiddenAuthor) R.string.murdoku_garand_off else R.string.murdoku_garand_on
+                    onToggleShowHiddenAuthor()
+                }
+            }
         )
+        secretToast?.let { res ->
+            Text(stringResource(res), fontSize = 13.sp, color = colors.info)
+        }
         // Filter: Schwierigkeit
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
             DifficultyChip(label = stringResource(R.string.murdoku_diff_all), selected = filter.difficulty == null) {
@@ -216,7 +268,8 @@ fun MurdokuLevelsPage(
                 bestHints = entry.bestHints,
                 isOwn = entry.level.generated,
                 onDelete = if (entry.level.generated) ({ pendingDelete = entry.level }) else null,
-                onExport = if (entry.level.generated) ({ onExportLevel(entry.level) }) else null
+                onExport = if (entry.level.generated) ({ onExportLevel(entry.level) }) else null,
+                onEdit = if (onEditLevel != null && entry.level.customLevelId.startsWith("custom:")) ({ onEditLevel(entry.level) }) else null
             )
         }
         Button(onClick = onGenerateClick, modifier = Modifier.fillMaxWidth()) {
@@ -230,7 +283,7 @@ fun MurdokuLevelsPage(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.murdoku_delete_level_title)) },
-            text = { Text(stringResource(R.string.murdoku_delete_level_msg, level.title)) },
+            text = { Text(stringResource(R.string.murdoku_delete_level_msg, localizedLevelTitle(level.title))) },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
@@ -252,7 +305,8 @@ private fun MurdokuLevelCard(
     bestHints: Int? = null,
     isOwn: Boolean = false,
     onDelete: (() -> Unit)? = null,
-    onExport: (() -> Unit)? = null
+    onExport: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null
 ) {
     val colors = LocalSudokuColors.current
     Card(
@@ -272,7 +326,7 @@ private fun MurdokuLevelCard(
             Spacer(Modifier.width(12.dp))
             
             Column(Modifier.weight(1f)) {
-                Text(level.title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
+                Text(localizedLevelTitle(level.title), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.title)
                 Text(
                     "${level.size}×${level.size} · ${stringResource(difficultyLabelRes(level.difficulty))}",
                     fontSize = 13.sp,
@@ -305,6 +359,11 @@ private fun MurdokuLevelCard(
                     }
                 }
             }
+            if (onEdit != null) {
+                TextButton(onClick = onEdit) {
+                    Text(stringResource(R.string.murdoku_editor_open_in_editor), fontSize = 11.sp, color = colors.info)
+                }
+            }
             if (onExport != null) {
                 IconButton(onClick = onExport) {
                     Icon(
@@ -335,6 +394,7 @@ private fun difficultyLabelRes(difficulty: String): Int = when (difficulty) {
     "medium" -> R.string.diff_medium
     "hard" -> R.string.diff_hard
     "expert" -> R.string.murdoku_diff_expert
+    "tutorial" -> R.string.murdoku_diff_tutorial
     else -> R.string.murdoku_diff_uncategorized
 }
 

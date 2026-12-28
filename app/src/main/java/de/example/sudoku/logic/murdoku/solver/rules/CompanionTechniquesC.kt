@@ -42,7 +42,8 @@ internal fun violatedAtPair(
     }
     return MurdokuClueEval.violated(
         clue, trial, state.size, state.regions, state.victimCell, state.objects,
-        personCell, state.victimPerson, attributes = state.attributes, features = state.features
+        personCell, state.victimPerson, attributes = state.attributes, features = state.features,
+        width = state.width, height = state.height, ground = state.ground
     )
 }
 
@@ -346,7 +347,7 @@ internal object GroupRoomRule : DeductionRule {
         val dir = clue.value3 - 1
         val removed = state.candidates[movable].filter { c ->
             val ok = de.example.sudoku.logic.murdoku.clues.ObjectCluePredicates.inDirection8(
-                dir, if (anchorIsExtra) c else anchorCell, if (anchorIsExtra) anchorCell else c, state.size
+                dir, if (anchorIsExtra) c else anchorCell, if (anchorIsExtra) anchorCell else c, state.width
             )
             !ok
         }
@@ -366,10 +367,10 @@ internal object GroupRoomRule : DeductionRule {
         val extras = extraCandidates(state, clue)
         val dir = clue.value3 - 1
         fun dirOk(extraCell: Int, subjectCell: Int): Boolean =
-            de.example.sudoku.logic.murdoku.clues.ObjectCluePredicates.inDirection8(dir, subjectCell, extraCell, state.size)
+            de.example.sudoku.logic.murdoku.clues.ObjectCluePredicates.inDirection8(dir, subjectCell, extraCell, state.width)
         fun clashes(a: Int, b: Int): Boolean =
-            a == b || MurdokuGeometry.rowOf(a, state.size) == MurdokuGeometry.rowOf(b, state.size) ||
-                MurdokuGeometry.colOf(a, state.size) == MurdokuGeometry.colOf(b, state.size)
+            a == b || MurdokuGeometry.rowOf(a, state.width) == MurdokuGeometry.rowOf(b, state.width) ||
+                MurdokuGeometry.colOf(a, state.width) == MurdokuGeometry.colOf(b, state.width)
 
         fun cellsOf(p: Int): Set<Int> = if (cache.cellOf(p) >= 0) setOf(cache.cellOf(p)) else cache.domain(p)
         val subjectCells = cellsOf(clue.suspect).filter { state.regions[it] == room }

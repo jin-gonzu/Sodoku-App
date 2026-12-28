@@ -4,6 +4,7 @@ import de.example.sudoku.logic.murdoku.MurdokuClueEval
 import de.example.sudoku.logic.murdoku.MurdokuGeometry
 import de.example.sudoku.logic.murdoku.MurdokuRules
 import de.example.sudoku.model.MurdokuBoardFeatures
+import de.example.sudoku.model.VOID_REGION
 import de.example.sudoku.model.MurdokuClue
 
 /**
@@ -21,16 +22,27 @@ import de.example.sudoku.model.MurdokuClue
  */
 internal object CandidateSets {
 
-    /** Blockierte Zellen: Objekt drauf und nicht begehbar. */
-    fun blockedCells(objects: IntArray, cellCount: Int, walkable: Set<Int>): BooleanArray =
-        BooleanArray(cellCount) { i -> objects.getOrElse(i) { 0 } != 0 && i !in walkable }
+    /**
+     * Blockierte Zellen: Objekt drauf und nicht begehbar, oder Void-Zelle
+     * (kein Raum, Referenz Board.isOccupiable — nie betretbar, egal was darauf steht).
+     */
+    fun blockedCells(
+        objects: IntArray,
+        cellCount: Int,
+        walkable: Set<Int>,
+        regions: IntArray = IntArray(0)
+    ): BooleanArray =
+        BooleanArray(cellCount) { i ->
+            (regions.isNotEmpty() && i < regions.size && regions[i] == VOID_REGION) ||
+                (objects.getOrElse(i) { 0 } != 0 && i !in walkable)
+        }
 
     /** Strukturelle Kandidatenprüfung (ohne Clue-Auswertung). */
     fun isBaseCandidate(
         cell: Int,
         person: Int,
         values: IntArray,
-        size: Int,
+        width: Int,
         givens: IntArray,
         blocked: BooleanArray,
         marks: List<Int>
@@ -41,12 +53,12 @@ internal object CandidateSets {
         val g = givens[cell]
         if (g != 0 && g != person) return false
         if (MurdokuRules.isMarked(marks, cell, person)) return false
-        val r = MurdokuGeometry.rowOf(cell, size)
-        val c = MurdokuGeometry.colOf(cell, size)
+        val r = MurdokuGeometry.rowOf(cell, width)
+        val c = MurdokuGeometry.colOf(cell, width)
         for (i in 0 until values.size) {
             val v = values[i]
             if (v == 0 || i == cell) continue
-            if (MurdokuGeometry.rowOf(i, size) == r || MurdokuGeometry.colOf(i, size) == c) return false
+            if (MurdokuGeometry.rowOf(i, width) == r || MurdokuGeometry.colOf(i, width) == c) return false
         }
         return true
     }
@@ -66,7 +78,9 @@ internal object CandidateSets {
         objects: IntArray,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): Boolean {
         val trial = values.copyOf()
         val personCell = IntArray(size + 1) { -1 }
@@ -75,7 +89,7 @@ internal object CandidateSets {
         personCell[person] = cell
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         return clues.none {
-            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes, features)
+            MurdokuClueEval.violated(it, trial, size, regions, victimCell, obj, personCell, victimPerson, attributes, features, ground = ground)
         }
     }
 
@@ -83,14 +97,14 @@ internal object CandidateSets {
     fun baseCandidates(
         person: Int,
         values: IntArray,
-        size: Int,
+        width: Int,
         givens: IntArray,
         blocked: BooleanArray,
         marks: List<Int>
     ): List<Int> {
         val out = mutableListOf<Int>()
         for (cell in values.indices) {
-            if (isBaseCandidate(cell, person, values, size, givens, blocked, marks)) out.add(cell)
+            if (isBaseCandidate(cell, person, values, width, givens, blocked, marks)) out.add(cell)
         }
         return out
     }
@@ -113,17 +127,21 @@ internal object CandidateSets {
         marks: List<Int>,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3). */
+        ground: IntArray = IntArray(0)
     ): List<Int> {
         val obj = if (objects.size == values.size) objects else IntArray(values.size)
         val personCell = IntArray(size + 1) { -1 }
         for (i in values.indices) if (values[i] != 0) personCell[values[i]] = i
-        return baseCandidates(person, values, size, givens, blocked, marks).filter { cell ->
+        return baseCandidates(person, values, width, givens, blocked, marks).filter { cell ->
             values[cell] = person
             personCell[person] = cell
             val ok = try {
                 clues.none {
-                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes, features)
+                    MurdokuClueEval.violated(it, values, size, regions, victimCell, obj, personCell, victimPerson, attributes, features, width, height, ground)
                 }
             } finally {
                 values[cell] = 0
@@ -147,14 +165,16 @@ internal object CandidateSets {
         objects: IntArray,
         walkable: Set<Int>,
         values: IntArray,
-        marks: List<Int>
+        marks: List<Int>,
+        width: Int = size,
+        height: Int = size
     ): Array<MutableSet<Int>> {
-        val cellCount = size * size
+        val cellCount = width * height
         val obj = if (objects.size == cellCount) objects else IntArray(cellCount)
-        val blocked = blockedCells(obj, cellCount, walkable)
+        val blocked = blockedCells(obj, cellCount, walkable, regions)
         return Array(size + 1) { p ->
             if (p == 0) mutableSetOf()
-            else baseCandidates(p, values, size, givens, blocked, marks).toMutableSet()
+            else baseCandidates(p, values, width, givens, blocked, marks).toMutableSet()
         }
     }
 }

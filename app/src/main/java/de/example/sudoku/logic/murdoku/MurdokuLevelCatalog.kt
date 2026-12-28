@@ -8,6 +8,20 @@ package de.example.sudoku.logic.murdoku
  */
 object MurdokuLevelCatalog {
 
+    /**
+     * Der Geheim-Autor (Referenz levels.ts HIDDEN_AUTHOR): seine Level sind in der
+     * Liste versteckt, bis der Spieler sie mit dem Geheim-Toggle (fünf schnelle
+     * Tips auf den Listentitel) freischaltet. Standardmäßig aus.
+     */
+    const val HIDDEN_AUTHOR = "Manuel Garand"
+
+    /** Universum der Liste abzüglich des Geheim-Autors (Referenz authorVisibleLevels). */
+    fun authorVisibleLevels(
+        levels: List<BundledMurdokuLevel>,
+        showHidden: Boolean
+    ): List<BundledMurdokuLevel> =
+        if (showHidden) levels else levels.filter { it.author != HIDDEN_AUTHOR }
+
     /** Ein Listeneintrag: Level + gelöster Status + beste Tippzahl (Solo-Medaille bei 0). */
     data class Entry(
         val level: BundledMurdokuLevel,
@@ -21,7 +35,7 @@ object MurdokuLevelCatalog {
     /** Filterauswahl (persistierbar, Referenz LevelFilter). */
     data class Filter(
         val difficulty: String? = null,   // null = alle
-        val size: Int? = null,            // null = alle (Brettfläche n*n als Schlüssel)
+        val size: Int? = null,            // null = alle (Brettfläche width*height als Schlüssel)
         val status: Status = Status.ALL
     )
 
@@ -53,18 +67,39 @@ object MurdokuLevelCatalog {
     /** Filter anwenden (Referenz filterLevels). */
     fun filterEntries(entries: List<Entry>, filter: Filter): List<Entry> = entries.filter { e ->
         (filter.difficulty == null || e.level.difficulty == filter.difficulty) &&
-            (filter.size == null || e.level.size * e.level.size == filter.size) &&
+            (filter.size == null || e.level.width * e.level.height == filter.size) &&
             (filter.status == Status.ALL ||
                 (filter.status == Status.SOLVED) == e.solved)
     }
 
     /** Vorhandene Größen (Fläche n*n), aufsteigend (Referenz availableSizes). */
     fun availableSizes(entries: List<Entry>): List<Int> =
-        entries.map { it.level.size * it.level.size }.distinct().sorted()
+        entries.map { it.level.width * it.level.height }.distinct().sorted()
 
     /** Vorhandene Schwierigkeitsstufen in fester Reihenfolge, leere ausgeblendet. */
     fun availableDifficulties(entries: List<Entry>): List<String> =
         BundledMurdokuLevel.DIFFICULTY_ORDER.filter { d -> entries.any { it.level.difficulty == d } }
+
+    /**
+     * Nächstes Level nach [current] innerhalb der (sortierten, gefilterten) Liste
+     * (Referenz nextLevel): der erste Eintrag, der NACH current sortiert, sonst
+     * Umschlag ans Listenende → erster anderer Eintrag; null ohne weitere Level.
+     */
+    fun nextEntry(current: Entry, filtered: List<Entry>): Entry? {
+        val others = filtered.filter { it.levelId != current.levelId }
+        if (others.isEmpty()) return null
+        return others.firstOrNull { compareEntries(current, it) < 0 } ?: others.first()
+    }
+
+    /**
+     * Vorheriges Level vor [current] (Referenz prevLevel): der letzte Eintrag, der
+     * VOR current sortiert, sonst Umschlag zum Listenanfang → letzter anderer Eintrag.
+     */
+    fun prevEntry(current: Entry, filtered: List<Entry>): Entry? {
+        val others = filtered.filter { it.levelId != current.levelId }
+        if (others.isEmpty()) return null
+        return others.lastOrNull { compareEntries(it, current) < 0 } ?: others.last()
+    }
 }
 
 /** Erstellt einen Filter aus persistierten Werten (für DataStore, WP34). */

@@ -42,11 +42,23 @@ enum class HelpMode(@StringRes val labelRes: Int) {
 /** Titel der Einstellungs-Gruppe (murdoku_help_title ist bereits der Hilfe-Dialog). */
 val HELP_MODE_TITLE_RES: Int get() = R.string.murdoku_help_mode_title
 
+/**
+ * App-Sprache (WP37, D3): SYSTEM folgt der Gerätesprache, sonst fester
+ * BCP-47-Tag. Wird beim Activity-Start als Context-Locale angewendet
+ * (siehe AppLocale.kt) und in den Einstellungen umgeschaltet.
+ */
+enum class AppLanguage(@StringRes val labelRes: Int, val tag: String?) {
+    SYSTEM(R.string.lang_system, null),
+    GERMAN(R.string.lang_german, "de"),
+    ENGLISH(R.string.lang_english, "en")
+}
+
 data class Settings(
     val showErrors: Boolean = false,
     val theme: AppTheme = AppTheme.LIGHT,
     val autoCandidates: Boolean = false,
-    val helpMode: HelpMode = HelpMode.FULL
+    val helpMode: HelpMode = HelpMode.FULL,
+    val language: AppLanguage = AppLanguage.SYSTEM
 )
 
 /**

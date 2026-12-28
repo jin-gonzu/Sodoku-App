@@ -94,7 +94,7 @@ fun MurdokuGenerateDialog(
                     MurdokuThemes.ALL.forEach { theme ->
                         SizeChip(
                             selected = themeId == theme.id,
-                            label = theme.displayName
+                            label = themeTitle(theme.id, theme.displayName)
                         ) { themeId = theme.id }
                     }
                 }

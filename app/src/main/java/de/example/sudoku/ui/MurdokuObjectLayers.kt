@@ -39,8 +39,8 @@ internal data class ObjectGroup(
  * in der Zelle selbst gezeichnet; Gruppen mit mehr als einer Zelle zeichnet
  * das Board als ein Sprite über alle Zellen hinweg.
  */
-private fun objectGroups(objects: List<Int>, size: Int): List<ObjectGroup> {
-    if (objects.isEmpty() || size <= 0) return emptyList()
+private fun objectGroups(objects: List<Int>, width: Int, height: Int): List<ObjectGroup> {
+    if (objects.isEmpty() || width <= 0 || height <= 0) return emptyList()
     val visited = BooleanArray(objects.size)
     val groups = mutableListOf<ObjectGroup>()
 
@@ -53,13 +53,13 @@ private fun objectGroups(objects: List<Int>, size: Int): List<ObjectGroup> {
         while (stack.isNotEmpty()) {
             val i = stack.removeLast()
             cells.add(i)
-            val r = i / size
-            val c = i % size
+            val r = i / width
+            val c = i % width
             val neighbours = listOfNotNull(
-                if (r > 0) i - size else null,
-                if (r < size - 1) i + size else null,
+                if (r > 0) i - width else null,
+                if (r < height - 1) i + width else null,
                 if (c > 0) i - 1 else null,
-                if (c < size - 1) i + 1 else null
+                if (c < width - 1) i + 1 else null
             )
             for (nb in neighbours) {
                 if (!visited[nb] && objects[nb] == type) {
@@ -77,13 +77,46 @@ private fun objectGroups(objects: List<Int>, size: Int): List<ObjectGroup> {
     return groups
 }
 
-/** Mehrzellen-Gruppen des Boards (Teppiche und über mehrere Zellen reichende Objekte). */
+/**
+ * Mehrzellen-Gruppen des Boards: Teppiche (Boden-Ebene, Referenz Tile.ground –
+ * auch unter einem Top-Objekt, E3) und über mehrere Zellen reichende Top-Objekte.
+ */
 internal fun murdokuMultiGroups(state: MurdokuState): List<ObjectGroup> {
-    val groups = objectGroups(state.objects, state.size)
-    return groups.filter { g ->
-        g.type == MurdokuObject.CARPET.ordinal + 1 ||
-            (g.cells.size > 1 && MurdokuObject.entries[g.type - 1].maxCells > 1)
+    val carpetType = MurdokuObject.CARPET.ordinal + 1
+    val top = objectGroups(state.objects, state.width, state.height)
+        .filter { g -> g.type != carpetType && g.cells.size > 1 && MurdokuObject.entries[g.type - 1].maxCells > 1 }
+    // Teppich-Gruppen aus der Boden-Ebene (auch einzellige, immer prozedural);
+    // zusammenhängende Teppich-Zellen bilden EINE Gruppe, Top-Objekte stören nicht.
+    val carpetSet = state.ground.withIndex().filter { it.value == carpetType }.map { it.index }.toSet()
+    val carpet = mutableListOf<ObjectGroup>()
+    val visited = mutableSetOf<Int>()
+    for (start in carpetSet) {
+        if (start in visited) continue
+        val cells = mutableListOf<Int>()
+        val stack = ArrayDeque<Int>()
+        stack.addLast(start)
+        visited.add(start)
+        while (stack.isNotEmpty()) {
+            val i = stack.removeLast()
+            cells.add(i)
+            val r = i / state.width
+            val c = i % state.width
+            val neighbours = listOfNotNull(
+                if (r > 0) i - state.width else null,
+                if (r < state.height - 1) i + state.width else null,
+                if (c > 0) i - 1 else null,
+                if (c < state.width - 1) i + 1 else null
+            )
+            for (nb in neighbours) {
+                if (nb in carpetSet && nb !in visited) {
+                    visited.add(nb)
+                    stack.addLast(nb)
+                }
+            }
+        }
+        carpet.add(ObjectGroup(carpetType, cells))
     }
+    return carpet + top
 }
 
 /** Eine Objekt-Ebene in Zeichenreihenfolge: Teppiche, Mehrzellen-Objekte, Ein-Zellen-Objekte (+ deren Hintergründe). */
@@ -120,8 +153,8 @@ internal sealed interface ObjectLayer {
 internal fun murdokuObjectLayers(state: MurdokuState): List<ObjectLayer> {
     val multi = murdokuMultiGroups(state)
     val multiCells = multi.flatMap { it.cells }.toSet()
-    val n = state.size
-    val singles = (0 until n * n).filter { state.objects.getOrElse(it) { 0 } != 0 && it !in multiCells }
+    val n = state.width * state.height
+    val singles = (0 until n).filter { state.objects.getOrElse(it) { 0 } != 0 && it !in multiCells }
     val carpets = multi.filter { it.type == MurdokuObject.CARPET.ordinal + 1 }.map { ObjectLayer.Multi(it) }
     // Mehrzellen-Objekte mit zweiter Ebene (Bett, Auto) haben zwei Ebenen: zuerst das
     // Basis-Sprite, dann die obj_*_02-Ebene darüber.

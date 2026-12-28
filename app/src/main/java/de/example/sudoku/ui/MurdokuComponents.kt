@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
@@ -41,6 +43,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -61,6 +67,7 @@ internal fun HoldToResetButton(
 ) {
     var pressing by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf(0f) }
+    var showConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(pressing) {
         if (!pressing) {
             progress = 0f
@@ -88,6 +95,18 @@ internal fun HoldToResetButton(
                         pressing = false
                     })
                 }
+            }
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+                if (!enabled) disabled()
+                onClick {
+                    if (!enabled) false
+                    else {
+                        showConfirm = true
+                        true
+                    }
+                }
             },
         contentAlignment = Alignment.Center
     ) {
@@ -100,9 +119,27 @@ internal fun HoldToResetButton(
         )
         Icon(
             imageVector = Icons.Default.Delete,
-            contentDescription = contentDescription,
+            contentDescription = null,
             tint = if (enabled) Color(0xFF1F1F1F) else Color(0xFFBDBDBD),
             modifier = Modifier.size(20.dp)
+        )
+    }
+    if (showConfirm) {
+        AlertDialog(
+            onDismissRequest = { showConfirm = false },
+            title = { Text(stringResource(R.string.murdoku_reset_confirm_title)) },
+            text = { Text(stringResource(R.string.murdoku_reset_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showConfirm = false
+                    onReset()
+                }) { Text(stringResource(R.string.btn_reset)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfirm = false }) {
+                    Text(stringResource(R.string.dialog_cancel))
+                }
+            }
         )
     }
 }
@@ -212,10 +249,11 @@ internal fun MurdokuActionButton(
     enabled: Boolean,
     contentDescription: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Box(
-        Modifier
+        modifier
             .size(44.dp)
             .clip(CircleShape)
             .background(if (enabled) container else Color(0xFFE0E0E0))

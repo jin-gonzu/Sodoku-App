@@ -1,6 +1,8 @@
 package de.example.sudoku.ui
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,9 +50,13 @@ import de.example.sudoku.R
 import de.example.sudoku.SudokuViewModel
 import de.example.sudoku.data.GameRepository
 import de.example.sudoku.logic.murdoku.BundledMurdokuLevel
+import de.example.sudoku.logic.murdoku.levelId
 import de.example.sudoku.logic.murdoku.MurdokuLevelCatalog
+import de.example.sudoku.logic.murdoku.MurdokuDeepLink
+import de.example.sudoku.logic.murdoku.MurdokuDeepLinks
 import de.example.sudoku.logic.murdoku.murdokuFilterFromMap
 import de.example.sudoku.logic.murdoku.MurdokuLevelJson
+import de.example.sudoku.logic.murdoku.editor.CustomLevelStore
 import de.example.sudoku.logic.murdoku.generator.GeneratedLevelStore
 import de.example.sudoku.model.GameMode
 import de.example.sudoku.model.personLabel
@@ -61,14 +67,27 @@ import kotlinx.coroutines.withContext
 
 private enum class AppScreen {
     HOME, GAME, MURDOKU_LEVELS, MURDOKU_LEVELS_LIST,
-    STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG
+    STATS, SETTINGS, MURDOKU_DEBUG, MURDOKU_OBJECT_DEBUG, MURDOKU_EDITOR
 }
 
 /** Welches Spiel in der App läuft: Sudoku oder Murdoku. */
 private enum class GameKind { SUDOKU, MURDOKU }
 
+/** Löst die umschließende Activity auf (auch durch gewrappte Contexte hindurch). */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @Composable
-fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: UpdateManager) {
+fun SudokuApp(
+    vm: SudokuViewModel,
+    murdokuVm: MurdokuViewModel,
+    updateManager: UpdateManager,
+    /** Deep-Link der Activity (E4): murdoku://game/<id>, //tutorial, //generate, //editor. */
+    deepLink: String? = null
+) {
     val state by vm.state.collectAsStateWithLifecycle()
     val murdokuState by murdokuVm.state.collectAsStateWithLifecycle()
     val stats by vm.stats.collectAsStateWithLifecycle()
@@ -83,9 +102,11 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var murdokuFilter by remember { mutableStateOf(MurdokuLevelCatalog.Filter()) }
     LaunchedEffect(context, murdokuLevelsVersion) {
         murdokuLevels = withContext(Dispatchers.Default) {
-            // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher).
+            // Mitgelieferte Level aus den Assets plus bereits generierte (JSON im App-Speicher)
+            // und eigene Editor-Level (WP36).
             MurdokuLevelJson.loadFromAssetsAsync(context) +
-                GeneratedLevelStore.loadAll(context).map { it.toBundled() }
+                GeneratedLevelStore.loadAll(context).map { it.toBundled() } +
+                CustomLevelStore.loadAll(context).map { it.toBundled() }
         }
     }
 
@@ -99,22 +120,34 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
     var murdokuGenThemeId by rememberSaveable { mutableStateOf<String?>(null) }
     var noteMode by rememberSaveable { mutableStateOf(false) }
     var murdokuTool by rememberSaveable { mutableStateOf(MurdokuTool.PLACE) }
+    /** Tutorial-Phase (WP35): 0 = aus, 1 = Demo 4×4, 2 = Tutorial Wohnung 6×6. */
+    var tutorialPhase by rememberSaveable { mutableStateOf(0) }
     var murdokuDebugLevel by rememberSaveable { mutableStateOf(-1) }
+    /** Level, das im Editor geöffnet werden soll („Im Editor öffnen“), null = Entwurf/neu. */
+    var editorInitialLevel by remember { mutableStateOf<BundledMurdokuLevel?>(null) }
     var winDismissed by rememberSaveable { mutableStateOf(false) }
     /** Anstehender Modus-Wechsel mit Bestätigungsfrage (Issue #37), null = kein Dialog. */
     var pendingModeSwitch by rememberSaveable { mutableStateOf<String?>(null) }
 
-    /** Finde das nächste Level nach dem aktuellen Level in der gefilterten Liste. */
-    fun findNextLevel(currentLevelId: String): BundledMurdokuLevel? {
+    /**
+     * Nachbar-Level des aktuellen Levels in der (sortierten, gefilterten) Liste —
+     * dieselbe Liste, die die Level-Auswahl anbietet: Gelöst-Stempel, persistierter
+     * Filter, Geheim-Autor-Toggle (E4). Umschlag am Listenende/-anfang wie Referenz
+     * nextLevel/prevLevel; null ohne weiteres Level. Genutzt vom Gewinn-Dialog
+     * („Nächstes Level“) und den n/p-Tastenkürzeln.
+     */
+    fun findNeighborLevel(currentLevelId: String, forward: Boolean): BundledMurdokuLevel? {
         if (murdokuLevels.isEmpty()) return null
-        val currentSolved = murdokuVm.solvedLevels.value
-        val currentBestHints = murdokuVm.bestHints.value
-        val entries = MurdokuLevelCatalog.buildEntries(murdokuLevels, currentSolved, currentBestHints)
+        val universe = MurdokuLevelCatalog.authorVisibleLevels(
+            murdokuLevels, murdokuVm.showHiddenAuthor.value
+        )
+        val entries = MurdokuLevelCatalog.buildEntries(
+            universe, murdokuVm.solvedLevels.value, murdokuVm.bestHints.value
+        )
         val filtered = MurdokuLevelCatalog.filterEntries(entries, murdokuFilter)
-        val currentIndex = filtered.indexOfFirst { it.levelId == currentLevelId }
-        return if (currentIndex >= 0 && currentIndex < filtered.size - 1) {
-            filtered[currentIndex + 1].level
-        } else null
+        val current = filtered.firstOrNull { it.levelId == currentLevelId } ?: return null
+        return if (forward) MurdokuLevelCatalog.nextEntry(current, filtered)?.level
+        else MurdokuLevelCatalog.prevEntry(current, filtered)?.level
     }
 
     /** Sudoku-Modus starten; gilt der laufende Stand als angefangen, vorher fragen (Issue #37). */
@@ -138,6 +171,58 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
         noteMode = false
         murdokuTool = MurdokuTool.PLACE
         currentScreen = AppScreen.GAME
+    }
+
+    /** Tutorial-Phase starten (WP35): eigenes Level mit eigenem Save-Slot („tutorial:…“). */
+    fun startTutorial(phase: Int) {
+        gameKind = GameKind.MURDOKU
+        vm.setLastKind(GameKind.MURDOKU.name)
+        tutorialPhase = phase
+        murdokuVm.startTutorial(phase)
+        noteMode = false
+        murdokuTool = MurdokuTool.PLACE
+        currentScreen = AppScreen.GAME
+    }
+
+    /** Tutorial verlassen: Flow beenden und zurück zum Murdoku-Menü. */
+    fun exitTutorial() {
+        murdokuVm.endTutorial()
+        tutorialPhase = 0
+        currentScreen = AppScreen.MURDOKU_LEVELS
+    }
+
+    // Deep-Link-Auswertung (E4, Referenz App.tsx initialScreen): Ziel-Screen direkt
+    // öffnen statt Home. Game wartet auf die geladenen Level (Suche nach levelId);
+    // jeder Link wird nur einmal ausgewertet.
+    var handledDeepLink by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(deepLink, murdokuLevels.size) {
+        val link = deepLink ?: return@LaunchedEffect
+        if (handledDeepLink == link) return@LaunchedEffect
+        when (val route = MurdokuDeepLinks.parse(link)) {
+            is MurdokuDeepLink.Game -> {
+                val targetId = route.levelId
+                if (murdokuLevels.isNotEmpty()) {
+                    handledDeepLink = link
+                    murdokuLevels.firstOrNull { it.levelId() == targetId }
+                        ?.let { startMurdokuLevel(it) }
+                }
+            }
+            MurdokuDeepLink.Tutorial -> {
+                handledDeepLink = link
+                startTutorial(1)
+            }
+            MurdokuDeepLink.Generate -> {
+                handledDeepLink = link
+                gameKind = GameKind.MURDOKU
+                showMurdokuGenerateDialog = true
+            }
+            MurdokuDeepLink.Editor -> {
+                handledDeepLink = link
+                editorInitialLevel = null
+                currentScreen = AppScreen.MURDOKU_EDITOR
+            }
+            null -> handledDeepLink = link
+        }
     }
 
     // Timer: läuft nur, solange die App im Vordergrund ist und weder Statistik/Einstellungen
@@ -234,7 +319,9 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                     } else MurdokuModeMenu(
                         onLevels = { currentScreen = AppScreen.MURDOKU_LEVELS_LIST },
                         onDebugClick = { murdokuDebugLevel = -1; currentScreen = AppScreen.MURDOKU_DEBUG },
-                        onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG }
+                        onObjectDebugClick = { currentScreen = AppScreen.MURDOKU_OBJECT_DEBUG },
+                        onTutorial = { startTutorial(1) },
+                        onEditor = { editorInitialLevel = null; currentScreen = AppScreen.MURDOKU_EDITOR }
                     )
                 }
                 AppScreen.MURDOKU_LEVELS_LIST -> {
@@ -278,15 +365,25 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                                 showMurdokuGenerateDialog = true
                             },
                             onDeleteLevel = { level ->
-                                if (level.generatedSeed >= 0) {
+                                if (level.customLevelId.startsWith("custom:")) {
+                                    // Eigenes Editor-Level (WP36)
+                                    CustomLevelStore.delete(context, level.customLevelId.removePrefix("custom:"))
+                                    murdokuLevelsVersion++
+                                } else if (level.generatedSeed >= 0) {
                                     GeneratedLevelStore.delete(context, level.generatedSeed, level.size)
                                     murdokuLevelsVersion++
                                 }
                             },
                             onExportLevel = { level -> shareLevelJson(context, level) },
+                            onEditLevel = { level ->
+                                editorInitialLevel = level
+                                currentScreen = AppScreen.MURDOKU_EDITOR
+                            },
                             onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
                             onFilterChange = { newFilter -> murdokuFilter = newFilter },
-                            initialFilter = initialFilter
+                            initialFilter = initialFilter,
+                            showHiddenAuthor = murdokuVm.showHiddenAuthor.collectAsStateWithLifecycle().value,
+                            onToggleShowHiddenAuthor = { murdokuVm.toggleShowHiddenAuthor() }
                         )
                     }
                 }
@@ -308,6 +405,15 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         onBack = { currentScreen = AppScreen.MURDOKU_LEVELS }
                     )
                 }
+                AppScreen.MURDOKU_EDITOR -> {
+                    // Level-Editor (WP36): Entwurf bzw. „Im Editor öffnen“, eigene Level in der Liste
+                    EditorScreen(
+                        onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
+                        onPlay = { level -> startMurdokuLevel(level) },
+                        initialLevel = editorInitialLevel,
+                        onLevelsChanged = { murdokuLevelsVersion++ }
+                    )
+                }
                 AppScreen.GAME -> {
                     if (gameKind == GameKind.MURDOKU) {
                         MurdokuContent(
@@ -315,17 +421,33 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                             showErrors = settings.showErrors,
                             tool = murdokuTool,
                             onToolChange = { murdokuTool = it },
-                            onBack = { currentScreen = AppScreen.MURDOKU_LEVELS },
+                            onBack = {
+                                if (tutorialPhase != 0) exitTutorial() else currentScreen = AppScreen.MURDOKU_LEVELS
+                            },
                             onNextLevel = {
-                                val currentLevelId = murdokuState.levelId
-                                val nextLevel = findNextLevel(currentLevelId)
-                                if (nextLevel != null) {
-                                    startMurdokuLevel(nextLevel)
+                                if (tutorialPhase != 0) {
+                                    exitTutorial()
                                 } else {
-                                    // Kein nächstes Level: zurück zur Level-Liste
-                                    currentScreen = AppScreen.MURDOKU_LEVELS_LIST
+                                    val currentLevelId = murdokuState.levelId
+                                    val nextLevel = findNeighborLevel(currentLevelId, forward = true)
+                                    if (nextLevel != null) {
+                                        startMurdokuLevel(nextLevel)
+                                    } else {
+                                        // Kein nächstes Level: zurück zur Level-Liste
+                                        currentScreen = AppScreen.MURDOKU_LEVELS_LIST
+                                    }
                                 }
-                            }
+                            },
+                            // n/p-Tastaturnavigation (E4): nur außerhalb des Tutorials.
+                            onPrevLevel = {
+                                if (tutorialPhase == 0) {
+                                    findNeighborLevel(murdokuState.levelId, forward = false)
+                                        ?.let { startMurdokuLevel(it) }
+                                }
+                            },
+                            // Tutorial (WP35): Verdict „Weiter“ lädt Phase 2
+                            onTutorialAdvance = { startTutorial(2) },
+                            onTutorialExit = { exitTutorial() }
                         )
                     } else {
                         GameContent(
@@ -359,6 +481,12 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
                         onHelpModeChange = { mode ->
                             vm.setHelpMode(mode)
                             murdokuVm.setHelpMode(mode)
+                        },
+                        language = settings.language,
+                        onLanguageChange = { lang ->
+                            vm.setLanguage(lang)
+                            // Locale wirkt über attachBaseContext – Activity neu aufbauen
+                            context.findActivity()?.recreate()
                         },
                         onOpenStats = { currentScreen = AppScreen.STATS },
                         updateManager = updateManager
@@ -463,6 +591,17 @@ fun SudokuApp(vm: SudokuViewModel, murdokuVm: MurdokuViewModel, updateManager: U
  * Clues sind enthalten). Nicht-generierte Level haben kein JSON im App-Speicher.
  */
 private fun shareLevelJson(context: Context, level: BundledMurdokuLevel) {
+    // Eigenes Editor-Level (WP36): komplettes Editor-JSON aus dem Custom-Store
+    if (level.customLevelId.startsWith("custom:")) {
+        val json = CustomLevelStore.readJson(context, level.customLevelId.removePrefix("custom:")) ?: return
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/json"
+            putExtra(Intent.EXTRA_SUBJECT, level.title)
+            putExtra(Intent.EXTRA_TEXT, json)
+        }
+        context.startActivity(Intent.createChooser(send, null))
+        return
+    }
     if (level.generatedSeed < 0) return
     val json = GeneratedLevelStore.readJson(context, level.generatedSeed, level.size) ?: return
     val send = Intent(Intent.ACTION_SEND).apply {

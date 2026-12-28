@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.Build
 import de.example.sudoku.R
+import de.example.sudoku.model.AppLanguage
 import de.example.sudoku.model.AppTheme
 import de.example.sudoku.model.HelpMode
 import de.example.sudoku.update.UpdateManager
@@ -49,6 +50,8 @@ fun SettingsScreen(
     onThemeChange: (AppTheme) -> Unit,
     helpMode: HelpMode = HelpMode.FULL,
     onHelpModeChange: (HelpMode) -> Unit = {},
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
     onOpenStats: () -> Unit = {},
     updateManager: UpdateManager
 ) {
@@ -93,6 +96,39 @@ fun SettingsScreen(
                             theme = theme,
                             isSelected = currentTheme == theme,
                             onSelect = { onThemeChange(theme) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // Sprache (WP37, D3): Auswahl wendet die Locale über recreate() an
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(R.string.settings_language),
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.title
+                )
+                AppLanguage.entries.forEach { lang ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onLanguageChange(lang) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = language == lang,
+                            onClick = { onLanguageChange(lang) }
+                        )
+                        Text(
+                            stringResource(lang.labelRes),
+                            fontSize = 14.sp,
+                            color = colors.title
                         )
                     }
                 }

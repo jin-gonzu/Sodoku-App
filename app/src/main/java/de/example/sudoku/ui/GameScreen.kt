@@ -20,6 +20,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,11 +67,13 @@ internal fun GameContent(
     }
     Spacer(Modifier.height(10.dp))
 
+    val loadingDescription = stringResource(R.string.msg_generating)
     Box {
         SudokuBoard(state = s, showErrors = showErrors, showAutoNotes = autoCandidates, onSelect = vm::selectCell)
         if (s.isLoading) {
             Box(
-                Modifier.matchParentSize().background(colors.boardBackground.copy(alpha = 0.7f)),
+                Modifier.matchParentSize().background(colors.boardBackground.copy(alpha = 0.7f))
+                    .semantics { contentDescription = loadingDescription },
                 contentAlignment = Alignment.Center
             ) {
                 CircularProgressIndicator()
@@ -114,7 +120,10 @@ internal fun GameContent(
     Text(
         s.message.asString(),
         color = if (s.message.isError) colors.error else colors.info,
-        fontSize = 13.sp
+        fontSize = 13.sp,
+        // Spielmeldungen sollen Screenreader höflich (ohne aktuelle Ansage zu
+        // unterbrechen) vorlesen – TalkBack kündigt Änderungen dann an.
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
     )
     Spacer(Modifier.height(10.dp))
 

@@ -1,7 +1,15 @@
 package de.example.sudoku.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
 import de.example.sudoku.R
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.personLabel
@@ -47,4 +55,22 @@ fun MurdokuMessage.asString(
     MurdokuMessage.NoHint -> stringResource(R.string.murdoku_msg_no_hint)
     MurdokuMessage.Conflict -> stringResource(R.string.msg_conflict)
     MurdokuMessage.WrongPerson -> stringResource(R.string.msg_wrong)
+}
+
+@Composable
+internal fun MurdokuStatusMessage(
+    message: MurdokuMessage,
+    victimPerson: Int,
+    personName: (Int) -> String,
+    modifier: Modifier = Modifier
+) {
+    Text(
+        text = message.asString(victimPerson, personName),
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        color = if (message.isError) Color(0xFFB3261E) else Color(0xFF444442),
+        fontSize = 13.sp,
+        lineHeight = 17.sp,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+    )
 }

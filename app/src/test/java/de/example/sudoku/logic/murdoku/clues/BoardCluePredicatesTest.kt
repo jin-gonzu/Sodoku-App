@@ -14,7 +14,7 @@ import org.junit.Test
 class BoardCluePredicatesTest {
 
     private fun ctx(values: IntArray, size: Int, regions: IntArray, objects: IntArray) =
-        EvalContext(values, size, regions, size * size, objects, IntArray(0), null, 0)
+        EvalContext(values, size, regions, size, size, size * size, objects, IntArray(0), null, 0)
 
     @Test
     fun `PERSONS_ON_OBJECT haelt bei exakter Zahl und ist bei Ueberzahlung verletzt`() {
@@ -50,7 +50,7 @@ class BoardCluePredicatesTest {
         // Fix-Modell: Opfer liegt fest auf Zelle 5 (Objekt-Typ 1), kein Verdaechtiger dort.
         val objects = IntArray(16).also { it[5] = 1; it[0] = 2 }
         val regions = IntArray(16)
-        val fixCtx = EvalContext(IntArray(16), 4, regions, 5, objects, IntArray(0), null, 0)
+        val fixCtx = EvalContext(IntArray(16), 4, regions, 4, 4, 5, objects, IntArray(0), null, 0)
         val clue = MurdokuClue(0, MurdokuClueType.PERSONS_ON_OBJECT, other = 1, value = 1, value2 = 1)
         assertTrue(BoardCluePredicates.PersonsOnObject.holds(clue, fixCtx))
         val clue2 = MurdokuClue(0, MurdokuClueType.PERSONS_ON_OBJECT, other = 1, value = 2, value2 = 2)

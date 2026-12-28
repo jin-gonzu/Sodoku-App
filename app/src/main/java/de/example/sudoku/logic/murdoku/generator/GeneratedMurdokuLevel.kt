@@ -54,22 +54,20 @@ data class GeneratedMurdokuLevel(
         val bundledRoomNames: List<String> = if (roomNames.isNotEmpty()) {
             List(regionCount) { r -> roomNames.getOrElse(r) { "" } }
         } else emptyList()
-        // Teppich: CARPET (ordinal+1) auf die carpetCells verteilen — die Top-Zelle
-        // bleibt leer oder begehbar, der Teppich liegt darunter (Ground-Layer).
-        val bundledObjects = objects.toMutableList()
-        if (carpetCells.size == bundledObjects.size) {
-            for (i in carpetCells.indices) {
-                if (carpetCells[i] && bundledObjects[i] == 0) {
-                    bundledObjects[i] = de.example.sudoku.model.MurdokuObject.CARPET.ordinal + 1
-                }
-            }
-        }
+        // Teppich: eigene Boden-Ebene (Referenz Tile.ground) – CARPET (ordinal+1)
+        // auf die carpetCells, objects bleibt die Top-Ebene. Ein Teppich unter
+        // einem begehbaren Top-Objekt (Stuhl, Bett) geht so nicht mehr verloren (E3).
+        val carpet = de.example.sudoku.model.MurdokuObject.CARPET.ordinal + 1
+        val bundledGround = if (carpetCells.size == regions.size) {
+            carpetCells.map { if (it) carpet else 0 }
+        } else emptyList()
         return BundledMurdokuLevel(
         title = title,
         size = size,
         regions = regions,
         regionNames = regionNames,
-        objects = bundledObjects,
+        objects = objects,
+        ground = bundledGround,
         names = names,
         attributes = attributes,
         // Opfer-Clue als Anzeigetext an der Opfer-Karte (logisch durch die Konstruktion wahr).

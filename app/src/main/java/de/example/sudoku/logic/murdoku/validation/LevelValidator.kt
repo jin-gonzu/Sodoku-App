@@ -68,9 +68,13 @@ internal object LevelValidator {
         nodeLimit: Long = nodeLimitFor(size),
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3; leer = keine Boden-Objekte). */
+        ground: IntArray = IntArray(0)
     ): ValidationResult {
-        val givens = IntArray(size * size)
+        val givens = IntArray(width * height)
         val solver = MurdokuSolver(
             size = size,
             regions = regions,
@@ -78,10 +82,13 @@ internal object LevelValidator {
             givens = givens,
             clues = clues,
             objects = objects,
-            walkable = walkableCellsOf(objects.toList()).toSet(),
+            walkable = walkableCellsOf(objects = objects.toList(), ground = ground.toList(), regions = regions.toList()).toSet(),
             victimPerson = victimPerson,
             attributes = attributes,
-            features = features
+            features = features,
+            width = width,
+            height = height,
+            ground = ground
         )
         solver.nodeLimit = nodeLimit
         val solutions = solver.findSolutions(2)

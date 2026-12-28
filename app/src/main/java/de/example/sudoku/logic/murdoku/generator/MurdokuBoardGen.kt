@@ -29,19 +29,19 @@ internal object MurdokuBoardGen {
         val frontier = ArrayDeque<Pair<Int, Int>>() // (Zelle, Gebiet)
         seeds.forEachIndexed { room, cell ->
             region[cell] = room
-            MurdokuGeometry.neighbors(cell, size).forEach { frontier.addLast(it to room) }
+            MurdokuGeometry.neighbors(cell, size, size).forEach { frontier.addLast(it to room) }
         }
         while (frontier.isNotEmpty()) {
             val idx = rng.nextInt(frontier.size)
             val (cell, room) = frontier.removeAt(idx)
             if (region[cell] >= 0) continue
             region[cell] = room
-            MurdokuGeometry.neighbors(cell, size).forEach { if (region[it] < 0) frontier.addLast(it to room) }
+            MurdokuGeometry.neighbors(cell, size, size).forEach { if (region[it] < 0) frontier.addLast(it to room) }
         }
         // Alle Zellen sind über die Frontier abgedeckt; Safety-Netz falls ein Gebiet isoliert blieb:
         for (cell in 0 until n) {
             if (region[cell] < 0) {
-                val nb = MurdokuGeometry.neighbors(cell, size).firstOrNull { region[it] >= 0 }
+                val nb = MurdokuGeometry.neighbors(cell, size, size).firstOrNull { region[it] >= 0 }
                 region[cell] = nb?.let { region[it] } ?: 0
             }
         }
@@ -60,7 +60,7 @@ internal object MurdokuBoardGen {
             var target = -1
             for (cell in 0 until n) {
                 if (region[cell] != small) continue
-                val nb = MurdokuGeometry.neighbors(cell, size).firstOrNull { region[it] != small && region[it] >= 0 }
+                val nb = MurdokuGeometry.neighbors(cell, size, size).firstOrNull { region[it] != small && region[it] >= 0 }
                 if (nb != null) {
                     target = region[nb]
                     break

@@ -88,9 +88,9 @@ internal object MurdokuClueGen {
         for (region in regions.distinct()) {
             if (region != myRegion) raw += MurdokuClue(suspect, MurdokuClueType.NOT_IN_AREA, other = region)
         }
-        if (MurdokuGeometry.isCorner(cell, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.CORNER)
+        if (MurdokuGeometry.isCorner(cell, size, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.CORNER)
         else raw += MurdokuClue(suspect, MurdokuClueType.NOT_CORNER)
-        if (MurdokuGeometry.isAtWall(cell, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
+        if (MurdokuGeometry.isAtWall(cell, size, size, regions)) raw += MurdokuClue(suspect, MurdokuClueType.EDGE)
         // Fenster/Türen (Referenz: nearWindow/uniqueNearWindow, nearDoor/uniqueNearDoor)
         if (features.hasWindow(cell)) {
             raw += MurdokuClue(suspect, MurdokuClueType.NEAR_WINDOW)
@@ -281,7 +281,7 @@ internal object MurdokuClueGen {
                 // Objekt gilt nicht als daneben). Jeder Mate (irgendjemand / namentlich /
                 // Merkmal) ohne UND mit jeder der 8 Richtungen – der Wahrheits-Filter
                 // behält nur die in der Lösung wahren.
-                if (ClueSemantics.besideObjectOfType(cell, t, size, regions, objects)) {
+                if (ClueSemantics.besideObjectOfType(cell, t, size, size, regions, objects)) {
                     val mateWhos = mutableListOf<MurdokuClue>()
                     mateWhos += MurdokuClue(suspect, MurdokuClueType.NEXT_TO_SAME_OBJECT_AS, other = 0, other2 = 0, value = t)
                     for (mate in 1..size) {
@@ -446,15 +446,15 @@ internal object MurdokuClueGen {
                 if (oc2 < 0) continue
                 val onType = objects[oc2]
                 val nearTypes2 = sortedSetOf<Int>()
-                for (nb in MurdokuGeometry.neighbors(oc2, size)) {
+                for (nb in MurdokuGeometry.neighbors(oc2, size, size)) {
                     val t = objects[nb]
                     if (t != 0 && t != onType && regions[nb] == regions[oc2]) nearTypes2.add(t)
                 }
                 val places = mutableListOf<Pair<Int, Int>>() // (Relation, Objekttyp)
                 if (onType != 0 && MurdokuObject.entries[onType - 1].walkable) places.add(0 to onType)
                 for (t in nearTypes2) places.add(1 to t)
-                if (MurdokuGeometry.isCorner(oc2, size, regions)) places.add(2 to 0)
-                if (MurdokuGeometry.isAtWall(oc2, size, regions)) places.add(3 to 0)
+                if (MurdokuGeometry.isCorner(oc2, size, size, regions)) places.add(2 to 0)
+                if (MurdokuGeometry.isAtWall(oc2, size, size, regions)) places.add(3 to 0)
                 // Referenz-Generator: posList enthaelt auch Fenster/Tuer-Positionen
                 if (features.hasWindow(oc2)) places.add(4 to 0)
                 if (features.hasDoor(oc2)) places.add(5 to 0)

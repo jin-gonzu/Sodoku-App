@@ -28,9 +28,13 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3; leer = keine Boden-Objekte). */
+        ground: IntArray = IntArray(0)
     ): Boolean = CluePredicates.of(clue.type).holds(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
+        clue, EvalContext(values, size, regions, width, height, victimCell, objects, attributes, personCell, victimPerson, features, ground)
     )
 
     /**
@@ -49,9 +53,13 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3; leer = keine Boden-Objekte). */
+        ground: IntArray = IntArray(0)
     ): Boolean = CluePredicates.of(clue.type).violated(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
+        clue, EvalContext(values, size, regions, width, height, victimCell, objects, attributes, personCell, victimPerson, features, ground)
     )
 
     /**
@@ -69,9 +77,13 @@ internal object MurdokuClueEval {
         personCell: IntArray? = null,
         victimPerson: Int = 0,
         attributes: IntArray = IntArray(0),
-        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE
+        features: MurdokuBoardFeatures = MurdokuBoardFeatures.NONE,
+        width: Int = size,
+        height: Int = size,
+        /** Boden-Ebene pro Zelle (Referenz Tile.ground, E3; leer = keine Boden-Objekte). */
+        ground: IntArray = IntArray(0)
     ): Set<Int> = CluePredicates.of(clue.type).candidateCells(
-        clue, EvalContext(values, size, regions, victimCell, objects, attributes, personCell, victimPerson, features)
+        clue, EvalContext(values, size, regions, width, height, victimCell, objects, attributes, personCell, victimPerson, features, ground)
     )
 
     /**

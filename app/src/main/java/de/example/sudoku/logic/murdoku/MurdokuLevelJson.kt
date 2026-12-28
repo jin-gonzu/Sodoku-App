@@ -200,8 +200,13 @@ object MurdokuLevelJson {
         val oldFormat = root.sectionOrNull("GRID") == null
         val grid = root.sectionOrNull("GRID") ?: chars
 
-        val size = grid.intOrNull("grid_w") ?: props.int("grid_w").also { require(it > 0) { "grid_w ungültig" } }
-        val cells = size * size
+        val width = (grid.intOrNull("grid_w") ?: props.int("grid_w")).also { require(it > 0) { "grid_w ungültig" } }
+        val height = (grid.intOrNull("grid_h") ?: props.intOrNull("grid_h") ?: width).also { require(it > 0) { "grid_h ungültig" } }
+        // Rechteckige Bretter (E2, Referenz Board.ts width x height): Personen =
+        // min(width, height) – jede Person braucht eigene Zeile UND Spalte, alle
+        // 4 rechteckigen murdoku.com-Level führen genau so viele Charaktere.
+        val size = minOf(width, height)
+        val cells = width * height
 
         // --- Layout (neu: Keys _{spalte}_{zeile}; altes Format wird transponiert) ---
         val regions = IntArray(cells)
@@ -215,32 +220,30 @@ object MurdokuLevelJson {
             // Längere Präfixe zuerst: room_objects_frame_ fällt sonst unter room_objects_.
             when {
                 key.startsWith("room_code_") -> {
-                    regions[cellIndex(key, key.substring(10), oldFormat, size)] =
+                    regions[cellIndex(key, key.substring(10), oldFormat, width, height)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
                     roomCodeCount++
                 }
                 key.startsWith("room_objects_frame_") ->
-                    objectFrames[cellIndex(key, key.substring(19), oldFormat, size)] =
+                    objectFrames[cellIndex(key, key.substring(19), oldFormat, width, height)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
                 key.startsWith("room_objects_") ->
-                    objIds[cellIndex(key, key.substring(13), oldFormat, size)] =
+                    objIds[cellIndex(key, key.substring(13), oldFormat, width, height)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
                 key.startsWith("carpet_objects_frame_") ->
-                    carpetFrames[cellIndex(key, key.substring(21), oldFormat, size)] =
+                    carpetFrames[cellIndex(key, key.substring(21), oldFormat, width, height)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: -1
                 key.startsWith("carpet_objects_") ->
-                    carpetIds[cellIndex(key, key.substring(15), oldFormat, size)] =
+                    carpetIds[cellIndex(key, key.substring(15), oldFormat, width, height)] =
                         el.jsonPrimitive.content.toDoubleOrNull()?.toInt() ?: 0
             }
         }
         require(roomCodeCount == cells) { "room_code fehlt für nicht alle $cells Zellen" }
-        val objects = IntArray(cells) { i ->
-            when {
-                objIds[i] != 0 -> spriteToType(objIds[i])
-                carpetIds[i] != 0 -> MurdokuObject.CARPET.ordinal + 1
-                else -> 0
-            }
-        }
+        // Zwei Ebenen wie die Referenz Tile {ground, top}: room_objects ist die
+        // Top-Ebene, carpet_objects die Boden-Ebene – ein Objekt ÜBER einem
+        // Teppich verwirft den Teppich nicht mehr (E3).
+        val objects = IntArray(cells) { i -> if (objIds[i] != 0) spriteToType(objIds[i]) else 0 }
+        val ground = IntArray(cells) { i -> if (carpetIds[i] != 0) MurdokuObject.CARPET.ordinal + 1 else 0 }
 
         // 2-Zellen-Objekte mit Anker-Sprite (Bett = Sprite 6, Auto = Sprite 22): immer genau
         // 2 Zellen – Ankerzelle + eine Nachbarzelle. BED_TOP (Sprite 7, obj_bed_top) immer
@@ -251,12 +254,12 @@ object MurdokuLevelJson {
         val covered = BooleanArray(cells)
         for (i in objects.indices) {
             if (objects[i] !in twoCellTypes || covered[i]) continue
-            val r = i / size
-            val c = i % size
+            val r = i / width
+            val c = i % width
             val second = when {
-                objects[i] == MurdokuObject.BED_TOP.ordinal + 1 && r < size - 1 && objects[i + size] == 0 -> i + size
-                c < size - 1 && objects[i + 1] == 0 -> i + 1
-                r < size - 1 && objects[i + size] == 0 -> i + size
+                objects[i] == MurdokuObject.BED_TOP.ordinal + 1 && r < height - 1 && objects[i + width] == 0 -> i + width
+                c < width - 1 && objects[i + 1] == 0 -> i + 1
+                r < height - 1 && objects[i + width] == 0 -> i + width
                 else -> -1
             }
             if (second >= 0) {
@@ -327,16 +330,16 @@ object MurdokuLevelJson {
         // der deklarierenden Zelle; hier ist das die Wand-Zelle selbst). Türen gibt es
         // im Quellformat nicht (leer). Außenbereiche: ohne Flag in der Quelle, daher
         // über den Raumnamen (wie die Referenz-Wasserheuristik in rooms.ts).
-        val windowCells = BooleanArray(size * size)
+        val windowCells = BooleanArray(cells)
         for (i in objects.indices) {
             if (objects[i] == MurdokuObject.WINDOW.ordinal + 1) {
-                val r = i / size
-                val c = i % size
+                val r = i / width
+                val c = i % width
                 for ((dr, dc) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
                     val nr = r + dr
                     val nc = c + dc
-                    if (nr in 0 until size && nc in 0 until size) {
-                        val nb = nr * size + nc
+                    if (nr in 0 until height && nc in 0 until width) {
+                        val nb = nr * width + nc
                         if (regions[nb] == regions[i]) windowCells[nb] = true
                     }
                 }
@@ -352,8 +355,8 @@ object MurdokuLevelJson {
         val cellsize = props.floatOrNull("cellsize") ?: 0f
         val gridRx = props.floatOrNull("grid_rx") ?: 0f
         val gridRy = props.floatOrNull("grid_ry") ?: 0f
-        val boardW = (grid.intOrNull("grid_w") ?: size) * cellsize
-        val boardH = (grid.intOrNull("grid_h") ?: size) * cellsize
+        val boardW = (grid.intOrNull("grid_w") ?: width) * cellsize
+        val boardH = (grid.intOrNull("grid_h") ?: height) * cellsize
         val roomLabelPositions = mutableMapOf<Int, Pair<Float, Float>>()
         if (boardW > 0f && boardH > 0f) {
             for (i in 0..maxRegion) {
@@ -401,12 +404,21 @@ object MurdokuLevelJson {
         val title = grid.stringOrNull("title_en_")?.takeIf { it.isNotBlank() }
             ?: throw LevelFormatException("title_en_ fehlt")
 
+        // --- Autor (Referenz LevelJson.author): optionaler Kredit „Ein Fall von …“ ---
+        val author = props.stringOrNull("author")?.takeIf { it.isNotBlank() }
+            ?: root.stringOrNull("author")?.takeIf { it.isNotBlank() }
+            ?: ""
+
         return BundledMurdokuLevel(
             title = title,
+            author = author,
             size = size,
+            width = width,
+            height = height,
             regions = regions.toList(),
             regionNames = List(maxRegionIndex(regions) + 1) { 0 },
             objects = objects.toList(),
+            ground = ground.toList(),
             carpetFrames = carpetFrames.toList(),
             objectFrames = objectFrames.toList(),
             names = emptyList(), // JSON-Level führen Eigennamen in personNames
@@ -436,7 +448,7 @@ object MurdokuLevelJson {
      * NumberFormat-/ArrayIndexOutOfBounds-Exceptions, und statt still eine
      * falsche, aber gültige Zelle zu treffen (z. B. "_0_7" auf 6x6 -> Index 7).
      */
-    private fun cellIndex(key: String, suffix: String, oldFormat: Boolean, size: Int): Int {
+    private fun cellIndex(key: String, suffix: String, oldFormat: Boolean, width: Int, height: Int): Int {
         val parts = suffix.split('_')
         if (parts.size != 2) throw LevelFormatException("Grid-Schlüssel \"$key\" ungültig (erwartet {a}_{b})")
         val first = parts[0].toIntOrNull()
@@ -445,10 +457,10 @@ object MurdokuLevelJson {
             ?: throw LevelFormatException("Grid-Schlüssel \"$key\": Koordinate ist keine Zahl")
         val c = if (oldFormat) second else first
         val r = if (oldFormat) first else second
-        if (r !in 0 until size || c !in 0 until size) {
-            throw LevelFormatException("Grid-Schlüssel \"$key\" liegt außerhalb des ${size}x$size-Grids (Zeile $r, Spalte $c)")
+        if (r !in 0 until height || c !in 0 until width) {
+            throw LevelFormatException("Grid-Schlüssel \"$key\" liegt außerhalb des ${width}x$height-Grids (Zeile $r, Spalte $c)")
         }
-        return r * size + c
+        return r * width + c
     }
 
     /** murdoku.com speichert Farben als 0xBBGGRR (BGR) – hier nach 0xRRGGBB drehen. */

@@ -4,26 +4,36 @@ import de.example.sudoku.model.MurdokuClue
 import de.example.sudoku.model.MurdokuMessage
 import de.example.sudoku.model.MurdokuObject
 import de.example.sudoku.model.MurdokuState
+import de.example.sudoku.model.VOID_REGION
 import de.example.sudoku.model.walkableCellsOf
 
 /**
  * Ein Murdoku-Level, per JSON-Import geladen (1:1-Schema von murdoku.com, siehe [MurdokuLevelJson]).
+ * Rechteckige Bretter: [width] x [height] Zellen (E2, Referenz Board.ts);
+ * [size] bleibt die Personenzahl (bei Asset-Leveln min(width, height)),
+ * quadratische Level haben width = height = size.
  * Enthält nur Layout und Optik – die Spiellogik (Vorgaben, Clues, Lösung, Opfer)
  * wird nicht aus der JSON gelesen, sondern per Murdoku-Generator erzeugt.
  * Alle Listen sind zeilen-major (Index = Zeile * size + Spalte), Personen laufen 1..size.
  */
 /** Stabile Level-ID für pro-Level-Persistenz und Gelöst-Stempel (WP33/34). */
 fun BundledMurdokuLevel.levelId(): String =
-    if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title"
+    customLevelId.ifEmpty { if (generatedSeed >= 0) "gen:$generatedSeed:$size" else "bundled:$title" }
 
 data class BundledMurdokuLevel(
     val title: String,
     val size: Int,
+    /** Breite des Bretts in Spalten (Default quadratisch = [size]). */
+    val width: Int = size,
+    /** Hoehe des Bretts in Zeilen (Default quadratisch = [size]). */
+    val height: Int = size,
     val regions: List<Int>,
     /** Index pro Region (0..max) in R.array.murdoku_area_names. */
     val regionNames: List<Int>,
-    /** Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1). */
+    /** Top-Objekt pro Feld (0 = keins, sonst MurdokuObject.ordinal + 1; Referenz Tile.top). */
     val objects: List<Int>,
+    /** Boden-Objekt pro Feld (0 = keins; Referenz Tile.ground, praktisch nur CARPET). */
+    val ground: List<Int> = emptyList(),
     /** Frame-Variante pro Zelle (carpet_objects_frame), -1 = keine; siehe Mapping im Board. */
     val carpetFrames: List<Int> = emptyList(),
     /** Frame-Variante pro Objekt-Zelle (room_objects_frame), -1 = keine; wählt die Kachel des Tisches. */
@@ -82,7 +92,18 @@ data class BundledMurdokuLevel(
     /** Objekt-Farben aus der JSON: Objekttyp (ordinal + 1) → (Ebene 0, Ebene 1) als 0xRRGGBB. */
     val objectColors: Map<Int, Pair<Long, Long>> = emptyMap(),
     /** Schwierigkeit aus dem Asset-Unterordner (very-easy/easy/medium/hard/expert/uncategorized). */
-    val difficulty: String = UNCATEGORIZED
+    val difficulty: String = UNCATEGORIZED,
+    /**
+     * Optionaler Autor des Levels (Referenz LevelJson.author, „Ein Fall von …“).
+     * Der Geheim-Autor ([MurdokuLevelCatalog.HIDDEN_AUTHOR]) ist in der Level-Liste
+     * versteckt, bis der Spieler ihn mit dem Geheim-Toggle freischaltet.
+     */
+    val author: String = "",
+    /**
+     * Eigene Level-ID (leer = Default über Titel/Seed). Tutorial-Level nutzen sie für
+     * ihren eigenen Save-Slot („tutorial:…“), ohne die normalen Level-Slots zu berühren.
+     */
+    val customLevelId: String = ""
 ) {
     companion object {
         const val UNCATEGORIZED = "uncategorized"
@@ -102,11 +123,17 @@ data class BundledMurdokuLevel(
  */
 fun BundledMurdokuLevel.requireValid() {
     require(size in 4..16) { "size muss in 4..16 liegen, war $size" }
-    val cells = size * size
+    require(width in 4..16) { "width muss in 4..16 liegen, war $width" }
+    require(height in 4..16) { "height muss in 4..16 liegen, war $height" }
+    require(size <= minOf(width, height)) { "size (Personen) muss <= min(width, height) sein" }
+    val cells = width * height
     require(regions.size == cells) { "regions braucht $cells Einträge, hat ${regions.size}" }
     require(objects.size == cells) { "objects braucht $cells Einträge, hat ${objects.size}" }
-    require(regions.all { it >= 0 })
+    require(ground.isEmpty() || ground.size == cells) { "ground braucht $cells Einträge, hat ${ground.size}" }
+    // VOID_REGION (-1) ist erlaubt (Zelle ohne Raum); echte Räume laufen ab 0.
+    require(regions.all { it >= VOID_REGION })
     require(objects.all { it in 0..MurdokuObject.entries.size })
+    require(ground.all { it in 0..MurdokuObject.entries.size })
     require(names.isEmpty() || names.size == size)
     require(regionNames.all { it >= 0 })
     require(carpetFrames.isEmpty() || carpetFrames.size == cells)
@@ -119,6 +146,9 @@ fun BundledMurdokuLevel.requireValid() {
     require((bundledGivens + bundledSolution).all { it in 0..size })
     require(bundledVictimPerson in -1..size)
     require(bundledVictimCell in -1 until cells)
+    // Auf Void-Zellen steht niemand (weder Vorgabe noch Lösung).
+    require(bundledGivens.indices.none { regions[it] == VOID_REGION && bundledGivens[it] != 0 })
+    require(bundledSolution.indices.none { regions[it] == VOID_REGION && bundledSolution[it] != 0 })
     // Brett-Clues (suspect = 0, Referenz: boardClues) sind erlaubt – sie gelten brettweit.
     require(structuredClues.all { it.isBoardClue || (it.suspect in 1..size && it.suspect != bundledVictimPerson) })
     require(personNames.isEmpty() || personNames.size >= size)
@@ -132,7 +162,7 @@ fun BundledMurdokuLevel.requireValid() {
  */
 fun BundledMurdokuLevel.toState(): MurdokuState {
     requireValid()
-    val cells = size * size
+    val cells = width * height
     // Bewegliches Opfer (Issue #57): Das Opfer wird wie jede normale Person vom
     // Spieler platziert (Opfer-Karte auswählbar) – keine Vorgabe am Tatort mehr.
     // Die bekannte Position aus den Leveldaten bleibt Metadaten ([BundledMurdokuLevel.bundledVictimCell]).
@@ -140,14 +170,17 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
     val startValues = MutableList(cells) { 0 }
     return MurdokuState(
     size = size,
+    width = width,
+    height = height,
     regions = regions,
     regionNames = regionNames,
     objects = objects,
-    walkable = walkableCellsOf(objects),
+    ground = ground,
+    walkable = walkableCellsOf(objects = objects, ground = ground, regions = regions),
     carpetFrames = carpetFrames,
     objectFrames = objectFrames,
     givens = startGivens,
-    solution = if (bundledSolution.size == size * size) bundledSolution else List(size * size) { 0 },
+    solution = if (bundledSolution.size == cells) bundledSolution else List(cells) { 0 },
     values = startValues,
     victimCell = -1,
     victimPerson = bundledVictimPerson,
@@ -161,8 +194,8 @@ fun BundledMurdokuLevel.toState(): MurdokuState {
         MurdokuClueParser.parseAll(clueTexts, roomNames = roomNames, personNames = personNames)
             .filter { it.suspect in 1..size }
     },
-    marks = List(size * size) { 0 },
-    notes = List(size * size) { 0 },
+    marks = List(cells) { 0 },
+    notes = List(cells) { 0 },
     names = names,
     isLoading = false,
     message = MurdokuMessage.LevelLoaded(title),
