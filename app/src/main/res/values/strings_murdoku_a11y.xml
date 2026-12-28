@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="murdoku_action_place_person">Person platzieren</string>
+    <string name="murdoku_reset_confirm_title">Spielstand zurücksetzen?</string>
+    <string name="murdoku_reset_confirm_text">Alle Platzierungen, Markierungen und Notizen werden auf die Vorgaben zurückgesetzt. Das Zurücksetzen kann mit Undo rückgängig gemacht werden.</string>
+</resources>

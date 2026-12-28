@@ -3,7 +3,10 @@ package de.example.sudoku.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -21,9 +24,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import de.example.sudoku.R
 import de.example.sudoku.logic.murdoku.editor.ROOM_COLORS
 import de.example.sudoku.logic.murdoku.editor.EditorMode
 import de.example.sudoku.logic.murdoku.editor.EditorState
@@ -176,6 +186,61 @@ internal fun EditorBoard(
             }
             for (e in state.windows) drawEdge(e, windowColor)
             for (e in state.doors) drawEdge(e, doorColor)
+        }
+
+        // Screenreader-Ebene: rein semantisches Zell-Raster (Column/Row/Box) über
+        // dem Canvas, ohne Hintergrund und ohne eigenes Pointer-Input – Touch-
+        // Gesten erreichen weiterhin das pointerInput des Parents. Zellen sind
+        // rein über weight 1:1 verteilt und ändern die sichtbare Größe nicht.
+        val voidRoomLabel = stringResource(R.string.murdoku_editor_room_void)
+        val roomLabels = localizedEditorRoomNames(state.roomNames)
+        val edgeMode = mode == EditorMode.WINDOW || mode == EditorMode.DOOR
+        val edgeActionN = stringResource(R.string.editor_action_edge_n)
+        val edgeActionS = stringResource(R.string.editor_action_edge_s)
+        val edgeActionW = stringResource(R.string.editor_action_edge_w)
+        val edgeActionE = stringResource(R.string.editor_action_edge_e)
+        Column(Modifier.fillMaxSize()) {
+            for (r in 0 until n) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    for (c in 0 until n) {
+                        val cell = r * n + c
+                        val region = state.regions.getOrElse(cell) { VOID_REGION }
+                        val roomName = if (region == VOID_REGION) voidRoomLabel
+                            else roomLabels.getOrElse(region) {
+                                stringResource(R.string.murdoku_editor_room_fallback, region + 1)
+                            }
+                        val cellDesc = stringResource(R.string.editor_cd_cell, r + 1, c + 1, roomName)
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .semantics {
+                                    contentDescription = cellDesc
+                                    if (edgeMode) {
+                                        // Fenster/Tür-Modus: je eine Aktion pro Kante
+                                        // (eindeutige fx/fy-Koordinaten N/S/W/E)
+                                        customActions = listOf(
+                                            CustomAccessibilityAction(edgeActionN) {
+                                                onToggleEdge(cell, 0.5f, 0f); true
+                                            },
+                                            CustomAccessibilityAction(edgeActionS) {
+                                                onToggleEdge(cell, 0.5f, 1f); true
+                                            },
+                                            CustomAccessibilityAction(edgeActionW) {
+                                                onToggleEdge(cell, 0f, 0.5f); true
+                                            },
+                                            CustomAccessibilityAction(edgeActionE) {
+                                                onToggleEdge(cell, 1f, 0.5f); true
+                                            },
+                                        )
+                                    } else {
+                                        onClick { onPaintCell(cell); true }
+                                    }
+                                }
+                        )
+                    }
+                }
+            }
         }
 
     }

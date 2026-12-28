@@ -33,7 +33,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +121,7 @@ internal fun MurdokuCell(
         )
         else -> stringResource(R.string.murdoku_cd_cell_empty, row, col)
     }
+    val placeActionLabel = stringResource(R.string.murdoku_action_place_person)
 
     // LongPress-Fortschritt: Ring lädt sich bis zum LongPress-Timeout auf.
     var pressing by remember { mutableStateOf(false) }
@@ -161,7 +165,16 @@ internal fun MurdokuCell(
             // für Screen Reader wird deshalb explizit angeboten.
             .semantics {
                 contentDescription = description
-                if (onLongSelect != null) onClick { onSelect(index); true }
+                if (onLongSelect != null) {
+                    onClick { onSelect(index); true }
+                    onLongClick { onLongSelect.invoke(index); true }
+                    customActions = listOf(
+                        CustomAccessibilityAction(placeActionLabel) {
+                            onLongSelect.invoke(index)
+                            true
+                        }
+                    )
+                }
             },
         contentAlignment = Alignment.Center
     ) {

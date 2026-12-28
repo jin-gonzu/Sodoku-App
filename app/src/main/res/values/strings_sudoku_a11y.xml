@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Barrierefreiheit: Spielfeld -->
+    <string name="cd_cell_given">vorgegeben</string>
+    <string name="cd_cell_wrong">falsch</string>
+    <string name="cd_cell_notes">Notizen: %1$s</string>
+    <string name="cd_cell_eliminated">eliminiert: %1$s</string>
+    <string name="cd_cell_cage_sum">Käfigsumme %1$d</string>
+    <string name="cd_cell_hint_target">Ziel des Hinweises</string>
+    <!-- Barrierefreiheit: Zahlenfeld -->
+    <string name="cd_number_pad_digit">Ziffer %1$d, noch %2$d übrig</string>
+</resources>

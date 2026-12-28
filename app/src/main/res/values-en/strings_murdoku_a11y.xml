@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="murdoku_action_place_person">Place person</string>
+    <string name="murdoku_reset_confirm_title">Reset game progress?</string>
+    <string name="murdoku_reset_confirm_text">All placements, marks and notes will be reset to the givens. You can undo the reset.</string>
+</resources>

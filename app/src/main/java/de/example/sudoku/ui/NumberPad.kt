@@ -42,10 +42,13 @@ fun NumberPad(
                     val n = row * 5 + col
                     if (n <= 9) {
                         val remaining = (9 - digitCounts[n]).coerceAtLeast(0)
+                        // Ziffer und verbleibende Anzahl als eine Ansage bündeln
+                        val digitDescription = stringResource(R.string.cd_number_pad_digit, n, remaining)
                         OutlinedButton(
                             onClick = { onNumber(n) },
                             enabled = enabled && (noteMode || remaining > 0),
-                            modifier = Modifier.weight(1f).height(54.dp),
+                            modifier = Modifier.weight(1f).height(54.dp)
+                                .semantics(mergeDescendants = true) { contentDescription = digitDescription },
                             contentPadding = PaddingValues(0.dp),
                             shape = shape,
                             border = border
@@ -60,7 +63,7 @@ fun NumberPad(
                             onClick = onErase,
                             enabled = enabled,
                             modifier = Modifier.weight(1f).height(54.dp)
-                                .semantics { contentDescription = eraseDescription },
+                                .semantics(mergeDescendants = true) { contentDescription = eraseDescription },
                             contentPadding = PaddingValues(0.dp),
                             shape = shape,
                             border = border

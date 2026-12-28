@@ -409,9 +409,13 @@ fun MurdokuContent(
                 }
             }
         }
-        // Wie das Original: kein Trennstrich – der hellgraue Balken grenzt
-        // die Top-Bar vom weißen Grid-Bereich ab.
-        Spacer(Modifier.height(6.dp))
+        MurdokuStatusMessage(
+            message = s.message,
+            victimPerson = s.victimPerson,
+            personName = { nameOf(it) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+        )
+        Spacer(Modifier.height(4.dp))
 
         if (showHelp) {
             AlertDialog(

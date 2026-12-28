@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Editor board: screenreader basics (EditorBoard semantics layer) -->
+    <string name="editor_cd_cell">Row %1$d, column %2$d, %3$s</string>
+    <string name="editor_action_edge_n">North edge</string>
+    <string name="editor_action_edge_s">South edge</string>
+    <string name="editor_action_edge_w">West edge</string>
+    <string name="editor_action_edge_e">East edge</string>
+</resources>

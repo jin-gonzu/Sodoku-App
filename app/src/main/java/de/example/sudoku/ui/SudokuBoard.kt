@@ -192,10 +192,29 @@ private fun BoardCell(
     }
     val row = index / 9 + 1
     val col = index % 9 + 1
-    val description = if (value == 0) {
+    val base = if (value == 0) {
         stringResource(R.string.cd_cell_empty, row, col)
     } else {
         stringResource(R.string.cd_cell_value, row, col, value)
+    }
+    // Zusatzbausteine für den Screenreader; Notizen und Eliminierungen
+    // aufsteigend sortiert, damit die Ansage stabil bleibt.
+    val cdGiven = stringResource(R.string.cd_cell_given)
+    val cdWrong = stringResource(R.string.cd_cell_wrong)
+    val cdNotes = stringResource(R.string.cd_cell_notes, notes.sorted().joinToString())
+    val cdEliminated = stringResource(
+        R.string.cd_cell_eliminated, eliminatedDigits.sorted().joinToString()
+    )
+    val cdCageSum = stringResource(R.string.cd_cell_cage_sum, cageSum ?: 0)
+    val cdHintTarget = stringResource(R.string.cd_cell_hint_target)
+    val description = buildString {
+        append(base)
+        if (isGiven) append(", ").append(cdGiven)
+        if (isWrong) append(", ").append(cdWrong)
+        if (cageSum != null) append(", ").append(cdCageSum)
+        if (value == 0 && notes.isNotEmpty()) append(", ").append(cdNotes)
+        if (value == 0 && eliminatedDigits.isNotEmpty()) append(", ").append(cdEliminated)
+        if (isHintTarget) append(", ").append(cdHintTarget)
     }
 
     Box(
