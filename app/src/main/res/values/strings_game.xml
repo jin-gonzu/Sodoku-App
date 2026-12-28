@@ -831,5 +831,5 @@
     <!-- Editor: automatisch vergebener Raumname (Fallback „Raum N“) -->
     <string name="murdoku_editor_room_fallback">Raum %1$d</string>
     <!-- Titel generierter Level (Generator-Key „Generiert N“) -->
-    <string name="murdoku_generated_title">Generiert %1$d</string>
+    <string name="murdoku_generated_title">Generiert %1$s</string>
 </resources>

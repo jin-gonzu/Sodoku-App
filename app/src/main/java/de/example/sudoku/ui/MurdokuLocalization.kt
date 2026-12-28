@@ -64,14 +64,18 @@ fun localizeThemeRoomNames(
 private val EDITOR_ROOM_FALLBACK = Regex("^Raum (\\d+)$")
 
 /** Titel generierter Level aus dem Generator (MurdokuGenerator), sprachneutral als Key. */
-private val GENERATED_TITLE = Regex("^Generiert (\\d+)$")
+private val GENERATED_TITLE = Regex("^Generiert (-?\\d+)$")
+
+/** Liefert den Seed aus „Generiert N“ ohne numerische Konvertierung. */
+internal fun generatedTitleSeed(title: String): String? =
+    GENERATED_TITLE.matchEntire(title)?.groupValues?.get(1)
 
 /** Lokalisierter Level-Titel: „Generiert N“ → murdoku_generated_title, sonst unverändert. */
 @Composable
 fun localizedLevelTitle(title: String): String {
-    val match = GENERATED_TITLE.matchEntire(title)
-    return if (match != null) {
-        stringResource(R.string.murdoku_generated_title, match.groupValues[1].toInt())
+    val seed = generatedTitleSeed(title)
+    return if (seed != null) {
+        stringResource(R.string.murdoku_generated_title, seed)
     } else title
 }
 
